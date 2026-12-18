@@ -28,11 +28,14 @@ os.environ["PROVISION_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["SYNERGY_DRY_RUN"] = "1"
 os.environ["STRIPE_DRY_RUN"] = "1"
 os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test_secret"
+os.environ["DRIVE_DRY_RUN"] = "1"
+os.environ["DRIVE_URL"] = "https://drive.hostral.com.au"
 
 import catalogue
 import orders as pipeline
 from orders import OrderError
 from payments import PaymentError, Stripe, paid_order_id
+from drive import Drive, DriveError, new_password, user_id_for
 from synergy import AuEligibility, Contact, Synergy, SynergyError, valid_abn, valid_acn
 
 PASS, FAIL = [], []
@@ -298,6 +301,26 @@ def with_env(**env):
     return run
 
 
+def with_env_drive(**env):
+    """Same idea as with_env, for the drive's own variables."""
+    def run():
+        saved = {k: os.environ.get(k) for k in env}
+        for k, v in env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        try:
+            return Drive.from_env()
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    return run
+
+
 raises("a publishable key is refused as the secret key", PaymentError,
        with_env(STRIPE_SECRET_KEY="pk_live_oops", STRIPE_DRY_RUN=None), "publishable")
 raises("no key at all is refused", PaymentError,
@@ -309,6 +332,64 @@ check("a test key is not reported as live",
 raises("an unsigned webhook is refused when no webhook secret is set", PaymentError,
        lambda: Stripe(secret_key="sk_test_x", webhook_secret="").verify_webhook(b"{}", "t=1,v1=x"),
        "not set")
+
+
+# ---------------------------------------------------------------- drive
+
+print("\n-- drive --")
+
+drive = Drive.from_env()
+
+check("a login is derived from the email address",
+      user_id_for("Anna.Smith@NWDental.com.au") == "anna.smith@nwdental.com.au",
+      user_id_for("Anna.Smith@NWDental.com.au"))
+check("the same address always gives the same login",
+      user_id_for("a@b.com.au") == user_id_for("A@B.com.au"))
+check("odd characters are normalised out",
+      "+" not in user_id_for("a+tag@b.com.au"))
+raises("a non-address is refused", DriveError, lambda: user_id_for("nope"), "not an email")
+raises("an empty address is refused", DriveError, lambda: user_id_for(""), "not an email")
+
+made = drive.create_customer("owner@nwdental.com.au", 500, "NW Dental")
+check("a drive is created with a login and a password",
+      made["login"] and made["password"] and made["quota_gb"] == 500)
+check("the password is long enough to be worth having", len(made["password"]) >= 20)
+check("a generated password satisfies a mixed-case policy",
+      all(any(f(c) for c in new_password()) for f in (str.islower, str.isupper, str.isdigit)))
+
+again = drive.create_customer("taken@nwdental.com.au", 100)
+check("an existing drive is resized rather than failing the order",
+      again["existing"] is True and again["quota_gb"] == 100, str(again))
+check("no password is handed back for a drive that already existed",
+      again["password"] is None)
+
+use = drive.usage("owner@nwdental.com.au")
+check("usage reports used, quota and percent",
+      use["used_gb"] == 2.0 and use["quota_gb"] == 500.0 and use["percent"] == 0.4, str(use))
+
+raises("a plain-http drive URL is refused", DriveError,
+       with_env_drive(DRIVE_URL="http://drive.example.com", DRIVE_DRY_RUN=None,
+                      DRIVE_ADMIN_USER="a", DRIVE_ADMIN_PASS="b"), "https")
+raises("missing drive credentials are refused", DriveError,
+       with_env_drive(DRIVE_URL=None, DRIVE_DRY_RUN=None,
+                      DRIVE_ADMIN_USER=None, DRIVE_ADMIN_PASS=None), "drive_url")
+
+# a storage line now builds a drive, not a bucket
+order3 = pipeline.create_order(
+    email="hello@springvalecc.org.au", business="Springvale CC", contact=CONTACT,
+    lines=[{"type": "storage", "gb": 1000}],
+    stripe=stripe, success_url="s", cancel_url="c",
+)
+pipeline.mark_paid(order3["order_id"])
+done3 = pipeline.fulfil(order3["order_id"], synergy)
+res3 = done3["results"][0]
+check("a storage order provisions a drive", res3["state"] == "done", str(res3))
+check("the drive line returns a login the customer can use",
+      bool(res3["detail"].get("login")), str(res3.get("detail")))
+check("the drive password is not stored on the order",
+      "password" not in res3["detail"] and res3["detail"].get("password_issued") is True,
+      str(res3["detail"]))
+check("1 TB of drive is priced at $29", done3["total"] == 29.00, str(done3["total"]))
 
 
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")

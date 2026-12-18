@@ -29,6 +29,7 @@ import time
 from typing import Any
 
 from catalogue import ITEMS, PLANS, cents, storage_cost, storage_price, tld_of
+from drive import Drive, DriveError
 from payments import LineItem, PaymentError, Stripe
 from synergy import AuEligibility, Contact, Synergy, SynergyError, is_au
 
@@ -316,9 +317,22 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         )
 
     if kind == "storage":
-        if b2_provision is None:
-            raise OrderError("storage provisioning is not configured on this server")
-        return b2_provision(order["id"], line["gb"])
+        # What the customer bought is a drive they sign into, not a bucket.
+        try:
+            result = Drive.from_env().create_customer(
+                email=order["email"],
+                quota_gb=int(line["gb"]),
+                display_name=order["business"],
+            )
+        except DriveError as exc:
+            raise OrderError(str(exc.message)) from exc
+        # The password is shown once, in the welcome email, and not kept.
+        password = result.pop("password", None)
+        result["password_issued"] = bool(password)
+        if password:
+            log.info("drive created for order %s; password handed to the welcome step",
+                     order["id"])
+        return result
 
     if kind == "item":
         # Mailboxes, Microsoft 365 seats, SSL and VPS are ordered in the

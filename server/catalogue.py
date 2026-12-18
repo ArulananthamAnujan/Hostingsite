@@ -40,11 +40,10 @@ class Plan:
     sites: int
     mailboxes: int
     synergy_plan: str   # the planName configured in your Synergy account
-                        # These still read "SynapVex ..." because that is what
-                        # the four plans are actually called in the live Synergy
-                        # account. Rename them there first, then here, in one go
-                        # - the API matches on the name and is case sensitive,
-                        # so a half-done rename breaks provisioning silently.
+                        # Verified against the live Synergy account on
+                        # 18 December 2026. The API matches on this name and is
+                        # case sensitive, and a mismatch fails AFTER the card has
+                        # been charged, so rename in both places together.
 
     @property
     def cost(self) -> float:
@@ -59,10 +58,10 @@ class Plan:
 
 
 PLANS: dict[str, Plan] = {p.id: p for p in [
-    Plan("starter",   "Starter",   14.95,   5, 1,  1,  1,   5, "SynapVex Starter"),
-    Plan("essential", "Essential",  39.00,  20, 2,  2,  3,  25, "SynapVex Essential"),
-    Plan("business",  "Business",   89.00,  50, 4,  4, 10,  50, "SynapVex Business"),
-    Plan("pro",       "Pro",       199.00, 100, 8, 10, 25, 100, "SynapVex Pro"),
+    Plan("starter",   "Starter",   14.95,   5, 1,  1,  1,   5, "Hostral Starter"),
+    Plan("essential", "Essential",  39.00,  20, 2,  2,  3,  25, "Hostral Essential"),
+    Plan("business",  "Business",   89.00,  50, 4,  4, 10,  50, "Hostral Business"),
+    Plan("pro",       "Pro",       199.00, 100, 8, 10, 25, 100, "Hostral Pro"),
 ]}
 
 

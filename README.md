@@ -21,6 +21,7 @@ the server behind the site charges the card and builds what they bought.
 | --- | --- |
 | `index.html` | The whole site: shopfront, customer area and admin. One file, no build step. |
 | `server/` | The provisioning service. Prices the order, charges it, builds it. |
+| `server/drive.py` | Hostral Drive: a Nextcloud sign-in per storage customer, files in B2. |
 | `brand/` | Logo, dark variant and favicon as SVG. |
 
 ## The rule everything follows
@@ -62,9 +63,24 @@ To try the whole pipeline with no accounts and no money:
 
 ```bash
 cd server
-SYNERGY_DRY_RUN=1 STRIPE_DRY_RUN=1 python3 test_orders.py   # 55 checks
-SYNERGY_DRY_RUN=1 python3 test_provision.py                 # 19 checks
+SYNERGY_DRY_RUN=1 STRIPE_DRY_RUN=1 DRIVE_DRY_RUN=1 python3 test_orders.py  # 72 checks
+SYNERGY_DRY_RUN=1 python3 test_provision.py                                # 19 checks
 ```
+
+## Drive
+
+Storage customers get a sign-in, not an API key. One Nextcloud instance with
+its primary storage in a Backblaze bucket; one user per customer, with the
+quota they bought. Nextcloud keeps them apart and enforces the quota, so
+there is no per-customer bucket to create or meter.
+
+```bash
+sudo bash server/install-drive.sh drive.hostral.com.au
+```
+
+Run it after `install.sh`, on the same box. Object Lock must be OFF on that
+bucket — Nextcloud rewrites objects. `b2.py` still serves raw object storage
+for backup customers, which is where Object Lock belongs.
 
 ## Plans
 

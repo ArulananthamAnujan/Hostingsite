@@ -1,0 +1,239 @@
+"""
+Hostral Drive: the shopfront over the storage.
+
+A Backblaze bucket and an application key are useless to a dentist. What a
+customer buys is a drive they sign into with their email address and open in
+a browser, on a phone, or as a folder on the desktop. That is what this
+module creates.
+
+The architecture is deliberately the simple one:
+
+    one Nextcloud instance
+      primary storage -> one Backblaze B2 bucket (S3 compatible)
+      one user per customer, with a quota
+
+Nextcloud keeps customers apart and enforces the quota, so there is no
+per-customer bucket to create, meter or clean up. b2.py still exists for
+customers who want raw object storage, which is a different product.
+
+Everything here goes through Nextcloud's OCS provisioning API: Basic auth
+with an admin account, an OCS-APIRequest header on every call, and a
+statuscode inside the body that matters more than the HTTP status - a
+failed call still comes back 200.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import secrets
+import string
+from dataclasses import dataclass
+from typing import Any
+
+import requests
+
+log = logging.getLogger("drive")
+
+TIMEOUT = 30
+
+# OCS returns 200 whatever happens; the real result is in meta.statuscode.
+OK = 100
+USER_EXISTS = 102
+INVALID_INPUT = 101
+
+
+class DriveError(RuntimeError):
+    def __init__(self, action: str, code: int | str, message: str):
+        self.action, self.code, self.message = action, code, message
+        super().__init__(f"{action}: {code}: {message}")
+
+
+# What each status code actually means, so a failure reads like a sentence
+# rather than a number. From Nextcloud's provisioning API documentation.
+MEANINGS = {
+    101: "invalid input data",
+    102: "that user already exists",
+    103: "cannot create sub-admins for the admin group",
+    104: "group does not exist",
+    105: "insufficient privileges for that group",
+    106: "no group specified",
+    107: "the server rejected the request",
+    108: "an email address is required so the password link can be sent",
+    109: "the invitation email could not be sent",
+    110: "an email address was required and not provided",
+    111: "could not create the user id",
+    997: "not authorised - check the admin credentials",
+}
+
+
+@dataclass
+class Drive:
+    base_url: str          # https://drive.hostral.com.au
+    admin_user: str
+    admin_pass: str
+    dry_run: bool = False
+
+    @classmethod
+    def from_env(cls) -> "Drive":
+        base = os.environ.get("DRIVE_URL", "").rstrip("/")
+        user = os.environ.get("DRIVE_ADMIN_USER", "")
+        pw = os.environ.get("DRIVE_ADMIN_PASS", "")
+        dry = os.environ.get("DRIVE_DRY_RUN", "").lower() in ("1", "true", "yes")
+        if not dry and not (base and user and pw):
+            raise DriveError("config", "NO_CREDENTIALS",
+                             "set DRIVE_URL, DRIVE_ADMIN_USER and DRIVE_ADMIN_PASS, "
+                             "or DRIVE_DRY_RUN=1 to run without them")
+        if base and not base.startswith("https://") and "localhost" not in base:
+            raise DriveError("config", "INSECURE",
+                             "DRIVE_URL must be https; the admin password travels on every call")
+        return cls(base_url=base, admin_user=user, admin_pass=pw, dry_run=dry)
+
+    # -- the one place a request leaves -----------------------------------
+
+    def call(self, method: str, path: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
+        if self.dry_run:
+            log.info("dry run: %s %s %s", method, path, _redact(data or {}))
+            return _pretend(method, path, data or {})
+
+        reply = requests.request(
+            method,
+            f"{self.base_url}/ocs/v1.php/cloud/{path}",
+            data=data or {},
+            auth=(self.admin_user, self.admin_pass),
+            headers={
+                "OCS-APIRequest": "true",       # without this every call is refused
+                "Accept": "application/json",
+            },
+            timeout=TIMEOUT,
+        )
+        if reply.status_code == 401:
+            raise DriveError(path, 997, MEANINGS[997])
+        if reply.status_code >= 500:
+            raise DriveError(path, f"HTTP_{reply.status_code}", "the drive server is not answering")
+
+        try:
+            body = reply.json()["ocs"]
+        except (ValueError, KeyError) as exc:
+            raise DriveError(path, "BAD_REPLY", f"not an OCS response: {reply.text[:200]}") from exc
+
+        code = int(body.get("meta", {}).get("statuscode", -1))
+        if code != OK:
+            raise DriveError(path, code,
+                             MEANINGS.get(code) or body.get("meta", {}).get("message") or "refused")
+        return body.get("data") or {}
+
+    # -- customers ---------------------------------------------------------
+
+    def create_customer(self, email: str, quota_gb: int, display_name: str | None = None
+                        ) -> dict[str, Any]:
+        """Make a drive for one customer. Returns the sign-in details.
+
+        The password is generated here and handed back once, to be shown to
+        the customer and then forgotten. It is never stored: if they lose it
+        they reset it, the same as any other service.
+        """
+        userid = user_id_for(email)
+        password = new_password()
+        try:
+            self.call("POST", "users", {
+                "userid": userid,
+                "password": password,
+                "email": email,
+                "displayname": display_name or email.split("@")[0],
+                "quota": f"{quota_gb} GB",
+            })
+        except DriveError as exc:
+            if exc.code == USER_EXISTS:
+                # Idempotent: a retried order must not fail, and must not
+                # hand back a password that silently did not take effect.
+                log.info("drive for %s already exists, resizing instead", email)
+                self.set_quota(userid, quota_gb)
+                return {"login": userid, "url": self.base_url, "password": None,
+                        "existing": True, "quota_gb": quota_gb}
+            raise
+        return {"login": userid, "url": self.base_url, "password": password,
+                "existing": False, "quota_gb": quota_gb}
+
+    def set_quota(self, userid: str, quota_gb: int) -> None:
+        """Resize. Nextcloud accepts a human string, not bytes."""
+        self.call("PUT", f"users/{userid}", {"key": "quota", "value": f"{quota_gb} GB"})
+
+    def suspend(self, userid: str) -> None:
+        """They cannot sign in; the files stay. This is what non-payment does."""
+        self.call("PUT", f"users/{userid}/disable")
+
+    def restore(self, userid: str) -> None:
+        self.call("PUT", f"users/{userid}/enable")
+
+    def delete(self, userid: str) -> None:
+        """Irreversible: Nextcloud removes the user and their files. Never
+        wire this to automatic cancellation."""
+        self.call("DELETE", f"users/{userid}")
+
+    def usage(self, userid: str) -> dict[str, Any]:
+        d = self.call("GET", f"users/{userid}")
+        q = d.get("quota") or {}
+        used = int(q.get("used") or 0)
+        total = int(q.get("quota") or 0)
+        return {
+            "login": userid,
+            "enabled": bool(d.get("enabled", True)),
+            "used_gb": round(used / 1024 ** 3, 2),
+            "quota_gb": round(total / 1024 ** 3, 2) if total > 0 else None,
+            "percent": round(used / total * 100, 1) if total > 0 else None,
+        }
+
+
+# ---------------------------------------------------------------- helpers
+
+def user_id_for(email: str) -> str:
+    """A stable login derived from the email address.
+
+    Nextcloud user ids are case sensitive and cannot hold every character an
+    address can, so the address is normalised rather than used raw. The same
+    address always gives the same id, which is what makes create_customer
+    safe to retry.
+    """
+    address = str(email or "").strip().lower()
+    if "@" not in address:
+        raise DriveError("user_id", "BAD_EMAIL", f"{email!r} is not an email address")
+    cleaned = re.sub(r"[^a-z0-9._@-]", "-", address)
+    cleaned = re.sub(r"-{2,}", "-", cleaned).strip("-")
+    if not cleaned or len(cleaned) > 64:
+        raise DriveError("user_id", "BAD_EMAIL", f"{email!r} does not make a usable login")
+    return cleaned
+
+
+def new_password(length: int = 20) -> str:
+    """Long and random. The customer changes it or keeps it in a manager;
+    either way nobody here has to think about password rules."""
+    alphabet = string.ascii_letters + string.digits + "!@#%^&*-_=+"
+    while True:
+        pw = "".join(secrets.choice(alphabet) for _ in range(length))
+        # Nextcloud's default policy wants a mix; generate until it has one
+        # rather than hand the customer a password the server will reject.
+        if (any(c.islower() for c in pw) and any(c.isupper() for c in pw)
+                and any(c.isdigit() for c in pw)):
+            return pw
+
+
+def _redact(data: dict[str, Any]) -> dict[str, Any]:
+    safe = dict(data)
+    if safe.get("password"):
+        safe["password"] = "***"
+    return safe
+
+
+def _pretend(method: str, path: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Replies shaped like Nextcloud's, for running the pipeline before the
+    drive server exists."""
+    if method == "POST" and path == "users":
+        if str(data.get("email", "")).startswith("taken@"):
+            raise DriveError(path, USER_EXISTS, MEANINGS[USER_EXISTS])
+        return {}
+    if method == "GET" and path.startswith("users/"):
+        return {"enabled": True, "id": path.split("/", 1)[1],
+                "quota": {"used": 2 * 1024 ** 3, "quota": 500 * 1024 ** 3}}
+    return {}
