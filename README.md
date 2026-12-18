@@ -46,8 +46,13 @@ to run the first few weeks. To connect the server, paste its address into
 On a fresh Ubuntu 22.04 or 24.04 box:
 
 ```bash
-sudo bash server/install.sh api.hostral.com.au
+sudo bash server/install.sh api.hostral.com.au hostral.com.au
 ```
+
+The first name is the order server. The second is optional: give it and the
+public website is served from the same box, so one command leaves you with a
+site that sells and a server that provisions. Point A records for both at the
+server first.
 
 It installs the service, asks for the Synergy, Stripe and Backblaze keys on the
 server itself, writes them to a root-only file, configures nginx, gets a TLS

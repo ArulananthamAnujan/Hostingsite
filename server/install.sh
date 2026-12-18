@@ -3,17 +3,22 @@
 # Sets up the Hostral provisioning service on a fresh Ubuntu 22.04 or 24.04
 # server. Run it once, as root, on the server itself:
 #
-#     sudo bash install.sh api.hostral.com.au
+#     sudo bash install.sh api.hostral.com.au hostral.com.au
 #
-# It installs the service, asks for your keys, turns on TLS and starts
-# everything. Safe to run again: it skips what is already done.
+# The first name is the order server. The second is optional: give it and the
+# public website is served from this box too, so one command leaves you with a
+# site that sells and a server that provisions.
 #
-# Point an A record for the hostname at this server BEFORE running, or the
-# certificate step will fail and you will have to run it again.
+# It installs everything, asks for your keys, turns on TLS and starts up.
+# Safe to run again: it skips what is already done.
+#
+# Point A records for BOTH names at this server before running, or the
+# certificate step fails and you have to run it again.
 
 set -euo pipefail
 
 HOST="${1:-}"
+SITE="${2:-}"
 APP=/opt/hostral
 DATA=/var/lib/hostral
 ENVFILE=/etc/hostral.env
@@ -24,7 +29,7 @@ warn() { printf '\n\033[1;33m!!\033[0m %s\n' "$*"; }
 die()  { printf '\n\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run this with sudo"
-[ -n "$HOST" ] || die "give the hostname: sudo bash install.sh api.hostral.com.au"
+[ -n "$HOST" ] || die "give the hostname: sudo bash install.sh api.hostral.com.au [hostral.com.au]"
 [ -f "$(dirname "$0")/app.py" ] || die "run this from the folder holding app.py"
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -37,6 +42,12 @@ if [ -n "$MINE" ] && [ -n "$THEIRS" ] && [ "$MINE" != "$THEIRS" ]; then
   warn "The certificate step will fail. Fix the A record, then run this again."
   read -rp "Carry on anyway? [y/N] " go
   [ "${go,,}" = "y" ] || exit 1
+fi
+if [ -n "$SITE" ] && [ -n "$MINE" ]; then
+  SITEIP=$(getent hosts "$SITE" | awk '{print $1}' | head -1 || echo "")
+  if [ -n "$SITEIP" ] && [ "$MINE" != "$SITEIP" ]; then
+    warn "$SITE resolves to $SITEIP, not $MINE. Its certificate will fail too."
+  fi
 fi
 [ -n "$MINE" ] && say "This server's public IP is $MINE — whitelist it in Synergy"
 
@@ -181,13 +192,67 @@ ln -sf /etc/nginx/sites-available/synapvex /etc/nginx/sites-enabled/synapvex
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
 
+if [ -n "$SITE" ]; then
+  say "Publishing the website at $SITE"
+  mkdir -p /var/www/hostral
+  # The site is one self-contained file plus its brand folder. Copy from the
+  # repo if it sits beside this script, else leave a placeholder so nginx has
+  # something to serve and the certificate can still be issued.
+  if [ -f "$SRC/../index.html" ]; then
+    cp -f "$SRC/../index.html" /var/www/hostral/index.html
+    [ -d "$SRC/../brand" ] && cp -rf "$SRC/../brand" /var/www/hostral/
+    say "Copied the site from the repository"
+  elif [ ! -f /var/www/hostral/index.html ]; then
+    printf '<!DOCTYPE html><title>Hostral</title><p>Upload index.html to /var/www/hostral/\n' \
+      > /var/www/hostral/index.html
+    warn "No index.html found beside the script — put yours in /var/www/hostral/"
+  fi
+  chown -R www-data:www-data /var/www/hostral
+
+  cat > /etc/nginx/sites-available/hostral-site <<SITEEOF
+server {
+    listen 80;
+    server_name $SITE www.$SITE;
+    root /var/www/hostral;
+    index index.html;
+
+    # One page, so everything that is not a real file falls back to it.
+    location / {
+        try_files \$uri \$uri/ /index.html;
+    }
+
+    # The page changes when you redeploy; the brand files almost never do.
+    location /brand/ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    gzip on;
+    gzip_types text/html text/css application/javascript image/svg+xml;
+    client_max_body_size 1m;
+}
+SITEEOF
+  ln -sf /etc/nginx/sites-available/hostral-site /etc/nginx/sites-enabled/hostral-site
+  nginx -t && systemctl reload nginx
+fi
+
 say "Opening the firewall"
 ufw allow OpenSSH >/dev/null 2>&1 || true
 ufw allow 'Nginx Full' >/dev/null 2>&1 || true
 ufw --force enable >/dev/null 2>&1 || true
 
-say "Getting a TLS certificate"
-if certbot --nginx -d "$HOST" --non-interactive --agree-tos \
+say "Getting TLS certificates"
+CERT_ARGS=(-d "$HOST")
+if [ -n "$SITE" ]; then
+  CERT_ARGS+=(-d "$SITE")
+  # www only if it actually resolves here; certbot fails the whole run otherwise
+  if [ "$(getent hosts "www.$SITE" | awk '{print $1}' | head -1)" = "${MINE:-x}" ]; then
+    CERT_ARGS+=(-d "www.$SITE")
+  else
+    warn "www.$SITE does not point here yet, so it is left out of the certificate"
+  fi
+fi
+if certbot --nginx "${CERT_ARGS[@]}" --non-interactive --agree-tos \
      --register-unsafely-without-email --redirect; then
   say "TLS is on and renews itself"
 else
@@ -217,6 +282,10 @@ cat <<DONEEOF
 
   3. Paste https://$HOST into your site
      Admin -> Infrastructure -> Order server
+     ${SITE:+(your site is at https://$SITE)}
+
+  To redeploy the site later, copy index.html into /var/www/hostral/ —
+  no restart needed, it is a static file.
 
   Useful afterwards:
      journalctl -u synapvex -f        watch it work
