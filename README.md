@@ -1,6 +1,6 @@
-# SynapVex Hosting
+# Hostral
 
-An Australian web hosting business, built on a Synergy Wholesale reseller
+Australian web hosting for small business, built on a Synergy Wholesale reseller
 account. Customers buy hosting, domains, mailboxes, SSL and cloud storage;
 the server behind the site charges the card and builds what they bought.
 
@@ -46,7 +46,7 @@ to run the first few weeks. To connect the server, paste its address into
 On a fresh Ubuntu 22.04 or 24.04 box:
 
 ```bash
-sudo bash server/install.sh api.example.com.au
+sudo bash server/install.sh api.hostral.com.au
 ```
 
 It installs the service, asks for the Synergy, Stripe and Backblaze keys on the
@@ -83,4 +83,4 @@ the line cannot be sold at a profit.
 
 None are in this repository and none belong here. The Synergy API key registers
 domains against a prepaid balance and the Stripe secret key charges cards; both
-live only in `/etc/synapvex.env` on the server, mode 600, owned by root.
+live only in `/etc/hostral.env` on the server, mode 600, owned by root.

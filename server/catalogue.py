@@ -1,5 +1,5 @@
 """
-What SynapVex sells, and what it costs us.
+What Hostral sells, and what it costs us.
 
 This is the only pricing the server trusts. The website shows prices too,
 but a browser can be edited, so an order naming a plan is priced from here
@@ -40,6 +40,11 @@ class Plan:
     sites: int
     mailboxes: int
     synergy_plan: str   # the planName configured in your Synergy account
+                        # These still read "SynapVex ..." because that is what
+                        # the four plans are actually called in the live Synergy
+                        # account. Rename them there first, then here, in one go
+                        # - the API matches on the name and is case sensitive,
+                        # so a half-done rename breaks provisioning silently.
 
     @property
     def cost(self) -> float:

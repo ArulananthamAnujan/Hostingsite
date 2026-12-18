@@ -57,11 +57,11 @@ def raises(name, exc_type, fn, fragment=""):
 
 CONTACT = {
     "first_name": "Anujan", "last_name": "Arulanantham",
-    "email": "hello@synapvex.com.au", "phone": "+61.390001234",
+    "email": "hello@hostral.com.au", "phone": "+61.390001234",
     "address": "1 Example St", "suburb": "Noble Park", "state": "VIC",
     "postcode": "3174", "country": "AU",
-    "organisation": "SynapVex Pty Ltd",
-    "registrant_name": "SynapVex Pty Ltd",
+    "organisation": "Hostral Pty Ltd",
+    "registrant_name": "Hostral Pty Ltd",
     "eligibility_type": "Company",
     "abn": "51824753556",            # the ATO's own published test ABN
     "registrant_id_type": "ABN",
@@ -130,7 +130,7 @@ raises("missing registrant name refused", SynergyError,
        lambda: AuEligibility(registrant_name="", eligibility_type="Company").check(),
        "legal name")
 check("good eligibility passes",
-      AuEligibility(registrant_name="SynapVex Pty Ltd", eligibility_type="Company",
+      AuEligibility(registrant_name="Hostral Pty Ltd", eligibility_type="Company",
                     registrant_id="51824753556", registrant_id_type="ABN"
                     ).as_fields()["eligibilityType"] == "Company")
 
@@ -224,7 +224,7 @@ check("order marked paid", pipeline.get_order(ORDER_ID)["state"] == "paid")
 
 
 def fake_b2(order_id, gb):
-    return {"bucket": f"synapvex-{order_id}", "quota_gb": gb}
+    return {"bucket": f"hostral-{order_id}", "quota_gb": gb}
 
 
 done = pipeline.fulfil(ORDER_ID, synergy, b2_provision=fake_b2)

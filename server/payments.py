@@ -1,5 +1,5 @@
 """
-Stripe Checkout for SynapVex Hosting.
+Stripe Checkout for Hostral Hosting.
 
 Two halves. create_checkout() turns an order into a Stripe-hosted payment
 page and hands back the URL. verify_webhook() proves that the "it was paid"

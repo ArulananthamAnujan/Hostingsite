@@ -1,5 +1,5 @@
 """
-Provisioning webhook for SynapVex Hosting.
+Provisioning webhook for Hostral Hosting.
 
 Blesta calls this when a storage service is created, suspended, unsuspended
 or cancelled. It runs on your own server, holds the Backblaze master key in
@@ -28,7 +28,7 @@ log = logging.getLogger("provision")
 
 app = Flask(__name__)
 SHARED_SECRET = os.environ.get("PROVISION_SECRET", "")
-DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/synapvex/provision.db")
+DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/hostral/provision.db")
 
 
 # ---------------------------------------------------------------- state
@@ -288,7 +288,7 @@ from orders import OrderError
 from payments import PaymentError, Stripe, paid_order_id
 from synergy import Synergy, SynergyError
 
-SITE_URL = os.environ.get("SYNAPVEX_SITE_URL", "https://synapvex.com.au")
+SITE_URL = os.environ.get("HOSTRAL_SITE_URL", "https://hostral.com.au")
 _recent: dict[str, list[float]] = {}
 
 

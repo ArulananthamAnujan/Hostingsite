@@ -34,9 +34,9 @@ from synergy import AuEligibility, Contact, Synergy, SynergyError, is_au
 
 log = logging.getLogger("orders")
 
-DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/synapvex/provision.db")
+DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/hostral/provision.db")
 NAMESERVERS = os.environ.get(
-    "SYNAPVEX_NAMESERVERS", "ns1.synergywholesale.com,ns2.synergywholesale.com"
+    "HOSTRAL_NAMESERVERS", "ns1.synergywholesale.com,ns2.synergywholesale.com"
 ).split(",")
 
 

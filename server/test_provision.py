@@ -104,7 +104,7 @@ check("missing fields rejected", r.status_code == 400)
 r = call("/provision", {"service_id": "s1", "customer_ref": "Hallam Smash Repairs", "quota_gb": 1000})
 d = r.get_json()
 check("provision created", r.status_code == 201 and d["status"] == "created", d)
-check("bucket name sanitised", d["bucket"] == "synapvex-hallam-smash-repairs", d["bucket"])
+check("bucket name sanitised", d["bucket"] == "hostral-hallam-smash-repairs", d["bucket"])
 check("application key returned once", d["application_key"].startswith("secret_"), d)
 check("object lock on", STORE["buckets"][d["bucket"]]["fileLockEnabled"] is True)
 bucket_id = STORE["buckets"][d["bucket"]]["bucketId"]

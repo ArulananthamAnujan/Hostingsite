@@ -1,5 +1,5 @@
 """
-Backblaze B2 tenant provisioning for SynapVex Hosting.
+Backblaze B2 tenant provisioning for Hostral Hosting.
 
 One bucket per customer, one application key scoped to that bucket, and a
 usage meter so a quota you sold is a quota you can actually enforce.
@@ -156,7 +156,7 @@ class B2Client:
         """B2 bucket names are global, 6-50 chars, lowercase alphanumeric and dashes."""
         clean = "".join(c if (c.isalnum() or c == "-") else "-" for c in customer_ref.lower())
         clean = clean.strip("-")[:30] or "customer"
-        return f"synapvex-{clean}"
+        return f"hostral-{clean}"
 
     def find_bucket(self, bucket_name: str) -> dict[str, Any] | None:
         res = self._call("b2_list_buckets", {"accountId": self.account_id, "bucketName": bucket_name})

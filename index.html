@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SynapVex Hosting</title>
-<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+<title>Hostral — Australian web hosting</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='16' y1='14' x2='48' y2='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2312D9A0'/%3E%3Cstop offset='1' stop-color='%232F6BFF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%23070D1F'/%3E%3Cg fill='url(%23g)'%3E%3Crect x='15' y='14' width='8' height='36' rx='4'/%3E%3Crect x='41' y='14' width='8' height='36' rx='4'/%3E%3Crect x='15' y='38' width='34' height='8' rx='4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/800.css">
@@ -349,8 +349,8 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
 <header class="hdr">
   <div class="wrap">
     <a class="logo" href="#" onclick="go('site','top');return false">
-      <span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h18"/></svg></span>
-      <span class="lb">SynapVex</span>
+      <span class="dot"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="16" y="15" width="7" height="34" rx="3.5"/><rect x="41" y="15" width="7" height="34" rx="3.5"/><rect x="16" y="38" width="32" height="7" rx="3.5"/></g></svg></span>
+      <span class="lb">Hostral</span>
     </a>
     <button class="burger" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('on')">☰</button>
     <nav class="nav" id="nav">
@@ -399,7 +399,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   <section id="sec-why">
     <div class="wrap">
       <div class="shead">
-        <div class="kick">Why SynapVex</div>
+        <div class="kick">Why Hostral</div>
         <h2>Everything included, nothing to work out later</h2>
         <p>The things other hosts charge extra for, or leave you to configure at 11pm, are simply part of the plan.</p>
       </div>
@@ -535,7 +535,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   <div class="wrap">
     <div class="fg">
       <div>
-        <div class="logo" style="margin-bottom:14px"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M3 7h18M3 12h18M3 17h18"/></svg></span> SynapVex</div>
+        <div class="logo" style="margin-bottom:14px"><span class="dot"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="16" y="15" width="7" height="34" rx="3.5"/><rect x="41" y="15" width="7" height="34" rx="3.5"/><rect x="16" y="38" width="32" height="7" rx="3.5"/></g></svg></span> Hostral</div>
         <p style="max-width:32ch;margin:0">Web hosting, .au domains and allocated backup storage for Australian small business. Noble Park, Victoria.</p>
       </div>
       <div><h4>Products</h4><ul>
@@ -672,7 +672,7 @@ var COLLS = ["businesses","services","allocations","pools","products","invoices"
 var DATA = {}; COLLS.forEach(function(c){ DATA[c]=[]; });
 var DB=null, USER=null, DL=null, VIEWER=null;
 var MODE="boot", CAN_WRITE=true, confirmed={}, bootTimer=null, queued=false;
-var LKEY="synapvex.local.v3";
+var LKEY="hostral.local.v1";
 var ses = {bid:null, tab:"overview", annual:false};
 
 function $(i){ return document.getElementById(i); }
@@ -1198,7 +1198,7 @@ async function placeOrder(){
       } else {
         await put("services",{id:newId("services"), businessId:bid, type:"domain", name:l.name, price:num(l.amount),
           cycle:"annual", status:"active", created:today(), expires:addYear(), autoRenew:true,
-          ns:["ns1.synapvex.com.au","ns2.synapvex.com.au"]});
+          ns:["ns1.hostral.com.au","ns2.hostral.com.au"]});
       }
       items.push({desc:l.desc, amount:num(l.amount)});
     }
@@ -1804,7 +1804,7 @@ function tInfra(){
         : "Until this is set, orders are recorded here and you create the hosting account and domain by hand in the Synergy panel. That is a fine way to run the first week.")
     + "</p>"
     + "<div class=\"f2\" style=\"align-items:end\">"
-    + "<div class=\"f\"><label for=\"bk\">Address</label><input id=\"bk\" type=\"url\" value=\""+esc(BACKEND)+"\" placeholder=\"https://api.synapvex.com.au\"></div>"
+    + "<div class=\"f\"><label for=\"bk\">Address</label><input id=\"bk\" type=\"url\" value=\""+esc(BACKEND)+"\" placeholder=\"https://api.hostral.com.au\"></div>"
     + (CAN_WRITE?"<div class=\"f\"><button class=\"btn btn-p\" id=\"bksave\" onclick=\"saveBackend()\">Save</button></div>":"")
     + "</div>"
     + "<p class=\"xs muted\" style=\"margin:4px 0 0\">No keys are stored here. The server holds the Synergy, Stripe and Backblaze credentials; this page only knows where to post an order.</p>"
@@ -1875,7 +1875,7 @@ async function expCustomers(){
       DATA.allocations.filter(function(a){ return a.businessId===b.id; }).reduce(function(t,a){ return t+num(a.quotaGB); },0),
       mrrOf(b.id).toFixed(2)]);
   });
-  await save("synapvex-customers.csv", csv(rows));
+  await save("hostral-customers.csv", csv(rows));
 }
 async function expInvoices(){
   var rows=[["Invoice","Business","Date","Status","Total AUD","Lines"]];
@@ -1883,7 +1883,7 @@ async function expInvoices(){
     var b=biz(i.businessId);
     rows.push(["INV-"+i.no, b?b.name:"", i.date, i.status, num(i.total).toFixed(2), (i.items||[]).map(function(x){ return x.desc+" "+num(x.amount).toFixed(2); }).join(" | ")]);
   });
-  await save("synapvex-invoices.csv", csv(rows));
+  await save("hostral-invoices.csv", csv(rows));
 }
 async function save(fn,data){
   if (!DL){ toast("Downloads are not available in this view."); return; }

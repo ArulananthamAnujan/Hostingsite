@@ -3,7 +3,7 @@ Nightly meter. Checks every active tenant against the quota they bought,
 throttles writes on anyone over it, and prints a report you can mail to
 yourself or pipe into a ticket.
 
-    17 2 * * * /opt/synapvex/venv/bin/python /opt/synapvex/meter_all.py
+    17 2 * * * /opt/hostral/venv/bin/python /opt/hostral/meter_all.py
 """
 
 from __future__ import annotations

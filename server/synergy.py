@@ -1,5 +1,5 @@
 """
-Synergy Wholesale API client for SynapVex Hosting.
+Synergy Wholesale API client for Hostral Hosting.
 
 Synergy's API is SOAP (rpc/encoded, NuSOAP) at
 https://api.synergywholesale.com:443/server.php. Every call carries

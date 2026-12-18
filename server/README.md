@@ -1,4 +1,4 @@
-# SynapVex provisioning service
+# Hostral provisioning service
 
 The server that sits between the website and the suppliers. It holds the
 keys the website cannot hold, charges the customer, and builds what they
@@ -47,12 +47,12 @@ server's own table. That field is the first one an attacker edits.
 
 ```bash
 sudo apt install python3-venv
-python3 -m venv /opt/synapvex/venv
-/opt/synapvex/venv/bin/pip install flask requests gunicorn
-sudo mkdir -p /var/lib/synapvex && sudo chown synapvex /var/lib/synapvex
+python3 -m venv /opt/hostral/venv
+/opt/hostral/venv/bin/pip install flask requests gunicorn
+sudo mkdir -p /var/lib/hostral && sudo chown synapvex /var/lib/hostral
 ```
 
-`/etc/synapvex.env`, mode 600, owned by root:
+`/etc/hostral.env`, mode 600, owned by root:
 
 ```
 SYNERGY_RESELLER_ID=...        # Account Functions -> API Information
@@ -62,21 +62,21 @@ STRIPE_WEBHOOK_SECRET=whsec_...# shown when you add the endpoint in Stripe
 B2_KEY_ID=...
 B2_APPLICATION_KEY=...
 PROVISION_SECRET=...           # openssl rand -hex 32
-PROVISION_DB=/var/lib/synapvex/provision.db
-SYNAPVEX_SITE_URL=https://synapvex.com.au
-SYNAPVEX_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
+PROVISION_DB=/var/lib/hostral/provision.db
+HOSTRAL_SITE_URL=https://hostral.com.au
+HOSTRAL_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
 ```
 
 ```ini
 [Unit]
-Description=SynapVex provisioning
+Description=Hostral provisioning
 After=network-online.target
 
 [Service]
 User=synapvex
-EnvironmentFile=/etc/synapvex.env
-WorkingDirectory=/opt/synapvex
-ExecStart=/opt/synapvex/venv/bin/gunicorn -w 2 -b 127.0.0.1:8080 app:app
+EnvironmentFile=/etc/hostral.env
+WorkingDirectory=/opt/hostral
+ExecStart=/opt/hostral/venv/bin/gunicorn -w 2 -b 127.0.0.1:8080 app:app
 Restart=on-failure
 
 [Install]

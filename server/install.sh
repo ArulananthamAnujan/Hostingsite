@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Sets up the SynapVex provisioning service on a fresh Ubuntu 22.04 or 24.04
+# Sets up the Hostral provisioning service on a fresh Ubuntu 22.04 or 24.04
 # server. Run it once, as root, on the server itself:
 #
-#     sudo bash install.sh api.synapvex.com.au
+#     sudo bash install.sh api.hostral.com.au
 #
 # It installs the service, asks for your keys, turns on TLS and starts
 # everything. Safe to run again: it skips what is already done.
@@ -14,17 +14,17 @@
 set -euo pipefail
 
 HOST="${1:-}"
-APP=/opt/synapvex
-DATA=/var/lib/synapvex
-ENVFILE=/etc/synapvex.env
-USER=synapvex
+APP=/opt/hostral
+DATA=/var/lib/hostral
+ENVFILE=/etc/hostral.env
+USER=hostral
 
 say()  { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\n\033[1;33m!!\033[0m %s\n' "$*"; }
 die()  { printf '\n\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run this with sudo"
-[ -n "$HOST" ] || die "give the hostname: sudo bash install.sh api.synapvex.com.au"
+[ -n "$HOST" ] || die "give the hostname: sudo bash install.sh api.hostral.com.au"
 [ -f "$(dirname "$0")/app.py" ] || die "run this from the folder holding app.py"
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -93,8 +93,8 @@ B2_KEY_ID=$B2_ID
 B2_APPLICATION_KEY=$B2_KEY
 PROVISION_SECRET=$(openssl rand -hex 32)
 PROVISION_DB=$DATA/provision.db
-SYNAPVEX_SITE_URL=https://synapvex.com.au
-SYNAPVEX_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
+HOSTRAL_SITE_URL=https://hostral.com.au
+HOSTRAL_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
 ENVEOF
   chmod 600 "$ENVFILE"; chown root:root "$ENVFILE"
   unset SW_KEY STRIPE_KEY B2_KEY
@@ -102,9 +102,9 @@ ENVEOF
 fi
 
 say "Writing the service"
-cat > /etc/systemd/system/synapvex.service <<UNITEOF
+cat > /etc/systemd/system/hostral.service <<UNITEOF
 [Unit]
-Description=SynapVex provisioning
+Description=Hostral provisioning
 After=network-online.target
 
 [Service]
@@ -125,9 +125,9 @@ WantedBy=multi-user.target
 UNITEOF
 
 say "Writing the nightly storage meter"
-cat > /etc/systemd/system/synapvex-meter.service <<METEREOF
+cat > /etc/systemd/system/hostral-meter.service <<METEREOF
 [Unit]
-Description=SynapVex storage meter
+Description=Hostral storage meter
 
 [Service]
 Type=oneshot
@@ -136,7 +136,7 @@ EnvironmentFile=$ENVFILE
 WorkingDirectory=$APP
 ExecStart=$APP/venv/bin/python meter_all.py
 METEREOF
-cat > /etc/systemd/system/synapvex-meter.timer <<TIMEREOF
+cat > /etc/systemd/system/hostral-meter.timer <<TIMEREOF
 [Unit]
 Description=Meter storage nightly
 
@@ -149,7 +149,7 @@ WantedBy=timers.target
 TIMEREOF
 
 systemctl daemon-reload
-systemctl enable --now synapvex.service synapvex-meter.timer
+systemctl enable --now hostral.service hostral-meter.timer
 
 say "Configuring nginx for $HOST"
 cat > /etc/nginx/sites-available/synapvex <<NGINXEOF
