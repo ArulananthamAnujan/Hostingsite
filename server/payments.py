@@ -1,0 +1,214 @@
+"""
+Stripe Checkout for SynapVex Hosting.
+
+Two halves. create_checkout() turns an order into a Stripe-hosted payment
+page and hands back the URL. verify_webhook() proves that the "it was paid"
+callback really came from Stripe, which is the only thing standing between
+your provisioning and anyone who can guess the URL.
+
+Talking to Stripe over plain HTTPS rather than their SDK keeps the
+dependency list to requests, and the two calls used here are stable.
+
+The secret key never leaves this process. The publishable key is the only
+one a browser should ever see, and this service does not need it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import requests
+
+log = logging.getLogger("payments")
+
+API = "https://api.stripe.com/v1"
+TIMEOUT = 30
+TOLERANCE = 300  # seconds a webhook signature stays valid, as Stripe recommends
+
+
+class PaymentError(RuntimeError):
+    pass
+
+
+@dataclass
+class LineItem:
+    description: str
+    amount_cents: int      # in cents, GST inclusive
+    quantity: int = 1
+
+
+@dataclass
+class Stripe:
+    secret_key: str
+    webhook_secret: str = ""
+    currency: str = "aud"
+    dry_run: bool = False
+
+    @classmethod
+    def from_env(cls) -> "Stripe":
+        key = os.environ.get("STRIPE_SECRET_KEY", "")
+        hook = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+        dry = os.environ.get("STRIPE_DRY_RUN", "").lower() in ("1", "true", "yes")
+        if not dry and not key:
+            raise PaymentError("set STRIPE_SECRET_KEY, or STRIPE_DRY_RUN=1 to run without it")
+        if key.startswith("pk_"):
+            raise PaymentError("that is a publishable key; STRIPE_SECRET_KEY must start with sk_")
+        return cls(secret_key=key, webhook_secret=hook, dry_run=dry)
+
+    @property
+    def live(self) -> bool:
+        return self.secret_key.startswith("sk_live_")
+
+    # -- checkout ----------------------------------------------------------
+
+    def create_checkout(self, order_id: str, email: str, items: list[LineItem],
+                        success_url: str, cancel_url: str,
+                        recurring: bool = False) -> dict[str, Any]:
+        """A Stripe-hosted page. The card is never typed into your site, so
+        your PCI obligation stays at the lowest tier.
+
+        order_id travels in client_reference_id and comes back on the
+        webhook, which is how a payment is matched to an order without
+        trusting anything the browser says.
+        """
+        if not items:
+            raise PaymentError("an order with no line items cannot be charged")
+        total = sum(i.amount_cents * i.quantity for i in items)
+        if total <= 0:
+            raise PaymentError("order total must be above zero")
+
+        form: dict[str, Any] = {
+            "mode": "subscription" if recurring else "payment",
+            "client_reference_id": order_id,
+            "customer_email": email,
+            "success_url": success_url,
+            "cancel_url": cancel_url,
+            "metadata[order_id]": order_id,
+        }
+        for n, item in enumerate(items):
+            form[f"line_items[{n}][quantity]"] = item.quantity
+            form[f"line_items[{n}][price_data][currency]"] = self.currency
+            form[f"line_items[{n}][price_data][unit_amount]"] = item.amount_cents
+            form[f"line_items[{n}][price_data][product_data][name]"] = item.description
+            if recurring:
+                form[f"line_items[{n}][price_data][recurring][interval]"] = "month"
+
+        if self.dry_run:
+            log.info("dry run: checkout for %s, %d cents", order_id, total)
+            return {"id": f"cs_dry_{order_id}", "url": f"{success_url}?dry_run=1",
+                    "amount_total": total}
+
+        # Idempotency: a retried call returns the first session rather than
+        # opening a second one and charging the customer twice.
+        reply = requests.post(
+            f"{API}/checkout/sessions",
+            data=form,
+            auth=(self.secret_key, ""),
+            headers={"Idempotency-Key": f"checkout-{order_id}"},
+            timeout=TIMEOUT,
+        )
+        if reply.status_code >= 400:
+            raise PaymentError(_stripe_message(reply))
+        body = reply.json()
+        return {"id": body["id"], "url": body["url"],
+                "amount_total": body.get("amount_total", total)}
+
+    def session(self, session_id: str) -> dict[str, Any]:
+        """Ask Stripe directly whether a session was paid. Used when a
+        webhook is late or was missed."""
+        if self.dry_run:
+            return {"id": session_id, "payment_status": "paid"}
+        reply = requests.get(f"{API}/checkout/sessions/{session_id}",
+                             auth=(self.secret_key, ""), timeout=TIMEOUT)
+        if reply.status_code >= 400:
+            raise PaymentError(_stripe_message(reply))
+        return reply.json()
+
+    def refund(self, payment_intent: str, reason: str = "requested_by_customer") -> dict[str, Any]:
+        """Used when the money was taken but provisioning failed outright."""
+        if self.dry_run:
+            return {"id": "re_dry", "status": "succeeded"}
+        reply = requests.post(
+            f"{API}/refunds",
+            data={"payment_intent": payment_intent, "reason": reason},
+            auth=(self.secret_key, ""),
+            headers={"Idempotency-Key": f"refund-{payment_intent}"},
+            timeout=TIMEOUT,
+        )
+        if reply.status_code >= 400:
+            raise PaymentError(_stripe_message(reply))
+        return reply.json()
+
+    # -- webhook -----------------------------------------------------------
+
+    def verify_webhook(self, payload: bytes, signature_header: str,
+                       now: float | None = None) -> dict[str, Any]:
+        """Return the event, or raise. Anything that fails here is treated as
+        if it never arrived: no provisioning, no state change.
+
+        Stripe signs `timestamp.payload` with the endpoint secret. The
+        timestamp check stops a captured webhook being replayed later.
+        """
+        if not self.webhook_secret:
+            raise PaymentError("STRIPE_WEBHOOK_SECRET is not set, so webhooks cannot be trusted")
+        if not signature_header:
+            raise PaymentError("no Stripe-Signature header")
+
+        parts = dict(
+            piece.split("=", 1) for piece in signature_header.split(",")
+            if "=" in piece
+        )
+        timestamp = parts.get("t")
+        if not timestamp:
+            raise PaymentError("signature header had no timestamp")
+
+        sent = [v for k, v in (p.split("=", 1) for p in signature_header.split(",") if "=" in p)
+                if k == "v1"]
+        if not sent:
+            raise PaymentError("signature header had no v1 signature")
+
+        try:
+            age = (now if now is not None else time.time()) - int(timestamp)
+        except ValueError:
+            raise PaymentError("signature timestamp was not a number") from None
+        if abs(age) > TOLERANCE:
+            raise PaymentError(f"webhook is {int(age)}s old, outside the {TOLERANCE}s window")
+
+        expected = hmac.new(
+            self.webhook_secret.encode(),
+            f"{timestamp}.".encode() + payload,
+            hashlib.sha256,
+        ).hexdigest()
+        if not any(hmac.compare_digest(expected, s) for s in sent):
+            raise PaymentError("signature did not match")
+
+        try:
+            return json.loads(payload)
+        except json.JSONDecodeError as exc:
+            raise PaymentError(f"webhook body was not JSON: {exc}") from exc
+
+
+def _stripe_message(reply: requests.Response) -> str:
+    try:
+        return str(reply.json().get("error", {}).get("message") or reply.text[:300])
+    except ValueError:
+        return reply.text[:300]
+
+
+def paid_order_id(event: dict[str, Any]) -> str | None:
+    """The order id out of a checkout.session.completed event, but only when
+    the session was actually paid. Stripe sends the event for unpaid
+    sessions too, and provisioning one of those gives the service away."""
+    if event.get("type") != "checkout.session.completed":
+        return None
+    session = event.get("data", {}).get("object", {})
+    if session.get("payment_status") != "paid":
+        return None
+    return session.get("client_reference_id") or session.get("metadata", {}).get("order_id")

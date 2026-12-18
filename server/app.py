@@ -1,0 +1,403 @@
+"""
+Provisioning webhook for SynapVex Hosting.
+
+Blesta calls this when a storage service is created, suspended, unsuspended
+or cancelled. It runs on your own server, holds the Backblaze master key in
+its environment, and never exposes it to a browser.
+
+Run:  gunicorn -w 2 -b 127.0.0.1:8080 app:app
+Put it behind nginx with TLS, and let only the billing server reach it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import sqlite3
+from functools import wraps
+
+from flask import Flask, jsonify, request
+
+from b2 import B2Client, B2Error, Tenant
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("provision")
+
+app = Flask(__name__)
+SHARED_SECRET = os.environ.get("PROVISION_SECRET", "")
+DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/synapvex/provision.db")
+
+
+# ---------------------------------------------------------------- state
+
+def db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS tenants (
+               service_id   TEXT PRIMARY KEY,
+               customer_ref TEXT NOT NULL,
+               bucket_id    TEXT NOT NULL,
+               bucket_name  TEXT NOT NULL,
+               key_id       TEXT NOT NULL,
+               endpoint     TEXT NOT NULL,
+               quota_gb     INTEGER NOT NULL,
+               state        TEXT NOT NULL DEFAULT 'active',
+               created      TEXT NOT NULL DEFAULT (datetime('now'))
+           )"""
+    )
+    return conn
+
+
+def save_tenant(service_id: str, customer_ref: str, t: Tenant, state: str = "active") -> None:
+    with db() as conn:
+        conn.execute(
+            """INSERT INTO tenants (service_id, customer_ref, bucket_id, bucket_name, key_id, endpoint, quota_gb, state)
+               VALUES (?,?,?,?,?,?,?,?)
+               ON CONFLICT(service_id) DO UPDATE SET
+                 bucket_id=excluded.bucket_id, bucket_name=excluded.bucket_name,
+                 key_id=excluded.key_id, quota_gb=excluded.quota_gb, state=excluded.state""",
+            (service_id, customer_ref, t.bucket_id, t.bucket_name, t.key_id, t.endpoint, t.quota_gb, state),
+        )
+
+
+def load_tenant(service_id: str) -> tuple[Tenant, sqlite3.Row] | tuple[None, None]:
+    with db() as conn:
+        row = conn.execute("SELECT * FROM tenants WHERE service_id=?", (service_id,)).fetchone()
+    if not row:
+        return None, None
+    return (
+        Tenant(
+            bucket_id=row["bucket_id"],
+            bucket_name=row["bucket_name"],
+            key_id=row["key_id"],
+            application_key="",  # never stored; keys are write-once
+            endpoint=row["endpoint"],
+            quota_gb=row["quota_gb"],
+        ),
+        row,
+    )
+
+
+# ---------------------------------------------------------------- auth
+
+STATIC_KEY = os.environ.get("PROVISION_API_KEY", "")
+
+
+def signed(fn):
+    """Authenticate the caller.
+
+    Preferred: an HMAC-SHA256 of the raw body in X-Signature, keyed on
+    PROVISION_SECRET. Nothing replayable travels over the wire.
+
+    Fallback for Blesta's Universal Module, which cannot compute an HMAC:
+    a static token in X-Api-Key, enabled only when PROVISION_API_KEY is set.
+    If you use it, restrict this service in nginx to the billing server's IP
+    and keep it on TLS, because the token is replayable on its own.
+    """
+
+    @wraps(fn)
+    def wrapper(*a, **kw):
+        if not SHARED_SECRET and not STATIC_KEY:
+            log.error("neither PROVISION_SECRET nor PROVISION_API_KEY is set; refusing every call")
+            return jsonify(error="server not configured"), 500
+
+        if SHARED_SECRET:
+            sent = request.headers.get("X-Signature", "")
+            expected = hmac.new(SHARED_SECRET.encode(), request.get_data(), hashlib.sha256).hexdigest()
+            if hmac.compare_digest(sent, expected):
+                return fn(*a, **kw)
+
+        if STATIC_KEY and hmac.compare_digest(request.headers.get("X-Api-Key", ""), STATIC_KEY):
+            return fn(*a, **kw)
+
+        log.warning("rejected call from %s", request.remote_addr)
+        return jsonify(error="not authorised"), 401
+
+    return wrapper
+
+
+def body() -> dict:
+    try:
+        return json.loads(request.get_data() or b"{}")
+    except ValueError:
+        return {}
+
+
+# ---------------------------------------------------------------- routes
+
+@app.get("/health")
+def health():
+    return jsonify(ok=True)
+
+
+@app.post("/provision")
+@signed
+def provision():
+    """Create the customer's bucket and key. Safe to retry."""
+    d = body()
+    service_id = str(d.get("service_id") or "")
+    customer_ref = str(d.get("customer_ref") or "")
+    quota_gb = int(d.get("quota_gb") or 0)
+    if not service_id or not customer_ref or quota_gb <= 0:
+        return jsonify(error="service_id, customer_ref and quota_gb are required"), 400
+
+    existing, row = load_tenant(service_id)
+    if existing:
+        # Already provisioned. Return what we know rather than making a second bucket.
+        return jsonify(status="exists", bucket=existing.bucket_name, endpoint=existing.endpoint), 200
+
+    try:
+        tenant = B2Client().provision(customer_ref, quota_gb)
+    except B2Error as e:
+        log.exception("provision failed for %s", customer_ref)
+        return jsonify(error=str(e), code=e.code), 502
+
+    save_tenant(service_id, customer_ref, tenant)
+    # The application key is shown once, here. Blesta stores it against the
+    # service and shows it to the customer; it is not kept in this database.
+    return jsonify(
+        status="created",
+        bucket=tenant.bucket_name,
+        endpoint=tenant.endpoint,
+        key_id=tenant.key_id,
+        application_key=tenant.application_key,
+        quota_gb=tenant.quota_gb,
+    ), 201
+
+
+@app.post("/usage")
+@signed
+def usage():
+    """Current usage, and stop writes if the quota is passed."""
+    d = body()
+    tenant, row = load_tenant(str(d.get("service_id") or ""))
+    if not tenant:
+        return jsonify(error="unknown service"), 404
+    try:
+        result = B2Client().enforce_quota(tenant, grace=float(d.get("grace") or 1.0))
+    except B2Error as e:
+        return jsonify(error=str(e), code=e.code), 502
+    if result["action"] == "writes_stopped":
+        with db() as conn:
+            conn.execute(
+                "UPDATE tenants SET key_id=?, state='over_quota' WHERE service_id=?",
+                (result["new_key_id"], row["service_id"]),
+            )
+    return jsonify(result)
+
+
+@app.post("/resize")
+@signed
+def resize():
+    """Change the sold quota. An upgrade also restores writes."""
+    d = body()
+    service_id = str(d.get("service_id") or "")
+    quota_gb = int(d.get("quota_gb") or 0)
+    tenant, row = load_tenant(service_id)
+    if not tenant:
+        return jsonify(error="unknown service"), 404
+    if quota_gb <= 0:
+        return jsonify(error="quota_gb is required"), 400
+
+    out = {"status": "resized", "quota_gb": quota_gb}
+    if row["state"] == "over_quota" and quota_gb > tenant.quota_gb:
+        try:
+            key = B2Client().restore_writes(tenant, old_key_id=tenant.key_id)
+        except B2Error as e:
+            return jsonify(error=str(e), code=e.code), 502
+        out |= {"key_id": key["key_id"], "application_key": key["application_key"], "writes": "restored"}
+        with db() as conn:
+            conn.execute(
+                "UPDATE tenants SET quota_gb=?, key_id=?, state='active' WHERE service_id=?",
+                (quota_gb, key["key_id"], service_id),
+            )
+        return jsonify(out)
+
+    with db() as conn:
+        conn.execute("UPDATE tenants SET quota_gb=? WHERE service_id=?", (quota_gb, service_id))
+    return jsonify(out)
+
+
+@app.post("/suspend")
+@signed
+def suspend():
+    """Non-payment. Revoke the key; the data stays."""
+    d = body()
+    tenant, row = load_tenant(str(d.get("service_id") or ""))
+    if not tenant:
+        return jsonify(error="unknown service"), 404
+    try:
+        B2Client().revoke_key(tenant.key_id)
+    except B2Error as e:
+        return jsonify(error=str(e), code=e.code), 502
+    with db() as conn:
+        conn.execute("UPDATE tenants SET state='suspended' WHERE service_id=?", (row["service_id"],))
+    return jsonify(status="suspended", bucket=tenant.bucket_name)
+
+
+@app.post("/unsuspend")
+@signed
+def unsuspend():
+    d = body()
+    tenant, row = load_tenant(str(d.get("service_id") or ""))
+    if not tenant:
+        return jsonify(error="unknown service"), 404
+    try:
+        key = B2Client().restore_writes(tenant)
+    except B2Error as e:
+        return jsonify(error=str(e), code=e.code), 502
+    with db() as conn:
+        conn.execute(
+            "UPDATE tenants SET key_id=?, state='active' WHERE service_id=?",
+            (key["key_id"], row["service_id"]),
+        )
+    return jsonify(status="active", key_id=key["key_id"], application_key=key["application_key"])
+
+
+@app.post("/terminate")
+@signed
+def terminate():
+    """Cancellation. Keys die now; data is kept unless you explicitly say otherwise."""
+    d = body()
+    tenant, row = load_tenant(str(d.get("service_id") or ""))
+    if not tenant:
+        return jsonify(error="unknown service"), 404
+    try:
+        result = B2Client().terminate(tenant, delete_data=bool(d.get("delete_data")))
+    except B2Error as e:
+        return jsonify(error=str(e), code=e.code), 502
+    with db() as conn:
+        conn.execute("UPDATE tenants SET state='terminated' WHERE service_id=?", (row["service_id"],))
+    return jsonify(result)
+
+
+# ---------------------------------------------------------------- orders
+#
+# The three routes below are the order pipeline: the website posts an order,
+# Stripe tells us it was paid, and only then does anything get built at a
+# supplier. /orders is the one route a customer's browser reaches, so it is
+# rate limited and takes no authentication; everything else stays signed.
+
+import orders as order_pipeline
+from orders import OrderError
+from payments import PaymentError, Stripe, paid_order_id
+from synergy import Synergy, SynergyError
+
+SITE_URL = os.environ.get("SYNAPVEX_SITE_URL", "https://synapvex.com.au")
+_recent: dict[str, list[float]] = {}
+
+
+def _rate_limited(ip: str, limit: int = 10, window: int = 300) -> bool:
+    import time as _time
+    now = _time.time()
+    hits = [t for t in _recent.get(ip, []) if now - t < window]
+    hits.append(now)
+    _recent[ip] = hits
+    if len(_recent) > 10_000:          # keep the table from growing forever
+        _recent.clear()
+    return len(hits) > limit
+
+
+def _b2_for_orders(order_id: str, quota_gb: int) -> dict:
+    """Storage lines go through the same B2 path as everything else."""
+    tenant = B2Client().provision(order_id, quota_gb)
+    save_tenant(f"{order_id}-storage", order_id, tenant)
+    return {"bucket": tenant.bucket_name, "endpoint": tenant.endpoint,
+            "key_id": tenant.key_id, "quota_gb": tenant.quota_gb}
+
+
+@app.post("/orders")
+def place_order():
+    """Price an order and return a Stripe payment page. Nothing is built
+    here: the customer has not paid yet."""
+    if _rate_limited(request.remote_addr or "unknown"):
+        return jsonify(error="too many orders from this address; try again shortly"), 429
+    d = body()
+    try:
+        result = order_pipeline.create_order(
+            email=str(d.get("email") or ""),
+            business=str(d.get("business") or ""),
+            contact=d.get("contact") or {},
+            lines=d.get("lines") or [],
+            stripe=Stripe.from_env(),
+            success_url=f"{SITE_URL}/thanks?order={{CHECKOUT_SESSION_ID}}",
+            cancel_url=f"{SITE_URL}/order-cancelled",
+        )
+    except OrderError as e:
+        return jsonify(error=str(e)), 400
+    except PaymentError as e:
+        log.exception("checkout failed")
+        return jsonify(error=str(e)), 502
+    return jsonify(result), 201
+
+
+@app.post("/webhooks/stripe")
+def stripe_webhook():
+    """Stripe's word that the money arrived. Unsigned bodies are ignored.
+
+    Stripe retries for days if we do not answer 200, so a failure to build
+    something is answered 200 with the order left in `partial` rather than
+    inviting an endless retry of a payment that did succeed.
+    """
+    try:
+        stripe = Stripe.from_env()
+        event = stripe.verify_webhook(request.get_data(),
+                                      request.headers.get("Stripe-Signature", ""))
+    except PaymentError as e:
+        log.warning("rejected webhook from %s: %s", request.remote_addr, e)
+        return jsonify(error="bad signature"), 400
+
+    order_id = paid_order_id(event)
+    if not order_id:
+        return jsonify(ignored=event.get("type")), 200
+
+    session = event.get("data", {}).get("object", {})
+    order = order_pipeline.mark_paid(order_id, payment_ref=session.get("payment_intent"))
+    if not order:
+        return jsonify(error="unknown order"), 200
+    if order["state"] not in ("paid", "provisioning", "partial"):
+        return jsonify(status=order["state"]), 200
+
+    try:
+        done = order_pipeline.fulfil(order_id, Synergy.from_env(), b2_provision=_b2_for_orders)
+    except (SynergyError, OrderError, B2Error) as e:
+        log.exception("fulfilment failed for %s", order_id)
+        return jsonify(status="failed", error=str(e)), 200
+    return jsonify(status=done["state"]), 200
+
+
+@app.get("/orders/<order_id>")
+def order_status(order_id):
+    """What the customer's browser polls after paying. Deliberately thin:
+    no contact details, no keys, no supplier identifiers."""
+    order = order_pipeline.get_order(order_id)
+    if not order:
+        return jsonify(error="unknown order"), 404
+    return jsonify(
+        order_id=order["id"],
+        state=order["state"],
+        total=order["total"],
+        lines=[{"name": line["name"], "type": line["type"]} for line in order["lines"]],
+        progress=[{"name": r["name"], "state": r["state"]} for r in order["results"]],
+    )
+
+
+@app.post("/orders/<order_id>/fulfil")
+@signed
+def refulfil(order_id):
+    """Finish an order that part-failed, after fixing whatever caused it.
+    Lines already built are skipped."""
+    try:
+        done = order_pipeline.fulfil(order_id, Synergy.from_env(), b2_provision=_b2_for_orders)
+    except (SynergyError, OrderError, B2Error) as e:
+        return jsonify(error=str(e)), 502
+    return jsonify(status=done["state"], progress=done["results"])
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=8080)

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SynapVex">
+  <title>SynapVex</title>
+  <defs>
+    <linearGradient id="sv-mark" x1="14" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#12D9A0"/>
+      <stop offset="1" stop-color="#2F6BFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#070D1F"/>
+  <!-- An S drawn as a path threading down through three levels: the stack a
+       site sits on, and the route a request takes through it. Square
+       terminals keep it reading as infrastructure rather than a chat icon. -->
+  <path d="M47 17.5 H26.5 a6.25 6.25 0 0 0 0 12.5 h11 a6.25 6.25 0 0 1 0 12.5 H17"
+        fill="none" stroke="url(#sv-mark)" stroke-width="6.5"
+        stroke-linecap="square" stroke-linejoin="miter"/>
+</svg>

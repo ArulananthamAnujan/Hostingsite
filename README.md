@@ -1,0 +1,86 @@
+# SynapVex Hosting
+
+An Australian web hosting business, built on a Synergy Wholesale reseller
+account. Customers buy hosting, domains, mailboxes, SSL and cloud storage;
+the server behind the site charges the card and builds what they bought.
+
+```
+ browser ──POST /orders──►  server/  ──►  Stripe Checkout
+                               ▲                │
+                               │          customer pays
+                               │                │
+                      POST /webhooks/stripe ◄───┘
+                               │
+                               ├──► Synergy Wholesale   cPanel account, domain
+                               └──► Backblaze B2        bucket + scoped key
+```
+
+## What's here
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The whole site: shopfront, customer area and admin. One file, no build step. |
+| `server/` | The provisioning service. Prices the order, charges it, builds it. |
+| `brand/` | Logo, dark variant and favicon as SVG. |
+
+## The rule everything follows
+
+**Payment first, provisioning second.** Nothing is created at a supplier until
+Stripe confirms the money arrived, and the confirmation is only believed if its
+HMAC signature verifies. A forged webhook, a replayed old one or a tampered
+body all build nothing.
+
+**Prices come from the server, never the browser.** Whatever price the page
+posts is discarded and the order is re-priced from `server/catalogue.py`. That
+field is the first one an attacker edits.
+
+## Running the site
+
+`index.html` is self-contained — open it, or upload it to any cPanel account.
+Out of the box it records orders for provisioning by hand, which is a fine way
+to run the first few weeks. To connect the server, paste its address into
+**Admin → Infrastructure → Order server**.
+
+## Running the server
+
+On a fresh Ubuntu 22.04 or 24.04 box:
+
+```bash
+sudo bash server/install.sh api.example.com.au
+```
+
+It installs the service, asks for the Synergy, Stripe and Backblaze keys on the
+server itself, writes them to a root-only file, configures nginx, gets a TLS
+certificate and starts everything. Point the A record at the box first.
+
+To try the whole pipeline with no accounts and no money:
+
+```bash
+cd server
+SYNERGY_DRY_RUN=1 STRIPE_DRY_RUN=1 python3 test_orders.py   # 55 checks
+SYNERGY_DRY_RUN=1 python3 test_provision.py                 # 19 checks
+```
+
+## Plans
+
+Resources are bought from Synergy at a $3.00 disk base plus $0.50/GB, $1.00/GB
+of memory and $1.00 per 100% CPU. Plan names in `server/catalogue.py` must match
+the plan names in the Synergy account exactly — the API matches on the name and
+is case sensitive.
+
+| Plan | Disk | RAM | CPU | Cost | Price | Margin |
+| --- | --- | --- | --- | --- | --- | --- |
+| Starter | 5 GB | 1 GB | 100% | $7.50 | $14.95 | 50% |
+| Essential | 20 GB | 2 GB | 200% | $17.00 | $39 | 56% |
+| Business | 50 GB | 4 GB | 400% | $36.00 | $89 | 60% |
+| Pro | 100 GB | 8 GB | 1000% | $71.00 | $199 | 64% |
+
+Microsoft 365 is deliberately absent: Synergy's wholesale for Business Basic is
+$12.47 against Microsoft's own $11.55 inc GST sold direct to the customer, so
+the line cannot be sold at a profit.
+
+## Secrets
+
+None are in this repository and none belong here. The Synergy API key registers
+domains against a prepaid balance and the Stripe secret key charges cards; both
+live only in `/etc/synapvex.env` on the server, mode 600, owned by root.

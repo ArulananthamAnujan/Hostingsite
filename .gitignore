@@ -1,0 +1,9 @@
+# Never commit these. The install script asks for them on the server itself.
+.env
+*.env
+synapvex.env
+provision.db
+*.sqlite
+__pycache__/
+*.pyc
+venv/

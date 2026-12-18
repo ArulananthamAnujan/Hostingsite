@@ -1,0 +1,381 @@
+"""
+The order pipeline: take an order, charge it, then build it at the supplier.
+
+The order of those three is the whole point. Nothing is provisioned until
+Stripe says the money arrived, and nothing is charged twice because both
+the checkout call and the fulfilment step are keyed on the order id.
+
+An order moves forward only:
+
+    new -> awaiting_payment -> paid -> provisioning -> active
+                                            |
+                                            +-> partial  (some lines failed)
+
+A line that fails is recorded with its error and left alone. Nothing is
+rolled back automatically: deleting a cPanel account or cancelling a domain
+because a later line failed would destroy a customer's site over a bad
+mailbox. Failures surface in the admin area and are finished by hand or by
+calling fulfil() again, which skips the lines already done.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import secrets
+import sqlite3
+import time
+from typing import Any
+
+from catalogue import ITEMS, PLANS, cents, storage_cost, storage_price, tld_of
+from payments import LineItem, PaymentError, Stripe
+from synergy import AuEligibility, Contact, Synergy, SynergyError, is_au
+
+log = logging.getLogger("orders")
+
+DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/synapvex/provision.db")
+NAMESERVERS = os.environ.get(
+    "SYNAPVEX_NAMESERVERS", "ns1.synergywholesale.com,ns2.synergywholesale.com"
+).split(",")
+
+
+class OrderError(RuntimeError):
+    pass
+
+
+# ---------------------------------------------------------------- storage
+
+def db() -> sqlite3.Connection:
+    directory = os.path.dirname(DB_PATH)
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS orders (
+               id            TEXT PRIMARY KEY,
+               email         TEXT NOT NULL,
+               business      TEXT NOT NULL,
+               contact_json  TEXT NOT NULL,
+               lines_json    TEXT NOT NULL,
+               total_cents   INTEGER NOT NULL,
+               cost_cents    INTEGER NOT NULL,
+               state         TEXT NOT NULL,
+               checkout_id   TEXT,
+               checkout_url  TEXT,
+               payment_ref   TEXT,
+               result_json   TEXT NOT NULL DEFAULT '[]',
+               error         TEXT,
+               created       TEXT NOT NULL DEFAULT (datetime('now')),
+               updated       TEXT NOT NULL DEFAULT (datetime('now'))
+           )"""
+    )
+    return conn
+
+
+def _row_to_order(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "business": row["business"],
+        "state": row["state"],
+        "total": row["total_cents"] / 100,
+        "cost": row["cost_cents"] / 100,
+        "lines": json.loads(row["lines_json"]),
+        "results": json.loads(row["result_json"]),
+        "checkout_url": row["checkout_url"],
+        "error": row["error"],
+        "created": row["created"],
+    }
+
+
+def get_order(order_id: str) -> dict[str, Any] | None:
+    with db() as conn:
+        row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+    return _row_to_order(row) if row else None
+
+
+def _set_state(order_id: str, state: str, **columns: Any) -> None:
+    sets = ", ".join(["state = ?", "updated = datetime('now')"]
+                     + [f"{k} = ?" for k in columns])
+    with db() as conn:
+        conn.execute(f"UPDATE orders SET {sets} WHERE id = ?",
+                     [state, *columns.values(), order_id])
+
+
+# ---------------------------------------------------------------- pricing
+
+def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
+    """Re-price every line from the catalogue. Whatever price the browser
+    sent is discarded: that field is the one an attacker edits first."""
+    if not lines:
+        raise OrderError("an order needs at least one line")
+    if len(lines) > 20:
+        raise OrderError("too many lines in one order")
+
+    priced: list[dict[str, Any]] = []
+    for raw in lines:
+        kind = str(raw.get("type", "")).lower()
+
+        if kind == "hosting":
+            plan = PLANS.get(str(raw.get("plan_id")))
+            if not plan:
+                raise OrderError(f"unknown plan {raw.get('plan_id')!r}")
+            domain = _clean_domain(raw.get("domain"))
+            priced.append({"type": "hosting", "plan_id": plan.id, "name": plan.name,
+                           "domain": domain, "price": plan.price, "cost": round(plan.cost, 2),
+                           "cycle": "monthly", "state": "pending"})
+
+        elif kind == "domain":
+            domain = _clean_domain(raw.get("domain"))
+            tld = tld_of(domain)
+            if not tld:
+                raise OrderError(f"{domain} is not an extension we sell")
+            years = int(raw.get("years") or 1)
+            if not 1 <= years <= 10:
+                raise OrderError("domains register for one to ten years")
+            priced.append({"type": "domain", "name": domain, "domain": domain,
+                           "years": years, "price": round(tld.price * years, 2),
+                           "cost": round(tld.cost * years, 2),
+                           "cycle": "annual", "state": "pending"})
+
+        elif kind == "storage":
+            gb = int(raw.get("gb") or 0)
+            if not 10 <= gb <= 100_000:
+                raise OrderError("storage runs from 10 GB to 100 TB")
+            priced.append({"type": "storage", "name": f"Drive {gb} GB", "gb": gb,
+                           "price": storage_price(gb), "cost": storage_cost(gb),
+                           "cycle": "monthly", "state": "pending"})
+
+        elif kind == "item":
+            item = ITEMS.get(str(raw.get("item_id")))
+            if not item:
+                raise OrderError(f"unknown product {raw.get('item_id')!r}")
+            quantity = int(raw.get("quantity") or 1)
+            if not 1 <= quantity <= 100:
+                raise OrderError("quantity must be between 1 and 100")
+            priced.append({"type": "item", "item_id": item.id, "name": item.name,
+                           "quantity": quantity, "price": round(item.price * quantity, 2),
+                           "cost": round(item.cost * quantity, 2),
+                           "cycle": item.cycle, "state": "pending"})
+        else:
+            raise OrderError(f"unknown line type {kind!r}")
+
+    total = sum(cents(line["price"]) for line in priced)
+    cost = sum(cents(line["cost"]) for line in priced)
+    return priced, total, cost
+
+
+def _clean_domain(value: Any) -> str:
+    domain = str(value or "").strip().lower().removeprefix("http://").removeprefix("https://")
+    domain = domain.split("/")[0].removeprefix("www.")
+    if not domain or "." not in domain or " " in domain:
+        raise OrderError(f"{value!r} is not a domain name")
+    if len(domain) > 253 or not all(
+        part and len(part) <= 63 and part.strip("-") == part
+        and all(c.isalnum() or c == "-" for c in part)
+        for part in domain.split(".")
+    ):
+        raise OrderError(f"{value!r} is not a valid domain name")
+    return domain
+
+
+# ---------------------------------------------------------------- taking it
+
+def create_order(email: str, business: str, contact: dict[str, Any],
+                 lines: list[dict[str, Any]], stripe: Stripe,
+                 success_url: str, cancel_url: str) -> dict[str, Any]:
+    """Price it, record it, and hand back a Stripe payment page."""
+    if "@" not in str(email or ""):
+        raise OrderError("a valid email address is required")
+    if not str(business or "").strip():
+        raise OrderError("a business name is required")
+
+    priced, total, cost = price_order(lines)
+
+    # Validate the registrant details now rather than after taking money.
+    if any(line["type"] == "domain" for line in priced):
+        _registrant(contact)
+        for line in priced:
+            if line["type"] == "domain" and is_au(line["domain"]):
+                _eligibility(contact)
+
+    order_id = "ord_" + secrets.token_hex(8)
+    with db() as conn:
+        conn.execute(
+            """INSERT INTO orders (id, email, business, contact_json, lines_json,
+                                   total_cents, cost_cents, state)
+               VALUES (?,?,?,?,?,?,?,'new')""",
+            (order_id, email, business, json.dumps(contact), json.dumps(priced), total, cost),
+        )
+
+    try:
+        checkout = stripe.create_checkout(
+            order_id=order_id,
+            email=email,
+            items=[LineItem(line["name"], cents(line["price"])) for line in priced],
+            success_url=success_url,
+            cancel_url=cancel_url,
+        )
+    except PaymentError as exc:
+        _set_state(order_id, "failed", error=f"checkout: {exc}")
+        raise
+
+    _set_state(order_id, "awaiting_payment",
+               checkout_id=checkout["id"], checkout_url=checkout["url"])
+    log.info("order %s raised for %s, $%.2f", order_id, email, total / 100)
+    return {"order_id": order_id, "checkout_url": checkout["url"], "total": total / 100}
+
+
+def mark_paid(order_id: str, payment_ref: str | None = None) -> dict[str, Any] | None:
+    """Called only from a verified Stripe webhook. Moving an order to paid
+    twice is harmless; provisioning it twice is not, so the state guard
+    below is what makes a replayed webhook a no-op."""
+    order = get_order(order_id)
+    if not order:
+        log.warning("webhook for unknown order %s", order_id)
+        return None
+    if order["state"] not in ("new", "awaiting_payment"):
+        log.info("order %s already past payment (%s)", order_id, order["state"])
+        return order
+    _set_state(order_id, "paid", payment_ref=payment_ref)
+    return get_order(order_id)
+
+
+# ---------------------------------------------------------------- building it
+
+def fulfil(order_id: str, synergy: Synergy, b2_provision=None) -> dict[str, Any]:
+    """Build everything the customer paid for. Safe to call again: a line
+    already done is skipped."""
+    order = get_order(order_id)
+    if not order:
+        raise OrderError(f"no such order {order_id}")
+    if order["state"] in ("new", "awaiting_payment"):
+        raise OrderError("that order has not been paid for")
+
+    _set_state(order_id, "provisioning")
+    contact = json.loads(_contact_json(order_id))
+    lines = order["lines"]
+    results = {r["line"]: r for r in order["results"]}
+
+    for index, line in enumerate(lines):
+        key = str(index)
+        if results.get(key, {}).get("state") == "done":
+            continue
+        try:
+            results[key] = {"line": key, "type": line["type"], "name": line["name"],
+                            "state": "done", "at": _now(),
+                            "detail": _build(line, contact, order, synergy, b2_provision)}
+            log.info("order %s line %s (%s) done", order_id, key, line["name"])
+        except (SynergyError, OrderError, ValueError) as exc:
+            results[key] = {"line": key, "type": line["type"], "name": line["name"],
+                            "state": "failed", "at": _now(), "error": str(exc)}
+            log.error("order %s line %s (%s) failed: %s", order_id, key, line["name"], exc)
+
+        with db() as conn:
+            conn.execute("UPDATE orders SET result_json = ?, updated = datetime('now') "
+                         "WHERE id = ?",
+                         (json.dumps(list(results.values())), order_id))
+
+    failed = [r for r in results.values() if r["state"] == "failed"]
+    state = "partial" if failed else "active"
+    _set_state(order_id, state,
+               error="; ".join(r["error"] for r in failed)[:500] if failed else None)
+    return get_order(order_id)
+
+
+def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
+           synergy: Synergy, b2_provision) -> dict[str, Any]:
+    kind = line["type"]
+
+    if kind == "hosting":
+        plan = PLANS[line["plan_id"]]
+        account = synergy.hosting_purchase(
+            plan_name=plan.synergy_plan,
+            domain=line["domain"],
+            email=order["email"],
+            first_name=contact.get("first_name"),
+            last_name=contact.get("last_name"),
+        )
+        # The cPanel password is handed to the customer by Synergy's own
+        # welcome email, so it is deliberately not kept here.
+        account.pop("password", None)
+        return account
+
+    if kind == "domain":
+        check = synergy.check_domain(line["domain"])
+        if not check["available"]:
+            raise OrderError(f"{line['domain']} was taken before the order was paid")
+        au = _eligibility(contact) if is_au(line["domain"]) else None
+        return synergy.register_domain(
+            domain=line["domain"], years=line["years"],
+            contact=_registrant(contact), nameservers=[n.strip() for n in NAMESERVERS if n.strip()],
+            au=au,
+        )
+
+    if kind == "storage":
+        if b2_provision is None:
+            raise OrderError("storage provisioning is not configured on this server")
+        return b2_provision(order["id"], line["gb"])
+
+    if kind == "item":
+        # Mailboxes, Microsoft 365 seats, SSL and VPS are ordered in the
+        # Synergy panel for now. The order is recorded so nothing is lost,
+        # and the admin area shows it as waiting.
+        raise OrderError(f"{line['name']} is provisioned by hand in the Synergy panel")
+
+    raise OrderError(f"nothing knows how to build a {kind} line")
+
+
+# ---------------------------------------------------------------- helpers
+
+def _contact_json(order_id: str) -> str:
+    with db() as conn:
+        row = conn.execute("SELECT contact_json FROM orders WHERE id = ?", (order_id,)).fetchone()
+    if not row:
+        raise OrderError(f"no such order {order_id}")
+    return row["contact_json"]
+
+
+def _registrant(contact: dict[str, Any]) -> Contact:
+    try:
+        registrant = Contact(
+            first_name=contact.get("first_name", ""),
+            last_name=contact.get("last_name", ""),
+            email=contact.get("email", ""),
+            phone=contact.get("phone", ""),
+            address=contact.get("address", ""),
+            suburb=contact.get("suburb", ""),
+            state=contact.get("state", ""),
+            postcode=contact.get("postcode", ""),
+            country=contact.get("country", "AU"),
+            organisation=contact.get("organisation"),
+        )
+        registrant.check()
+    except SynergyError as exc:
+        raise OrderError(str(exc.message)) from exc
+    return registrant
+
+
+def _eligibility(contact: dict[str, Any]) -> AuEligibility:
+    try:
+        eligibility = AuEligibility(
+            registrant_name=contact.get("registrant_name") or contact.get("organisation", ""),
+            eligibility_type=contact.get("eligibility_type", ""),
+            registrant_id=contact.get("abn") or contact.get("registrant_id"),
+            registrant_id_type=contact.get("registrant_id_type") or (
+                "ABN" if contact.get("abn") else None),
+            eligibility_name=contact.get("eligibility_name"),
+            eligibility_id=contact.get("eligibility_id"),
+            eligibility_id_type=contact.get("eligibility_id_type"),
+        )
+        eligibility.check()
+    except SynergyError as exc:
+        raise OrderError(str(exc.message)) from exc
+    return eligibility
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

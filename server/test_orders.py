@@ -1,0 +1,319 @@
+"""
+Offline checks for the order pipeline.
+
+Nothing here touches Synergy, Stripe or Backblaze. A fake SOAP server and a
+fake Stripe stand in, so the rules that matter can be proved without an
+account, an API key or a cent of real money:
+
+  * an order is priced from the catalogue, never from the browser
+  * nothing is provisioned before Stripe confirms payment
+  * a forged or replayed webhook provisions nothing
+  * a replayed real webhook does not build the order twice
+  * a failed line does not take the successful ones down with it
+  * .au eligibility is checked before the card is charged
+
+Run:  python3 test_orders.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import tempfile
+import time
+
+os.environ["PROVISION_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["SYNERGY_DRY_RUN"] = "1"
+os.environ["STRIPE_DRY_RUN"] = "1"
+os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test_secret"
+
+import catalogue
+import orders as pipeline
+from orders import OrderError
+from payments import PaymentError, Stripe, paid_order_id
+from synergy import AuEligibility, Contact, Synergy, SynergyError, valid_abn, valid_acn
+
+PASS, FAIL = [], []
+
+
+def check(name, condition, detail=""):
+    (PASS if condition else FAIL).append(name)
+    print(f"{'PASS' if condition else 'FAIL'}  {name}" + (f"   {detail}" if detail and not condition else ""))
+
+
+def raises(name, exc_type, fn, fragment=""):
+    try:
+        fn()
+    except exc_type as e:
+        check(name, fragment.lower() in str(e).lower(), f"got: {e}")
+        return
+    except Exception as e:  # noqa: BLE001
+        check(name, False, f"wrong error type: {type(e).__name__}: {e}")
+        return
+    check(name, False, "no error raised")
+
+
+CONTACT = {
+    "first_name": "Anujan", "last_name": "Arulanantham",
+    "email": "hello@synapvex.com.au", "phone": "+61.390001234",
+    "address": "1 Example St", "suburb": "Noble Park", "state": "VIC",
+    "postcode": "3174", "country": "AU",
+    "organisation": "SynapVex Pty Ltd",
+    "registrant_name": "SynapVex Pty Ltd",
+    "eligibility_type": "Company",
+    "abn": "51824753556",            # the ATO's own published test ABN
+    "registrant_id_type": "ABN",
+}
+
+stripe = Stripe.from_env()
+synergy = Synergy.from_env()
+
+
+# ---------------------------------------------------------------- pricing
+
+print("\n-- pricing --")
+
+priced, total, cost = pipeline.price_order([
+    {"type": "hosting", "plan_id": "business", "domain": "nwdental.com.au", "price": 1},
+])
+check("plan priced from the catalogue, not the browser", total == catalogue.cents(89.00),
+      f"got {total}")
+check("plan cost matches Synergy's own builder", priced[0]["cost"] == 36.00, f"got {priced[0]['cost']}")
+
+priced, total, _ = pipeline.price_order([{"type": "domain", "domain": "nwdental.com.au", "years": 2}])
+check("two-year .au domain priced at 2x", total == catalogue.cents(49.90), f"got {total}")
+
+priced, total, cost = pipeline.price_order([{"type": "storage", "gb": 500}])
+check("500 GB of storage priced off the ladder", total == catalogue.cents(20.00), f"got {total}")
+check("storage cost is the Backblaze figure", cost == catalogue.cents(5.50), f"got {cost}")
+
+priced, total, _ = pipeline.price_order([{"type": "item", "item_id": "mail-m", "quantity": 3}])
+check("three mailboxes priced at 3x", total == catalogue.cents(27.00), f"got {total}")
+
+raises("unknown plan refused", OrderError,
+       lambda: pipeline.price_order([{"type": "hosting", "plan_id": "free", "domain": "x.com.au"}]),
+       "unknown plan")
+raises("unsold extension refused", OrderError,
+       lambda: pipeline.price_order([{"type": "domain", "domain": "example.xyz"}]), "not an extension")
+raises("empty order refused", OrderError, lambda: pipeline.price_order([]), "at least one")
+raises("junk domain refused", OrderError,
+       lambda: pipeline.price_order([{"type": "domain", "domain": "not a domain"}]), "not a domain")
+raises("silly storage size refused", OrderError,
+       lambda: pipeline.price_order([{"type": "storage", "gb": 2}]), "10 GB")
+
+check(".com.au beats .com on suffix match", catalogue.tld_of("a.com.au").tld == ".com.au",
+      catalogue.tld_of("a.com.au").tld)
+check("https:// and www. stripped from a domain",
+      pipeline._clean_domain("https://www.NWDental.com.au/book") == "nwdental.com.au")
+
+
+# ---------------------------------------------------------------- eligibility
+
+print("\n-- .au eligibility --")
+
+check("valid ABN accepted", valid_abn("51 824 753 556"))
+check("mistyped ABN rejected", not valid_abn("51824753557"))
+check("short ABN rejected", not valid_abn("123"))
+check("valid ACN accepted", valid_acn("004085616"))
+check("mistyped ACN rejected", not valid_acn("004085617"))
+
+raises("bad eligibility type refused", SynergyError,
+       lambda: AuEligibility(registrant_name="X", eligibility_type="Wizard").check(),
+       "not one of")
+raises("bad ABN refused before the registry sees it", SynergyError,
+       lambda: AuEligibility(registrant_name="X", eligibility_type="Company",
+                             registrant_id="123", registrant_id_type="ABN").check(),
+       "checksum")
+raises("missing registrant name refused", SynergyError,
+       lambda: AuEligibility(registrant_name="", eligibility_type="Company").check(),
+       "legal name")
+check("good eligibility passes",
+      AuEligibility(registrant_name="SynapVex Pty Ltd", eligibility_type="Company",
+                    registrant_id="51824753556", registrant_id_type="ABN"
+                    ).as_fields()["eligibilityType"] == "Company")
+
+raises("malformed phone refused", SynergyError,
+       lambda: Contact(first_name="A", last_name="B", email="a@b.com", phone="0390001234",
+                       address="1 St", suburb="X", state="VIC", postcode="3174").check(),
+       "+61.390001234")
+
+raises(".au order with no eligibility refused before payment", OrderError,
+       lambda: pipeline.create_order(
+           email="a@b.com", business="B", contact={**CONTACT, "eligibility_type": ""},
+           lines=[{"type": "domain", "domain": "example.com.au"}],
+           stripe=stripe, success_url="s", cancel_url="c"),
+       "not one of")
+
+
+# ---------------------------------------------------------------- order flow
+
+print("\n-- order flow --")
+
+order = pipeline.create_order(
+    email="owner@nwdental.com.au", business="NW Dental", contact=CONTACT,
+    lines=[
+        {"type": "hosting", "plan_id": "business", "domain": "nwdental.com.au"},
+        {"type": "domain", "domain": "nwdental.com.au", "years": 1},
+        {"type": "storage", "gb": 500},
+    ],
+    stripe=stripe, success_url="https://s/ok", cancel_url="https://s/no",
+)
+ORDER_ID = order["order_id"]
+check("order totals hosting + domain + storage", order["total"] == 89.00 + 24.95 + 20.00,
+      f"got {order['total']}")
+check("order waits for payment", pipeline.get_order(ORDER_ID)["state"] == "awaiting_payment",
+      pipeline.get_order(ORDER_ID)["state"])
+check("a payment page was issued", bool(order["checkout_url"]))
+
+raises("unpaid order cannot be built", OrderError,
+       lambda: pipeline.fulfil(ORDER_ID, synergy), "has not been paid")
+
+
+# ---------------------------------------------------------------- webhooks
+
+print("\n-- webhooks --")
+
+def signed_body(payload: dict, secret="whsec_test_secret", age=0):
+    raw = json.dumps(payload).encode()
+    ts = int(time.time()) - age
+    sig = hmac.new(secret.encode(), f"{ts}.".encode() + raw, hashlib.sha256).hexdigest()
+    return raw, f"t={ts},v1={sig}"
+
+
+paid_event = {
+    "type": "checkout.session.completed",
+    "data": {"object": {"payment_status": "paid", "client_reference_id": ORDER_ID,
+                        "payment_intent": "pi_test_1"}},
+}
+
+raw, header = signed_body(paid_event)
+check("a correctly signed webhook verifies", stripe.verify_webhook(raw, header)["type"]
+      == "checkout.session.completed")
+
+raw_bad, header_bad = signed_body(paid_event, secret="whsec_wrong")
+raises("a forged signature is rejected", PaymentError,
+       lambda: stripe.verify_webhook(raw_bad, header_bad), "did not match")
+
+raw_old, header_old = signed_body(paid_event, age=3600)
+raises("a replayed old webhook is rejected", PaymentError,
+       lambda: stripe.verify_webhook(raw_old, header_old), "outside")
+
+raises("a webhook with no signature header is rejected", PaymentError,
+       lambda: stripe.verify_webhook(raw, ""), "no stripe-signature")
+
+tampered = json.dumps(paid_event).encode() + b" "
+raises("a tampered body is rejected", PaymentError,
+       lambda: stripe.verify_webhook(tampered, header), "did not match")
+
+unpaid = {"type": "checkout.session.completed",
+          "data": {"object": {"payment_status": "unpaid", "client_reference_id": ORDER_ID}}}
+check("an unpaid session yields no order to build", paid_order_id(unpaid) is None)
+check("an unrelated event is ignored",
+      paid_order_id({"type": "customer.created", "data": {"object": {}}}) is None)
+check("a paid session yields the order id", paid_order_id(paid_event) == ORDER_ID)
+
+
+# ---------------------------------------------------------------- fulfilment
+
+print("\n-- fulfilment --")
+
+pipeline.mark_paid(ORDER_ID, payment_ref="pi_test_1")
+check("order marked paid", pipeline.get_order(ORDER_ID)["state"] == "paid")
+
+
+def fake_b2(order_id, gb):
+    return {"bucket": f"synapvex-{order_id}", "quota_gb": gb}
+
+
+done = pipeline.fulfil(ORDER_ID, synergy, b2_provision=fake_b2)
+check("order is active once every line is built", done["state"] == "active", done["state"])
+check("three lines were built", len([r for r in done["results"] if r["state"] == "done"]) == 3,
+      str(done["results"]))
+hosting = [r for r in done["results"] if r["type"] == "hosting"][0]
+check("hosting line returned a cPanel username", bool(hosting["detail"].get("username")))
+check("the cPanel password is not kept", "password" not in hosting["detail"])
+
+before = json.dumps(pipeline.get_order(ORDER_ID)["results"])
+pipeline.fulfil(ORDER_ID, synergy, b2_provision=fake_b2)
+check("a replayed webhook does not build the order twice",
+      json.dumps(pipeline.get_order(ORDER_ID)["results"]) == before)
+
+again = pipeline.mark_paid(ORDER_ID, payment_ref="pi_test_1")
+check("marking an already-built order paid does not reopen it",
+      again["state"] == "active", again["state"])
+
+check("unknown order in a webhook is survivable", pipeline.mark_paid("ord_nope") is None)
+
+
+# ---------------------------------------------------------------- failure
+
+print("\n-- partial failure --")
+
+order2 = pipeline.create_order(
+    email="owner@dandytyre.com.au", business="Dandy Tyre", contact=CONTACT,
+    lines=[
+        {"type": "hosting", "plan_id": "starter", "domain": "dandytyre.com.au"},
+        {"type": "item", "item_id": "mail-m", "quantity": 2},
+    ],
+    stripe=stripe, success_url="s", cancel_url="c",
+)
+pipeline.mark_paid(order2["order_id"])
+done2 = pipeline.fulfil(order2["order_id"], synergy, b2_provision=fake_b2)
+states = {r["type"]: r["state"] for r in done2["results"]}
+check("a line needing hand work is marked failed, not silently dropped",
+      states.get("item") == "failed", str(states))
+check("the hosting line still went through", states.get("hosting") == "done", str(states))
+check("the order is flagged partial", done2["state"] == "partial", done2["state"])
+check("the reason is recorded", "Synergy panel" in (done2["error"] or ""), str(done2["error"]))
+
+taken = synergy.check_domain("www.example.com")
+check("an unavailable domain reports unavailable", taken["available"] is False)
+free = synergy.check_domain("dandytyre.com.au")
+check("an available domain reports its wholesale cost", free["available"] and free["cost"] == 12.75,
+      str(free))
+
+
+# ---------------------------------------------------------------- keys
+
+print("\n-- credentials --")
+
+def with_env(**env):
+    """Run Stripe.from_env() with these variables set, then put them back."""
+    def run():
+        saved = {k: os.environ.get(k) for k in env}
+        os.environ.update({k: v for k, v in env.items() if v is not None})
+        for k, v in env.items():
+            if v is None:
+                os.environ.pop(k, None)
+        try:
+            return Stripe.from_env()
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+    return run
+
+
+raises("a publishable key is refused as the secret key", PaymentError,
+       with_env(STRIPE_SECRET_KEY="pk_live_oops", STRIPE_DRY_RUN=None), "publishable")
+raises("no key at all is refused", PaymentError,
+       with_env(STRIPE_SECRET_KEY=None, STRIPE_DRY_RUN=None), "stripe_secret_key")
+check("a live key is reported as live",
+      with_env(STRIPE_SECRET_KEY="sk_live_x", STRIPE_DRY_RUN=None)().live)
+check("a test key is not reported as live",
+      not with_env(STRIPE_SECRET_KEY="sk_test_x", STRIPE_DRY_RUN=None)().live)
+raises("an unsigned webhook is refused when no webhook secret is set", PaymentError,
+       lambda: Stripe(secret_key="sk_test_x", webhook_secret="").verify_webhook(b"{}", "t=1,v1=x"),
+       "not set")
+
+
+print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
+if FAIL:
+    for name in FAIL:
+        print("  failed:", name)
+    raise SystemExit(1)
+print("All checks passed.")
