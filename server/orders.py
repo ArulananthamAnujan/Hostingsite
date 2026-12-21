@@ -213,6 +213,10 @@ def create_order(email: str, business: str, contact: dict[str, Any],
         )
 
     try:
+        # The customer comes back to the site carrying their own order number,
+        # which is all the status page needs to look it up.
+        success_url = success_url.replace("{ORDER_ID}", order_id)
+        cancel_url = cancel_url.replace("{ORDER_ID}", order_id)
         checkout = stripe.create_checkout(
             order_id=order_id,
             email=email,

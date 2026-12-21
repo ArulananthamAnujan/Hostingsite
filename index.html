@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Filled in by server/install.sh when the site is deployed. Empty inside Claude. -->
+<meta name="hostral-api" content="">
 <title>Hostral — Australian web hosting</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='16' y1='14' x2='48' y2='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2312D9A0'/%3E%3Cstop offset='1' stop-color='%232F6BFF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%23070D1F'/%3E%3Cg fill='url(%23g)'%3E%3Crect x='15' y='14' width='8' height='36' rx='4'/%3E%3Crect x='41' y='14' width='8' height='36' rx='4'/%3E%3Crect x='15' y='38' width='34' height='8' rx='4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.0.20/index.css">
@@ -47,6 +49,14 @@ button{font:inherit;cursor:pointer}
 .sm{font-size:13.5px}
 .xs{font-size:12.5px}
 .hide{display:none !important}
+/* On the public site there is no admin or customer switcher: those views
+   read from a database that only exists inside Claude. */
+.public .roles,.public #bar{display:none !important}
+#ostat{position:fixed;inset:0;background:rgba(7,13,31,.62);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
+#ostat .box{background:#fff;border-radius:18px;max-width:460px;width:100%;padding:30px 30px 26px;box-shadow:0 30px 80px rgba(7,13,31,.35)}
+#ostat h3{margin:0 0 6px;font-family:var(--h);font-size:22px}
+#ostat li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;list-style:none}
+#ostat ul{margin:16px 0 18px;padding:0}
 .center{text-align:center}
 
 /* ---------- header ---------- */
@@ -631,6 +641,8 @@ var AU_ENTITY_TYPES = ["Company","Sole Trader","Registered Business","Partnershi
    but does not send them anywhere: the admin area provisions them by hand.
    Set it in Admin -> Infrastructure once the server is up. */
 var BACKEND = "";
+var PUBLIC_API = ((document.querySelector('meta[name="hostral-api"]')||{}).content||"").replace(/\/+$/,"");
+var PUBLIC = !!PUBLIC_API;
 function rateFor(g){ for (var i=0;i<RATECARD.length;i++) if (g<=RATECARD[i].upTo) return RATECARD[i]; return RATECARD[3]; }
 function priceForGB(g){ return Math.max(MINP, Math.round(g*rateFor(g).rate*100)/100); }
 
@@ -791,6 +803,18 @@ function goLocal(m){ MODE="local"; clearTimeout(bootTimer); loadLocal(); if (m) 
 (function(){
   render();
   bootTimer=setTimeout(function(){ if (MODE==="boot") goLocal("Could not reach the database. Working from a copy in this browser."); },10000);
+  if (PUBLIC){
+    /* The deployed site: every order goes to the order server, and the only
+       view is the shopfront. */
+    clearTimeout(bootTimer); MODE="local"; BACKEND=PUBLIC_API; CAN_WRITE=true;
+    document.body.classList.add("public");
+    DATA.products=[
+      {id:"d100", name:"Drive 100 GB", gb:100, price:9,  blurb:"Files you reach from any browser or phone, signed in with your email address. Enough for documents and photos."},
+      {id:"d500", name:"Drive 500 GB", gb:500, price:20, blurb:"The usual size for a small office. Shared folders, link sharing and version history included."},
+      {id:"d1000",name:"Drive 1 TB",   gb:1000,price:29, blurb:"For practices and studios that keep scans, footage or years of records."}
+    ];
+    draw(); orderReturn(); return;
+  }
   if (typeof claude==="undefined" || !claude || typeof claude.use!=="function"){ goLocal("Running outside Claude, so data is saved in this browser only."); return; }
   (async function(){
     try{ DB=await claude.use("db"); }catch(e){ DB=null; }
@@ -899,6 +923,15 @@ function stripe(){
   function cell(n,l){ return "<div><div class=\"n\">"+esc(n)+"</div><div class=\"l\">"+l+"</div></div>"; }
 }
 function fleet(){
+  if (PUBLIC){
+    $("fleet").innerHTML="<div style=\"font-family:var(--h);font-weight:800;font-size:17px;margin-bottom:14px\">What happens when you order</div>"
+      + [["Pay by card on Stripe","Your card details never touch this site."],
+         ["We build it straight away","Hosting accounts and domains are created within minutes of payment."],
+         ["You get a welcome email","Sign-in details for your hosting, and a link to set up your Drive."],
+         ["A person is on the other end","Reply to that email and someone in Melbourne answers."]]
+        .map(function(r){ return "<div style=\"padding:12px 0;border-top:1px solid rgba(255,255,255,.1)\"><div style=\"font-weight:600\">"+r[0]+"</div><div style=\"opacity:.72;font-size:13.5px;margin-top:3px\">"+r[1]+"</div></div>"; }).join("");
+    return;
+  }
   var cap=capTotal(), al=allocTotal(), used=DATA.allocations.reduce(function(t,a){ return t+num(a.usedGB); },0);
   var acc=0,maxA=0,q=0,dk=0;
   DATA.nodes.forEach(function(n){ acc+=nodeAcc(n.id); maxA+=num(n.maxAccounts); q+=nodeQuota(n.id); dk+=num(n.diskGB); });
@@ -1131,6 +1164,35 @@ async function sendToBackend(lines, err, btn){
   if (btn) btn.textContent="Opening payment…";
   window.location.href = body.checkout_url;
   return true;
+}
+/* Stripe sends the customer back here with their order number. Show what is
+   being built and keep checking until the server says it is finished. */
+function orderReturn(){
+  var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
+  if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }
+  if (!id || !/^ord_[a-f0-9]+$/.test(id) || !BACKEND) return;
+  var el=document.createElement("div"); el.id="ostat"; document.body.appendChild(el);
+  var tries=0, WORDS={done:"Ready",failed:"Being finished by our team",pending:"Working on it"};
+  function show(o, note){
+    var lines=(o&&o.lines)||[], prog={}; ((o&&o.progress)||[]).forEach(function(p){ prog[p.name]=p.state; });
+    var finished = o && (o.state==="active" || o.state==="partial");
+    el.innerHTML="<div class=\"box\"><h3>"+(finished?"Thank you — your order is in":"Thank you — setting things up")+"</h3>"
+      + "<div class=\"sm muted\">Order "+esc(id)+(o&&o.total?" · "+money(o.total):"")+"</div><ul>"
+      + lines.map(function(l){ return "<li><span>"+esc(l.name)+"</span><b>"+(WORDS[prog[l.name]]||WORDS.pending)+"</b></li>"; }).join("")
+      + "</ul><p class=\"sm muted\" style=\"margin:0 0 16px\">"+esc(note|| (finished
+          ? (o.state==="partial" ? "Part of your order needs a person to finish it. We have it and will email you shortly; you do not need to do anything." : "Your welcome email is on its way with everything you need to sign in.")
+          : "This usually takes a minute or two. You can close this page; we will email you when it is ready."))+"</p>"
+      + "<button class=\"btn btn-p full\" onclick=\"document.getElementById('ostat').remove();history.replaceState(null,'',location.pathname)\">Close</button></div>";
+    return finished;
+  }
+  show(null);
+  (function poll(){
+    fetch(BACKEND+"/orders/"+id).then(function(r){ return r.json(); }).then(function(o){
+      if (!document.getElementById("ostat")) return;
+      if (o.error){ show(null,"We could not find that order. If you paid, your receipt email has our contact details."); return; }
+      if (!show(o) && ++tries<60) setTimeout(poll,3000);
+    }).catch(function(){ if (document.getElementById("ostat") && ++tries<60) setTimeout(poll,5000); });
+  })();
 }
 function val(id){ var e=$(id); return e ? (e.value||"").trim() : ""; }
 /* The registry wants +61.390001234, which nobody types. */

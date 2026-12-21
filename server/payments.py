@@ -102,7 +102,7 @@ class Stripe:
 
         if self.dry_run:
             log.info("dry run: checkout for %s, %d cents", order_id, total)
-            return {"id": f"cs_dry_{order_id}", "url": f"{success_url}?dry_run=1",
+            return {"id": f"cs_dry_{order_id}", "url": success_url + ("&" if "?" in success_url else "?") + "dry_run=1",
                     "amount_total": total}
 
         # Idempotency: a retried call returns the first session rather than

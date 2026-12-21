@@ -104,7 +104,7 @@ B2_KEY_ID=$B2_ID
 B2_APPLICATION_KEY=$B2_KEY
 PROVISION_SECRET=$(openssl rand -hex 32)
 PROVISION_DB=$DATA/provision.db
-HOSTRAL_SITE_URL=https://hostral.com.au
+HOSTRAL_SITE_URL=https://${SITE:-hostral.com.au}
 HOSTRAL_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
 ENVEOF
   chmod 600 "$ENVFILE"; chown root:root "$ENVFILE"
@@ -200,6 +200,11 @@ if [ -n "$SITE" ]; then
   # something to serve and the certificate can still be issued.
   if [ -f "$SRC/../index.html" ]; then
     cp -f "$SRC/../index.html" /var/www/hostral/index.html
+    # Tell the page where its order server is. Without this it has nowhere
+    # to send an order and behaves as a demo.
+    sed -i "s|<meta name=\"hostral-api\" content=\"[^\"]*\">|<meta name=\"hostral-api\" content=\"https://$HOST\">|" /var/www/hostral/index.html
+    grep -q "hostral-api\" content=\"https://$HOST\"" /var/www/hostral/index.html \
+      || warn "Could not point the site at https://$HOST — orders will not be sent"
     [ -d "$SRC/../brand" ] && cp -rf "$SRC/../brand" /var/www/hostral/
     say "Copied the site from the repository"
   elif [ ! -f /var/www/hostral/index.html ]; then

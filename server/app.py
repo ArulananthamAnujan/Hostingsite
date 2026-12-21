@@ -291,6 +291,25 @@ from synergy import Synergy, SynergyError
 SITE_URL = os.environ.get("HOSTRAL_SITE_URL", "https://hostral.com.au")
 _recent: dict[str, list[float]] = {}
 
+# The shopfront is on one hostname and this service on another, so a browser
+# will refuse to post an order unless told the site is allowed to. Only the
+# two order routes are opened, and only to our own site: everything else on
+# this server stays unreachable from any web page.
+ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
+    o.strip() for o in os.environ.get("HOSTRAL_EXTRA_ORIGINS", "").split(",") if o.strip()}
+
+
+@app.after_request
+def cors(reply):
+    origin = request.headers.get("Origin", "")
+    if origin in ALLOWED_ORIGINS and request.path.startswith("/orders") \
+            and not request.path.endswith("/fulfil"):
+        reply.headers["Access-Control-Allow-Origin"] = origin
+        reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        reply.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        reply.headers["Vary"] = "Origin"
+    return reply
+
 
 def _rate_limited(ip: str, limit: int = 10, window: int = 300) -> bool:
     import time as _time
@@ -325,8 +344,8 @@ def place_order():
             contact=d.get("contact") or {},
             lines=d.get("lines") or [],
             stripe=Stripe.from_env(),
-            success_url=f"{SITE_URL}/thanks?order={{CHECKOUT_SESSION_ID}}",
-            cancel_url=f"{SITE_URL}/order-cancelled",
+            success_url=SITE_URL + "/?order={ORDER_ID}",
+            cancel_url=SITE_URL + "/?cancelled={ORDER_ID}",
         )
     except OrderError as e:
         return jsonify(error=str(e)), 400
