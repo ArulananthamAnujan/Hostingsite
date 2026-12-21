@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""
+Make the copy of the site that the public sees.
+
+The working index.html carries things a customer or a competitor should not
+be able to read with View Source: who the suppliers are, and what each
+product costs wholesale. The admin screens that use those figures cannot be
+reached on the public site anyway, so this removes the names, zeroes the
+costs and points the page at the order server.
+
+    python3 build_public.py index.html /var/www/hostral/index.html https://api.hostral.com.au
+"""
+import re
+import sys
+
+SUPPLIERS = r"Synergy Wholesale|Synergy|Backblaze B2|Backblaze|Wasabi|Nextcloud"
+
+
+def build(src: str, api: str) -> str:
+    out = src
+    # Comments that explain supply and margin are for us, not for the page.
+    out = re.sub(r"/\*.*?\*/", lambda m: "" if re.search(
+        SUPPLIERS + r"|[Ww]holesale|margin|cost", m.group(0)) else m.group(0), out, flags=re.S)
+    out = re.sub(r"<!--.*?-->", "", out, flags=re.S)
+    # Wholesale figures: every cost becomes zero.
+    out = re.sub(r"\bcost:\s*[0-9.]+", "cost:0", out)
+    out = re.sub(r"var WS = \{[^}]*\};", "var WS = {diskBase:0, diskGB:0, ram:0, cpu:0};", out)
+    out = re.sub(r"var B2_COST_PER_GB = [0-9.]+;", "var B2_COST_PER_GB = 0;", out)
+    out = re.sub(r"costPerGB:\s*[0-9.]+", "costPerGB:0", out)
+    # Any supplier name left in a string becomes a neutral phrase.
+    out = re.sub(SUPPLIERS, "our supplier", out)
+    out = re.sub(r'<meta name="hostral-api" content="[^"]*">',
+                 f'<meta name="hostral-api" content="{api}">', out)
+    if f'content="{api}"' not in out:
+        raise SystemExit("the page has no hostral-api meta tag to fill in")
+    left = re.findall(SUPPLIERS, out)
+    if left:
+        raise SystemExit(f"supplier names survived: {sorted(set(left))}")
+    return out
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or not sys.argv[3].startswith("http"):
+        raise SystemExit(__doc__)
+    with open(sys.argv[1], encoding="utf-8") as f:
+        page = build(f.read(), sys.argv[3].rstrip("/"))
+    with open(sys.argv[2], "w", encoding="utf-8") as f:
+        f.write(page)
+    print(f"public site written to {sys.argv[2]}")

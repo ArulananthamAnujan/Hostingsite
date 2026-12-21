@@ -199,12 +199,10 @@ if [ -n "$SITE" ]; then
   # repo if it sits beside this script, else leave a placeholder so nginx has
   # something to serve and the certificate can still be issued.
   if [ -f "$SRC/../index.html" ]; then
-    cp -f "$SRC/../index.html" /var/www/hostral/index.html
-    # Tell the page where its order server is. Without this it has nowhere
-    # to send an order and behaves as a demo.
-    sed -i "s|<meta name=\"hostral-api\" content=\"[^\"]*\">|<meta name=\"hostral-api\" content=\"https://$HOST\">|" /var/www/hostral/index.html
-    grep -q "hostral-api\" content=\"https://$HOST\"" /var/www/hostral/index.html \
-      || warn "Could not point the site at https://$HOST — orders will not be sent"
+    # The public copy has supplier names and wholesale costs taken out and
+    # the order server's address put in. Never serve the working file as is.
+    python3 "$SRC/build_public.py" "$SRC/../index.html" /var/www/hostral/index.html "https://$HOST" \
+      || die "could not build the public site"
     [ -d "$SRC/../brand" ] && cp -rf "$SRC/../brand" /var/www/hostral/
     say "Copied the site from the repository"
   elif [ ! -f /var/www/hostral/index.html ]; then
