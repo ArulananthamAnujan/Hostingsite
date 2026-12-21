@@ -130,31 +130,36 @@ class Drive:
                         ) -> dict[str, Any]:
         """Make a drive for one customer. Returns the sign-in details.
 
-        The password is generated here and handed back once, to be shown to
-        the customer and then forgotten. It is never stored: if they lose it
-        they reset it, the same as any other service.
+        The customer receives Nextcloud's own invitation email with a link
+        to set a password. That needs outgoing mail configured on the drive
+        server, which install-drive.sh asks for.
         """
         userid = user_id_for(email)
-        password = new_password()
         try:
+            # No password is sent. With an email and no password, Nextcloud
+            # emails the customer its own link to choose one, so a password
+            # never exists on this server, in a log, or on an order record.
             self.call("POST", "users", {
                 "userid": userid,
-                "password": password,
+                "password": "",
                 "email": email,
                 "displayname": display_name or email.split("@")[0],
                 "quota": f"{quota_gb} GB",
             })
         except DriveError as exc:
             if exc.code == USER_EXISTS:
-                # Idempotent: a retried order must not fail, and must not
-                # hand back a password that silently did not take effect.
+                # Idempotent: a retried order resizes instead of failing.
                 log.info("drive for %s already exists, resizing instead", email)
                 self.set_quota(userid, quota_gb)
-                return {"login": userid, "url": self.base_url, "password": None,
+                return {"login": userid, "url": self.base_url, "invited": False,
                         "existing": True, "quota_gb": quota_gb}
             raise
-        return {"login": userid, "url": self.base_url, "password": password,
+        return {"login": userid, "url": self.base_url, "invited": True,
                 "existing": False, "quota_gb": quota_gb}
+
+    def resend_invite(self, userid: str) -> None:
+        """Send the set-your-password email again."""
+        self.call("POST", f"users/{userid}/welcome")
 
     def set_quota(self, userid: str, quota_gb: int) -> None:
         """Resize. Nextcloud accepts a human string, not bytes."""

@@ -351,17 +351,16 @@ raises("a non-address is refused", DriveError, lambda: user_id_for("nope"), "not
 raises("an empty address is refused", DriveError, lambda: user_id_for(""), "not an email")
 
 made = drive.create_customer("owner@nwdental.com.au", 500, "NW Dental")
-check("a drive is created with a login and a password",
-      made["login"] and made["password"] and made["quota_gb"] == 500)
-check("the password is long enough to be worth having", len(made["password"]) >= 20)
+check("a drive is created and the customer is invited by email",
+      made["login"] and made["invited"] is True and made["quota_gb"] == 500, str(made))
+check("no password exists anywhere in the result", "password" not in made)
 check("a generated password satisfies a mixed-case policy",
       all(any(f(c) for c in new_password()) for f in (str.islower, str.isupper, str.isdigit)))
 
 again = drive.create_customer("taken@nwdental.com.au", 100)
 check("an existing drive is resized rather than failing the order",
       again["existing"] is True and again["quota_gb"] == 100, str(again))
-check("no password is handed back for a drive that already existed",
-      again["password"] is None)
+check("an existing drive is not re-invited", again["invited"] is False)
 
 use = drive.usage("owner@nwdental.com.au")
 check("usage reports used, quota and percent",
@@ -386,8 +385,8 @@ res3 = done3["results"][0]
 check("a storage order provisions a drive", res3["state"] == "done", str(res3))
 check("the drive line returns a login the customer can use",
       bool(res3["detail"].get("login")), str(res3.get("detail")))
-check("the drive password is not stored on the order",
-      "password" not in res3["detail"] and res3["detail"].get("password_issued") is True,
+check("the order records an invitation, never a password",
+      "password" not in res3["detail"] and res3["detail"].get("invited") is True,
       str(res3["detail"]))
 check("1 TB of drive is priced at $29", done3["total"] == 29.00, str(done3["total"]))
 

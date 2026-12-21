@@ -326,12 +326,6 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
             )
         except DriveError as exc:
             raise OrderError(str(exc.message)) from exc
-        # The password is shown once, in the welcome email, and not kept.
-        password = result.pop("password", None)
-        result["password_issued"] = bool(password)
-        if password:
-            log.info("drive created for order %s; password handed to the welcome step",
-                     order["id"])
         return result
 
     if kind == "item":

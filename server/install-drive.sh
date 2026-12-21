@@ -62,6 +62,15 @@ else
   read -rp  "  B2 region             : " B2_REGION
   read -rp  "  B2 key ID             : " B2_KEY_ID
   read -rsp "  B2 application key    : " B2_APP_KEY; echo
+  echo
+  echo "   Outgoing mail: new customers are emailed a link to set their"
+  echo "   password, so the drive must be able to send. Any mailbox works,"
+  echo "   including one from your own Synergy email hosting."
+  read -rp  "  SMTP host             : " SMTP_HOST
+  read -rp  "  SMTP port (465 or 587): " SMTP_PORT
+  read -rp  "  SMTP username         : " SMTP_USER
+  read -rsp "  SMTP password         : " SMTP_PASS; echo
+  read -rp  "  From address          : " MAIL_FROM
   read -rp  "  Drive admin username  : " NC_ADMIN
   read -rsp "  Drive admin password  : " NC_PASS; echo
 
@@ -84,6 +93,13 @@ OBJECTSTORE_S3_PORT=443
 OBJECTSTORE_S3_SSL=true
 OBJECTSTORE_S3_USEPATH_STYLE=true
 OBJECTSTORE_S3_AUTOCREATE=false
+SMTP_HOST=$SMTP_HOST
+SMTP_PORT=$SMTP_PORT
+SMTP_SECURE=$([ "$SMTP_PORT" = "465" ] && echo ssl || echo tls)
+SMTP_NAME=$SMTP_USER
+SMTP_PASSWORD=$SMTP_PASS
+MAIL_FROM_ADDRESS=${MAIL_FROM%@*}
+MAIL_DOMAIN=${MAIL_FROM#*@}
 POSTGRES_DB=nextcloud
 POSTGRES_USER=nextcloud
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
@@ -99,7 +115,7 @@ DENVEOF
     } >> "$ENVFILE"
     say "Added the drive's details to $ENVFILE"
   fi
-  unset B2_APP_KEY NC_PASS
+  unset B2_APP_KEY NC_PASS SMTP_PASS
 fi
 
 say "Writing the stack"
