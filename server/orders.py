@@ -38,7 +38,7 @@ log = logging.getLogger("orders")
 
 DB_PATH = os.environ.get("PROVISION_DB", "/var/lib/hostral/provision.db")
 NAMESERVERS = os.environ.get(
-    "HOSTRAL_NAMESERVERS", "ns1.synergywholesale.com,ns2.synergywholesale.com"
+    "HOSTRAL_NAMESERVERS", "ns1.nameserver.net.au,ns2.nameserver.net.au,ns3.nameserver.net.au"
 ).split(",")
 
 

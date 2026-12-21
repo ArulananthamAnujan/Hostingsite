@@ -118,7 +118,7 @@ HOSTRAL_SMTP_PORT=${M_PORT:-465}
 HOSTRAL_SMTP_USER=$M_USER
 HOSTRAL_SMTP_PASS=$M_PASS
 HOSTRAL_MAIL_FROM=$M_FROM
-HOSTRAL_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
+HOSTRAL_NAMESERVERS=ns1.nameserver.net.au,ns2.nameserver.net.au,ns3.nameserver.net.au
 ENVEOF
   chmod 600 "$ENVFILE"; chown root:root "$ENVFILE"
   unset SW_KEY STRIPE_KEY B2_KEY M_PASS
