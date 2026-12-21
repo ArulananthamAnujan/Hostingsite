@@ -86,6 +86,14 @@ else
   read -rp  "  Synergy reseller ID : " SW_ID
   read -rsp "  Synergy API key     : " SW_KEY; echo
   read -rsp "  Stripe secret key   : " STRIPE_KEY; echo
+  echo
+  echo "   Outgoing mail, for the welcome email each customer receives."
+  echo "   Use a mailbox on your own domain, such as hello@hostral.com.au."
+  read -rp  "  SMTP host           : " M_HOST
+  read -rp  "  SMTP port (465/587) : " M_PORT
+  read -rp  "  SMTP username       : " M_USER
+  read -rsp "  SMTP password       : " M_PASS; echo
+  read -rp  "  From address        : " M_FROM
   read -rp  "  Backblaze key ID    : " B2_ID
   read -rsp "  Backblaze app key   : " B2_KEY; echo
 
@@ -105,10 +113,15 @@ B2_APPLICATION_KEY=$B2_KEY
 PROVISION_SECRET=$(openssl rand -hex 32)
 PROVISION_DB=$DATA/provision.db
 HOSTRAL_SITE_URL=https://${SITE:-hostral.com.au}
+HOSTRAL_SMTP_HOST=$M_HOST
+HOSTRAL_SMTP_PORT=${M_PORT:-465}
+HOSTRAL_SMTP_USER=$M_USER
+HOSTRAL_SMTP_PASS=$M_PASS
+HOSTRAL_MAIL_FROM=$M_FROM
 HOSTRAL_NAMESERVERS=ns1.synergywholesale.com,ns2.synergywholesale.com
 ENVEOF
   chmod 600 "$ENVFILE"; chown root:root "$ENVFILE"
-  unset SW_KEY STRIPE_KEY B2_KEY
+  unset SW_KEY STRIPE_KEY B2_KEY M_PASS
   say "Saved to $ENVFILE, readable by root only"
 fi
 

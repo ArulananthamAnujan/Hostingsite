@@ -29,6 +29,8 @@ os.environ["SYNERGY_DRY_RUN"] = "1"
 os.environ["STRIPE_DRY_RUN"] = "1"
 os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test_secret"
 os.environ["DRIVE_DRY_RUN"] = "1"
+os.environ["HOSTRAL_MAIL_DRY_RUN"] = "1"
+os.environ["HOSTRAL_MAIL_FROM"] = "hello@hostral.com.au"
 os.environ["DRIVE_URL"] = "https://drive.hostral.com.au"
 
 import catalogue
@@ -237,6 +239,17 @@ check("three lines were built", len([r for r in done["results"] if r["state"] ==
 hosting = [r for r in done["results"] if r["type"] == "hosting"][0]
 check("hosting line returned a cPanel username", bool(hosting["detail"].get("username")))
 check("the cPanel password is not kept", "password" not in hosting["detail"])
+import mailer
+welcome = [m for m in mailer.SENT if "hosting" in m["subject"]]
+check("a hosting welcome email goes to the customer", len(welcome) == 1
+      and welcome[0]["to"] == "owner@nwdental.com.au", str([m["subject"] for m in mailer.SENT]))
+check("the welcome email carries the sign-in details",
+      "Username:" in welcome[0]["body"] and "Password:" in welcome[0]["body"])
+check("no supplier is named in any email",
+      not any(w in (m["subject"] + m["body"]).lower() for m in mailer.SENT
+              for w in ("synergy", "backblaze", "nextcloud")))
+check("the domain email is sent too", any("is registered" in m["subject"] for m in mailer.SENT))
+check("the order notes the welcome was sent", hosting["detail"].get("welcome_sent") is True)
 
 before = json.dumps(pipeline.get_order(ORDER_ID)["results"])
 pipeline.fulfil(ORDER_ID, synergy, b2_provision=fake_b2)

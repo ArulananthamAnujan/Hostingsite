@@ -1,0 +1,104 @@
+"""
+Welcome emails, sent as Hostral from Hostral's own mailbox.
+
+Synergy's email templates cover domains, SSL and mailboxes, but there is no
+template for a new hosting account, so nothing tells a hosting customer how
+to sign in unless this server does. It also means the first email a
+customer gets carries our name and address rather than a supplier's.
+
+The hosting password passes through here once, on its way to the customer,
+and is not written to the database or the log.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import smtplib
+import ssl
+from email.message import EmailMessage
+
+log = logging.getLogger("mailer")
+
+
+class MailError(RuntimeError):
+    pass
+
+
+def _settings() -> dict:
+    return {
+        "host": os.environ.get("HOSTRAL_SMTP_HOST", ""),
+        "port": int(os.environ.get("HOSTRAL_SMTP_PORT", "465") or 465),
+        "user": os.environ.get("HOSTRAL_SMTP_USER", ""),
+        "password": os.environ.get("HOSTRAL_SMTP_PASS", ""),
+        "sender": os.environ.get("HOSTRAL_MAIL_FROM", ""),
+        "dry": os.environ.get("HOSTRAL_MAIL_DRY_RUN", "").lower() in ("1", "true", "yes"),
+    }
+
+
+SENT: list[dict] = []   # dry-run outbox, so tests can read what would have gone
+
+
+def send(to: str, subject: str, body: str) -> None:
+    cfg = _settings()
+    if cfg["dry"]:
+        SENT.append({"to": to, "subject": subject, "body": body})
+        log.info("dry run: mail to %s: %s", to, subject)
+        return
+    if not (cfg["host"] and cfg["sender"]):
+        raise MailError("outgoing mail is not configured (HOSTRAL_SMTP_HOST, HOSTRAL_MAIL_FROM)")
+
+    msg = EmailMessage()
+    msg["From"] = f"Hostral <{cfg['sender']}>"
+    msg["To"] = to
+    msg["Reply-To"] = cfg["sender"]
+    msg["Subject"] = subject
+    msg.set_content(body)
+    try:
+        ctx = ssl.create_default_context()
+        if cfg["port"] == 465:
+            server = smtplib.SMTP_SSL(cfg["host"], cfg["port"], context=ctx, timeout=30)
+        else:
+            server = smtplib.SMTP(cfg["host"], cfg["port"], timeout=30)
+            server.starttls(context=ctx)
+        with server:
+            if cfg["user"]:
+                server.login(cfg["user"], cfg["password"])
+            server.send_message(msg)
+    except (smtplib.SMTPException, OSError) as exc:
+        raise MailError(f"could not send to {to}: {exc}") from exc
+
+
+def hosting_welcome(to: str, business: str, plan: str, domain: str,
+                    username: str, password: str | None) -> None:
+    sender = _settings()["sender"] or "us"
+    lines = [
+        f"Hello {business},",
+        "",
+        f"Your {plan} hosting for {domain} is ready.",
+        "",
+        "Sign in to your control panel:",
+        f"  Address:   https://{domain}/cpanel",
+        f"             (works once {domain} points at us; until then, reply",
+        "              to this email and we will send you a direct address)",
+        f"  Username:  {username}",
+    ]
+    if password:
+        lines += [f"  Password:  {password}", "",
+                  "Please change this password the first time you sign in."]
+    else:
+        lines += ["", "Reply to this email and we will set your password with you."]
+    lines += ["", "If you asked us to move an existing site across, we will be in touch",
+              "to arrange it. Anything else, just reply: a person reads this inbox.",
+              "", "Hostral", sender]
+    send(to, f"Your Hostral hosting for {domain} is ready", "\n".join(lines))
+
+
+def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
+    sender = _settings()["sender"] or "us"
+    send(to, f"{domain} is registered",
+         "\n".join([f"Hello {business},", "",
+                    f"{domain} is now registered in your name for {years} year"
+                    f"{'' if years == 1 else 's'}, with auto-renew on.",
+                    "", "You do not need to do anything. To change where it points,",
+                    "reply to this email.", "", "Hostral", sender]))

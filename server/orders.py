@@ -30,6 +30,7 @@ from typing import Any
 
 from catalogue import ITEMS, PLANS, cents, storage_cost, storage_price, tld_of
 from drive import Drive, DriveError
+import mailer
 from payments import LineItem, PaymentError, Stripe
 from synergy import AuEligibility, Contact, Synergy, SynergyError, is_au
 
@@ -304,9 +305,19 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
             first_name=contact.get("first_name"),
             last_name=contact.get("last_name"),
         )
-        # The cPanel password is handed to the customer by Synergy's own
-        # welcome email, so it is deliberately not kept here.
-        account.pop("password", None)
+        # Synergy has no welcome email for hosting, so this server sends it,
+        # from Hostral. The password goes to the customer and nowhere else.
+        password = account.pop("password", None)
+        try:
+            mailer.hosting_welcome(order["email"], order["business"], plan.name,
+                                   line["domain"], account.get("username") or "", password)
+            account["welcome_sent"] = True
+        except mailer.MailError as exc:
+            # The account exists and is paid for; do not fail the line over
+            # an email. It shows in the admin view so the password can be
+            # reset in the supplier panel and sent by hand.
+            log.error("welcome email for order %s not sent: %s", order["id"], exc)
+            account["welcome_sent"] = False
         return account
 
     if kind == "domain":
@@ -314,11 +325,16 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         if not check["available"]:
             raise OrderError(f"{line['domain']} was taken before the order was paid")
         au = _eligibility(contact) if is_au(line["domain"]) else None
-        return synergy.register_domain(
+        registered = synergy.register_domain(
             domain=line["domain"], years=line["years"],
             contact=_registrant(contact), nameservers=[n.strip() for n in NAMESERVERS if n.strip()],
             au=au,
         )
+        try:
+            mailer.domain_welcome(order["email"], order["business"], line["domain"], line["years"])
+        except mailer.MailError as exc:
+            log.error("domain email for order %s not sent: %s", order["id"], exc)
+        return registered
 
     if kind == "storage":
         # What the customer bought is a drive they sign into, not a bucket.
