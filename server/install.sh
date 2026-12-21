@@ -281,31 +281,29 @@ sleep 2
 if curl -fsS --max-time 10 "http://127.0.0.1:8080/health" >/dev/null; then
   say "The service is up."
 else
-  warn "It is not answering. Look at:  journalctl -u synapvex -n 50"
+  warn "It is not answering. Look at:  journalctl -u hostral -n 50"
 fi
 
 cat <<DONEEOF
 
   Done. Three things left, all outside this script:
 
-  1. Whitelist ${MINE:-this server's IP} in Synergy
+  1. Whitelist ${MINE:-the server IP} in Synergy
      Account Functions -> API Information
 
   2. Add the Stripe webhook
      https://$HOST/webhooks/stripe  for checkout.session.completed
      Then put its signing secret into $ENVFILE as STRIPE_WEBHOOK_SECRET
-     and run:  systemctl restart synapvex
+     and run:  systemctl restart hostral
 
-  3. Paste https://$HOST into your site
-     Admin -> Infrastructure -> Order server
-     ${SITE:+(your site is at https://$SITE)}
+  3. Open ${SITE:+https://$SITE} and place one test order
 
   To redeploy the site later, copy index.html into /var/www/hostral/ —
   no restart needed, it is a static file.
 
   Useful afterwards:
-     journalctl -u synapvex -f        watch it work
-     systemctl restart synapvex       after changing $ENVFILE
+     journalctl -u hostral -f        watch it work
+     systemctl restart hostral       after changing $ENVFILE
      curl https://$HOST/health        check from outside
 
 DONEEOF
