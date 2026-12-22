@@ -68,8 +68,13 @@ button{font:inherit;cursor:pointer}
 .nav{display:flex;gap:4px;margin-left:6px}
 .nav button{background:none;border:0;color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;transition:.15s}
 .nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
-.nav a{color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;text-decoration:none;transition:.15s}
-.nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
+.authbar{display:flex;align-items:center;gap:8px}
+.authbar .who{color:rgba(255,255,255,.6);font-size:13px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.authbar button{background:none;border:1px solid rgba(255,255,255,.22);color:#fff;padding:8px 14px;border-radius:9px;font-size:14px;font-weight:600;transition:.15s}
+.authbar button:hover{background:rgba(255,255,255,.1)}
+.authbar button.solid{background:#fff;color:var(--navy,#070D1F);border-color:#fff}
+.authbar button.solid:hover{background:#E9EEFB}
+@media (max-width:560px){.authbar .who{display:none}.authbar button{padding:7px 10px;font-size:13px}}
 .hdr .sp{flex:1}
 .seg{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
 .seg button{background:none;border:0;color:rgba(255,255,255,.7);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;transition:.15s}
@@ -372,9 +377,9 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
       <button onclick="go('site','storage')">Storage</button>
       <button onclick="go('site','vps')">Servers</button>
       <button onclick="go('site','faq')">Support</button>
-      <button id="acct" onclick="openAccount()" style="display:none">My account</button>
     </nav>
     <div class="sp"></div>
+    <div id="authbar" class="authbar" style="display:none"></div>
     <div class="seg roles" role="group" aria-label="View">
       <button id="r-site" aria-pressed="true" onclick="go('site')">Website</button>
       <button id="r-client" aria-pressed="false" onclick="go('client')">My account</button>
@@ -1037,6 +1042,7 @@ function openDrawer(kind,payload){
   cart={kind:kind,payload:payload||{}};
   $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
   drawer();
+  if (kind==="order" && typeof ACCT!=="undefined" && ACCT.token && ACCT.email && $("o_email") && !$("o_email").value) $("o_email").value=ACCT.email;
   setTimeout(function(){ var f=$("drwbody").querySelector("input,select,textarea"); if(f) f.focus(); },80);
 }
 function closeDrawer(){ $("drw").classList.remove("on"); $("scrim").classList.remove("on"); $("drw").setAttribute("aria-hidden","true"); }
@@ -1209,59 +1215,126 @@ async function sendToBackend(lines, err, btn){
 }
 /* Stripe sends the customer back here with their order number. Show what is
    being built and keep checking until the server says it is finished. */
-/* My account. A customer signs in with a code sent to their email (there is
-   no password to forget or leak), then sees what they have with us. */
-var ACCT={token:"",email:"",portal:"",data:null};
-try{ ACCT.token=sessionStorage.getItem("hostral_acct")||""; }catch(e){}
-function accountLink(){ if (BACKEND && $("acct")) $("acct").style.display=""; }
+/* Customer accounts: Create account, Sign in, Sign out, Forgot password.
+   The password goes to our server over HTTPS and is never kept in the page. */
+var ACCT={token:"",email:"",name:"",portal:"",data:null};
+try{ ACCT.token=localStorage.getItem("hostral_acct")||""; ACCT.email=localStorage.getItem("hostral_email")||""; }catch(e){}
+function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",ACCT.token); localStorage.setItem("hostral_email",ACCT.email||""); } else { localStorage.removeItem("hostral_acct"); } }catch(e){} }
+function authBar(){
+  var b=$("authbar"); if (!b || !BACKEND) return; b.style.display="";
+  b.innerHTML = ACCT.token
+    ? "<span class=\"who\">"+esc(ACCT.email)+"</span><button onclick=\"openAccount()\">My account</button><button onclick=\"acctOut()\">Sign out</button>"
+    : "<button onclick=\"openAccount('in')\">Sign in</button><button class=\"solid\" onclick=\"openAccount('up')\">Create account</button>";
+}
+function accountLink(){
+  authBar();
+  var q=new URLSearchParams(location.search), v=q.get("verify"), r=q.get("reset");
+  if (v){ history.replaceState(null,"",location.pathname); acctOpen("Your account"); $("drwbody").innerHTML="<p class=\"sm muted\">Confirming your email address\u2026</p>"; $("drwfoot").innerHTML="";
+    acctApi("/account/verify","POST",{token:v}).then(function(x){
+      if (!x.ok){ acctIn(); acctMsg(x.j.error||"That link did not work.",true); return; }
+      ACCT.token=x.j.token; acctKeep(); acctLoad("Your email address is confirmed. Welcome to Hostral.");
+    }).catch(function(){ acctIn(); acctMsg("Could not reach us. Try the link again.",true); });
+  } else if (r){ history.replaceState(null,"",location.pathname); acctOpen("Choose a new password"); acctReset(r); }
+}
 function acctApi(path,method,bodyObj){
   var h={"Content-Type":"application/json"}; if (ACCT.token) h.Authorization="Bearer "+ACCT.token;
   return fetch(BACKEND+path,{method:method||"GET",headers:h,body:bodyObj?JSON.stringify(bodyObj):undefined})
     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); });
 }
-function openAccount(){ cart={kind:"account",payload:{}}; $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
-  $("drwtitle").textContent="My account"; if (ACCT.token) acctLoad(); else acctStep1(); }
-function acctMsg(t,bad){ var e=$("amsg"); if (e) e.innerHTML = t ? "<p class=\""+(bad?"err":"hint")+"\">"+esc(t)+"</p>" : ""; }
-function acctStep1(){
-  $("drwbody").innerHTML="<p class=\"sm muted\">Enter the email address you ordered with. We will send it a sign-in code. There is no password.</p>"
-    + fld("a_email","Email","email","you@yourbusiness.com.au") + "<div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctSend()\">Email me a code</button>";
-  if (ACCT.email) $("a_email").value=ACCT.email;
-  setTimeout(function(){ if ($("a_email")) $("a_email").focus(); },80);
+function acctOpen(title){ cart={kind:"account",payload:{}}; $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false"); $("drwtitle").textContent=title; }
+function openAccount(mode){ if (ACCT.token){ acctOpen("My account"); acctLoad(); } else if (mode==="up") acctUp(); else acctIn(); }
+function acctMsg(t,bad){ var e=$("amsg"); if (e) e.innerHTML = t ? "<p class=\""+(bad?"err":"hint")+"\" style=\"font-size:13.5px\">"+esc(t)+"</p>" : ""; }
+function pwField(id,label,auto){ return "<div class=\"f\"><label for=\""+id+"\">"+label+"</label><input id=\""+id+"\" type=\"password\" autocomplete=\""+auto+"\"></div>"; }
+function onEnter(ids,fn){ ids.forEach(function(id){ var e=$(id); if (e) e.addEventListener("keydown",function(ev){ if (ev.key==="Enter") fn(); }); }); }
+function acctBusy(on,label){ var b=$("abtn"); if (!b) return; b.disabled=on; b.textContent=label; }
+
+function acctIn(){
+  acctOpen("Sign in");
+  $("drwbody").innerHTML=fld("a_email","Email","email","you@yourbusiness.com.au")+pwField("a_pw","Password","current-password")
+    + "<div id=\"amsg\"></div><p class=\"hint\" style=\"font-size:13.5px\"><a href=\"#\" onclick=\"acctForgot();return false\">Forgot password?</a></p>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoIn()\">Sign in</button>"
+    + "<p class=\"xs muted\" style=\"text-align:center;margin-top:12px\">New to Hostral? <a href=\"#\" onclick=\"acctUp();return false\">Create an account</a></p>";
+  $("a_email").setAttribute("autocomplete","username"); if (ACCT.email) $("a_email").value=ACCT.email;
+  onEnter(["a_email","a_pw"],acctDoIn); setTimeout(function(){ var f=$(ACCT.email?"a_pw":"a_email"); if (f) f.focus(); },80);
 }
-function acctSend(){
+function acctDoIn(){
+  var em=val("a_email").toLowerCase(), pw=$("a_pw").value;
+  if (!/.+@.+\..+/.test(em)){ acctMsg("Enter your email address.",true); return; }
+  if (!pw){ acctMsg("Enter your password.",true); return; }
+  acctBusy(true,"Signing in\u2026");
+  acctApi("/account/login","POST",{email:em,password:pw}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Sign in"); return; }
+    ACCT.token=x.j.token; ACCT.email=em; acctKeep(); acctOpen("My account"); acctLoad();
+  }).catch(function(){ acctMsg("Could not reach us. Check your connection and try again.",true); acctBusy(false,"Sign in"); });
+}
+function acctUp(){
+  acctOpen("Create account");
+  $("drwbody").innerHTML="<p class=\"sm muted\">One account for your hosting, domains, mailboxes and invoices. Use the email address you order with.</p>"
+    + fld("a_name","Your name","text")+fld("a_email","Email","email","you@yourbusiness.com.au")
+    + pwField("a_pw","Password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm password","new-password")
+    + "<div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoUp()\">Create account</button>"
+    + "<p class=\"xs muted\" style=\"text-align:center;margin-top:12px\">Already have one? <a href=\"#\" onclick=\"acctIn();return false\">Sign in</a></p>";
+  $("a_email").setAttribute("autocomplete","username"); $("a_name").setAttribute("autocomplete","name");
+  onEnter(["a_name","a_email","a_pw","a_pw2"],acctDoUp); setTimeout(function(){ if ($("a_name")) $("a_name").focus(); },80);
+}
+function acctDoUp(){
+  var nm=val("a_name"), em=val("a_email").toLowerCase(), pw=$("a_pw").value, pw2=$("a_pw2").value;
+  if (!nm){ acctMsg("Enter your name.",true); return; }
+  if (!/.+@.+\..+/.test(em)){ acctMsg("Enter a valid email address.",true); return; }
+  if (pw.length<10){ acctMsg("Choose a password of at least 10 characters.",true); return; }
+  if (pw!==pw2){ acctMsg("The two passwords do not match.",true); return; }
+  acctBusy(true,"Creating\u2026");
+  acctApi("/account/register","POST",{name:nm,email:em,password:pw}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Create account"); return; }
+    ACCT.email=em; try{ localStorage.setItem("hostral_email",em); }catch(e){}
+    $("drwtitle").textContent="Check your email";
+    $("drwbody").innerHTML="<p class=\"sm\">We have sent a confirmation link to <b>"+esc(em)+"</b>.</p><p class=\"sm muted\">Open it to finish creating your account. The link works for one hour. If nothing arrives in a few minutes, check your spam folder.</p>";
+    $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctIn()\">Back to sign in</button>";
+  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Create account"); });
+}
+function acctForgot(){
+  acctOpen("Forgot password");
+  $("drwbody").innerHTML="<p class=\"sm muted\">Enter your email address and we will send you a link to choose a new password.</p>"+fld("a_email","Email","email","you@yourbusiness.com.au")+"<div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoForgot()\">Send reset link</button><button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctIn()\">Back to sign in</button>";
+  if (ACCT.email) $("a_email").value=ACCT.email; onEnter(["a_email"],acctDoForgot); $("a_email").focus();
+}
+function acctDoForgot(){
   var em=val("a_email").toLowerCase(); if (!/.+@.+\..+/.test(em)){ acctMsg("Enter your email address.",true); return; }
-  ACCT.email=em; var b=$("abtn"); b.disabled=true; b.textContent="Sending\u2026";
-  acctApi("/account/code","POST",{email:em}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That did not work. Try again.",true); b.disabled=false; b.textContent="Email me a code"; return; }
-    $("drwbody").innerHTML="<p class=\"sm muted\">If <b>"+esc(em)+"</b> has an order with us, a six-digit code is on its way. It works for ten minutes.</p>"
-      + fld("a_code","Sign-in code","text","123456") + "<div id=\"amsg\"></div>"
-      + "<p class=\"hint\">Nothing arrived? Check spam, or <a href=\"#\" onclick=\"acctStep1();return false\">use a different address</a>.</p>";
-    $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctVerify()\">Sign in</button>";
-    var c=$("a_code"); c.setAttribute("inputmode","numeric"); c.setAttribute("autocomplete","one-time-code"); c.focus();
-    c.addEventListener("keydown",function(e){ if (e.key==="Enter") acctVerify(); });
-  }).catch(function(){ acctMsg("Could not reach us. Check your connection and try again.",true); b.disabled=false; b.textContent="Email me a code"; });
+  acctBusy(true,"Sending\u2026");
+  acctApi("/account/forgot","POST",{email:em}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Send reset link"); return; }
+    $("drwtitle").textContent="Check your email";
+    $("drwbody").innerHTML="<p class=\"sm\">If <b>"+esc(em)+"</b> has a Hostral account, a reset link is on its way.</p><p class=\"sm muted\">It works for one hour. Check your spam folder if it does not arrive.</p>";
+    $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctIn()\">Back to sign in</button>";
+  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Send reset link"); });
 }
-function acctVerify(){
-  var code=val("a_code").replace(/\D/g,""); if (code.length!==6){ acctMsg("The code is six digits.",true); return; }
-  var b=$("abtn"); b.disabled=true; b.textContent="Signing in\u2026";
-  acctApi("/account/login","POST",{email:ACCT.email,code:code}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That code did not work.",true); b.disabled=false; b.textContent="Sign in"; return; }
-    ACCT.token=x.j.token; try{ sessionStorage.setItem("hostral_acct",ACCT.token); }catch(e){}
-    acctLoad();
-  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); b.disabled=false; b.textContent="Sign in"; });
+function acctReset(token){
+  $("drwbody").innerHTML=pwField("a_pw","New password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm new password","new-password")+"<div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\">Save password and sign in</button>";
+  var go=function(){
+    var pw=$("a_pw").value, pw2=$("a_pw2").value;
+    if (pw.length<10){ acctMsg("Choose a password of at least 10 characters.",true); return; }
+    if (pw!==pw2){ acctMsg("The two passwords do not match.",true); return; }
+    acctBusy(true,"Saving\u2026");
+    acctApi("/account/reset","POST",{token:token,password:pw}).then(function(x){
+      if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Save password and sign in"); return; }
+      ACCT.token=x.j.token; acctKeep(); acctOpen("My account"); acctLoad("Your password is changed.");
+    }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Save password and sign in"); });
+  };
+  $("abtn").onclick=go; onEnter(["a_pw","a_pw2"],go); $("a_pw").focus();
 }
-function acctLoad(){
+function acctLoad(note){
   $("drwbody").innerHTML="<p class=\"sm muted\">Loading your services\u2026</p>"; $("drwfoot").innerHTML="";
   acctApi("/account").then(function(x){
-    if (!x.ok){ ACCT.token=""; try{ sessionStorage.removeItem("hostral_acct"); }catch(e){} acctStep1(); if (x.status===401) acctMsg(x.j.error||"Please sign in again.",true); return; }
-    ACCT.data=x.j; ACCT.email=x.j.email; ACCT.portal=x.j.portal||""; acctShow();
+    if (!x.ok){ ACCT.token=""; acctKeep(); authBar(); acctIn(); if (x.status===401) acctMsg(x.j.error||"Please sign in again.",true); return; }
+    ACCT.data=x.j; ACCT.email=x.j.email; ACCT.name=x.j.name||""; ACCT.portal=x.j.portal||""; acctKeep(); authBar(); acctShow(); if (note) acctMsg(note);
   }).catch(function(){ $("drwbody").innerHTML="<p class=\"err\">Could not load your account. Try again in a moment.</p>"; });
 }
 function acctShow(){
   var sv=(ACCT.data&&ACCT.data.services)||[];
-  var h="<p class=\"sm muted\">Signed in as <b>"+esc(ACCT.email)+"</b></p>";
-  if (!sv.length) h+="<p class=\"sm\">You have no services yet.</p>";
+  var h="<p class=\"sm muted\">"+(ACCT.name?esc(ACCT.name)+" \u00b7 ":"")+esc(ACCT.email)+"</p><div id=\"amsg\"></div>";
+  if (!sv.length) h+="<div class=\"drow\" style=\"display:block\"><b>No services yet</b><div class=\"xs muted\" style=\"margin-top:6px\">Anything you order with "+esc(ACCT.email)+" appears here as soon as it is paid for.</div><button class=\"btn btn-p s\" style=\"margin-top:12px\" onclick=\"closeDrawer();go('site','plans')\">See plans</button></div>";
   sv.forEach(function(s,i){
     var bad=/Suspended|Cancelled/.test(s.status), wait=/set up/.test(s.status);
     h+="<div class=\"drow\" style=\"display:block;margin-bottom:10px\">"
@@ -1273,8 +1346,8 @@ function acctShow(){
       + "<button class=\"btn btn-o s\" onclick=\"acctAsk("+i+")\">"+(s.can_change_plan?"Change plan or get help":"Get help with this")+"</button>"
       + "</div></div>";
   });
-  $("drwbody").innerHTML=h+"<div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML=(ACCT.portal?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Billing: card, invoices, cancel</a>":"")
+  $("drwtitle").textContent="My account"; $("drwbody").innerHTML=h;
+  $("drwfoot").innerHTML=(ACCT.portal&&sv.length?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Billing: card, invoices, cancel</a>":"")
     + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctOut()\">Sign out</button>";
 }
 function acctAsk(i){
@@ -1287,13 +1360,13 @@ function acctAsk(i){
 }
 function acctSendReq(oid){
   var m=val("a_msg"); if (!m){ acctMsg("Write a line about what you need.",true); return; }
-  var b=$("abtn"); b.disabled=true; b.textContent="Sending\u2026";
+  acctBusy(true,"Sending\u2026");
   acctApi("/account/request","POST",{order_id:oid,message:m}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That did not send.",true); b.disabled=false; b.textContent="Send"; return; }
+    if (!x.ok){ acctMsg(x.j.error||"That did not send.",true); acctBusy(false,"Send"); return; }
     acctShow(); acctMsg("Sent. We will reply to "+ACCT.email+" the same business day.");
-  }).catch(function(){ acctMsg("That did not send. Try again.",true); b.disabled=false; b.textContent="Send"; });
+  }).catch(function(){ acctMsg("That did not send. Try again.",true); acctBusy(false,"Send"); });
 }
-function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; try{ sessionStorage.removeItem("hostral_acct"); }catch(e){} acctStep1(); }
+function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); closeDrawer(); toast("You are signed out."); }
 function orderReturn(){
   var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
   if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }

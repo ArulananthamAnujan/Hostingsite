@@ -1,12 +1,14 @@
-"""Customer sign-in and the "My account" view.
+"""Customer accounts: create account, sign in, sign out, forgot password.
 
-No passwords. A customer proves the email address is theirs by typing a
-six-digit code we send to it, which is what the billing portal does too.
-There is nothing to leak in a breach and nothing for a customer to forget.
+An account is an email address and a password. The password is never
+stored: only a salted scrypt hash of it is. The email address has to be
+confirmed (by a link we send to it) before the account shows anything,
+because the account lists every order placed with that address and nobody
+should see a stranger's services by typing a stranger's email.
 
-Only people who have paid for something can sign in. Asking for a code
-for an address we do not know looks exactly the same from outside, so the
-form cannot be used to find out who our customers are.
+Asking for a reset or a new confirmation for an address we do not know
+looks the same from outside as one we do, so the forms cannot be used to
+find out who our customers are.
 """
 from __future__ import annotations
 
@@ -21,9 +23,11 @@ from typing import Any
 import mailer
 import orders as order_pipeline
 
-CODE_TTL = 10 * 60          # a code is good for ten minutes
-SESSION_TTL = 12 * 60 * 60  # a sign-in lasts twelve hours
-MAX_TRIES = 5
+LINK_TTL = 60 * 60              # a confirm or reset link is good for an hour
+SESSION_TTL = 7 * 24 * 60 * 60  # a sign-in lasts a week, or until Sign out
+MAX_FAILS = 8                   # wrong passwords before a fifteen-minute pause
+LOCK_FOR = 15 * 60
+MIN_PASSWORD = 10
 
 PAID_STATES = ("paid", "provisioning", "active", "partial", "suspended", "cancelled")
 
@@ -34,9 +38,14 @@ class AccountError(Exception):
 
 def _db():
     conn = order_pipeline.db()
-    conn.execute("""CREATE TABLE IF NOT EXISTS account_codes (
-                        email TEXT PRIMARY KEY, code_hash TEXT NOT NULL,
-                        expires REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS account_users (
+                        email TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '',
+                        pw_hash TEXT NOT NULL, verified INTEGER NOT NULL DEFAULT 0,
+                        fails INTEGER NOT NULL DEFAULT 0, locked_until REAL NOT NULL DEFAULT 0,
+                        created REAL NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS account_links (
+                        token_hash TEXT PRIMARY KEY, email TEXT NOT NULL,
+                        purpose TEXT NOT NULL, expires REAL NOT NULL)""")
     conn.execute("""CREATE TABLE IF NOT EXISTS account_sessions (
                         token_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires REAL NOT NULL)""")
     return conn
@@ -47,8 +56,66 @@ def _hash(value: str) -> str:
     return hmac.new(secret.encode(), value.encode(), hashlib.sha256).hexdigest()
 
 
+def _password_hash(password: str, salt: bytes | None = None) -> str:
+    salt = salt or secrets.token_bytes(16)
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return "scrypt$" + salt.hex() + "$" + digest.hex()
+
+
+def _password_ok(password: str, stored: str) -> bool:
+    try:
+        _, salt, _ = stored.split("$")
+        return hmac.compare_digest(_password_hash(password, bytes.fromhex(salt)), stored)
+    except (ValueError, TypeError):
+        return False
+
+
 def _clean(email: Any) -> str:
     return str(email or "").strip().lower()[:200]
+
+
+def _check_password(password: Any) -> str:
+    password = str(password or "")
+    if len(password) < MIN_PASSWORD:
+        raise AccountError(f"Choose a password of at least {MIN_PASSWORD} characters.")
+    if len(password) > 200:
+        raise AccountError("That password is too long.")
+    if password.lower() in ("password12", "1234567890", "qwertyuiop") or len(set(password)) < 4:
+        raise AccountError("That password is too easy to guess. Choose another.")
+    return password
+
+
+def _site() -> str:
+    return os.environ.get("HOSTRAL_SITE_URL", "https://hostral.com.au").rstrip("/")
+
+
+def _link(email: str, purpose: str) -> str:
+    token = secrets.token_urlsafe(32)
+    with _db() as conn:
+        conn.execute("DELETE FROM account_links WHERE expires < ? OR (email = ? AND purpose = ?)",
+                     (time.time(), email, purpose))
+        conn.execute("INSERT INTO account_links (token_hash, email, purpose, expires) VALUES (?,?,?,?)",
+                     (_hash(token), email, purpose, time.time() + LINK_TTL))
+    return f"{_site()}/?{purpose}={token}"
+
+
+def _use_link(token: Any, purpose: str) -> str:
+    with _db() as conn:
+        row = conn.execute("SELECT email, expires FROM account_links WHERE token_hash = ? AND purpose = ?",
+                           (_hash(str(token or "")), purpose)).fetchone()
+        if not row or row["expires"] < time.time():
+            raise AccountError("That link has expired or was already used. Ask for a new one.")
+        conn.execute("DELETE FROM account_links WHERE token_hash = ?", (_hash(str(token or "")),))
+    return row["email"]
+
+
+def _session(email: str) -> str:
+    token = secrets.token_urlsafe(32)
+    with _db() as conn:
+        conn.execute("DELETE FROM account_sessions WHERE expires < ?", (time.time(),))
+        conn.execute("INSERT INTO account_sessions (token_hash, email, expires) VALUES (?,?,?)",
+                     (_hash(token), email, time.time() + SESSION_TTL))
+    return token
 
 
 def _orders_for(email: str) -> list[dict[str, Any]]:
@@ -59,36 +126,100 @@ def _orders_for(email: str) -> list[dict[str, Any]]:
     return [order_pipeline._row_to_order(r) for r in rows]
 
 
-def send_code(email: Any) -> None:
-    """Email a sign-in code, if this address has an order. Silent otherwise."""
+def _send_confirm(email: str, name: str) -> None:
+    mailer.send(email, "Confirm your Hostral account",
+                "\n".join([f"Hello {name or ''},".replace(" ,", ","), "",
+                           "Confirm your email address to finish creating your Hostral account:", "",
+                           f"  {_link(email, 'verify')}", "",
+                           "The link works for one hour. If you did not create an account, ignore this email.",
+                           "", "Hostral"]))
+
+
+def register(email: Any, password: Any, name: Any = "") -> None:
+    """Create the account and send the confirmation link. If the address
+    already has an account, nothing changes and the owner is told so by
+    email: the form answers the same either way."""
+    email, name = _clean(email), str(name or "").strip()[:120]
+    if "@" not in email or "." not in email.split("@")[-1] or any(c in email for c in " \r\n"):
+        raise AccountError("Enter a valid email address.")
+    password = _check_password(password)
+    with _db() as conn:
+        row = conn.execute("SELECT verified FROM account_users WHERE email = ?", (email,)).fetchone()
+        if row and row["verified"]:
+            mailer.send(email, "You already have a Hostral account",
+                        "\n".join(["Hello,", "", "Someone tried to create a Hostral account with this address,",
+                                   "but you already have one. Nothing has changed.", "",
+                                   f"Sign in at {_site()} or use Forgot password there.", "", "Hostral"]))
+            return
+        conn.execute("INSERT OR REPLACE INTO account_users (email, name, pw_hash, verified, created) VALUES (?,?,?,0,?)",
+                     (email, name, _password_hash(password), time.time()))
+    _send_confirm(email, name)
+
+
+def verify(token: Any) -> str:
+    """The link in the confirmation email. Confirms the address and signs in."""
+    email = _use_link(token, "verify")
+    with _db() as conn:
+        conn.execute("UPDATE account_users SET verified = 1 WHERE email = ?", (email,))
+    return _session(email)
+
+
+def sign_in(email: Any, password: Any) -> str:
     email = _clean(email)
-    if "@" not in email or not _orders_for(email):
+    wrong = AccountError("That email address or password is not right.")
+    # Decide inside the transaction, raise outside it: raising inside would
+    # roll back the count of wrong attempts and the lock would never engage.
+    problem: AccountError | None = None
+    resend_to: str | None = None
+    with _db() as conn:
+        row = conn.execute("SELECT * FROM account_users WHERE email = ?", (email,)).fetchone()
+        if not row:
+            _password_hash(str(password or ""))      # spend the same time either way
+            problem = wrong
+        elif row["locked_until"] > time.time():
+            problem = AccountError("Too many wrong passwords. Try again in fifteen minutes, or use Forgot password.")
+        elif not _password_ok(str(password or ""), row["pw_hash"]):
+            fails = row["fails"] + 1
+            locked = fails >= MAX_FAILS
+            conn.execute("UPDATE account_users SET fails = ?, locked_until = ? WHERE email = ?",
+                         (0 if locked else fails, time.time() + LOCK_FOR if locked else 0, email))
+            problem = wrong
+        else:
+            conn.execute("UPDATE account_users SET fails = 0, locked_until = 0 WHERE email = ?", (email,))
+            if not row["verified"]:
+                resend_to = row["name"] or ""
+                problem = AccountError("Confirm your email address first. We have just sent you a new link.")
+    if resend_to is not None:
+        _send_confirm(email, resend_to)
+    if problem:
+        raise problem
+    return _session(email)
+
+
+def forgot(email: Any) -> None:
+    """Send a reset link if the address has an account. Silent otherwise."""
+    email = _clean(email)
+    with _db() as conn:
+        row = conn.execute("SELECT email FROM account_users WHERE email = ?", (email,)).fetchone()
+    if not row:
         return
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    with _db() as conn:
-        conn.execute("INSERT OR REPLACE INTO account_codes (email, code_hash, expires, tries) VALUES (?,?,?,0)",
-                     (email, _hash(email + ":" + code), time.time() + CODE_TTL))
-    mailer.send(email, f"Your Hostral sign-in code: {code}",
-                "\n".join(["Hello,", "", f"Your sign-in code is:  {code}", "",
-                           "It works for ten minutes. If you did not ask for it, ignore this email;",
-                           "nobody can sign in without it.", "", "Hostral"]))
+    mailer.send(email, "Reset your Hostral password",
+                "\n".join(["Hello,", "", "Choose a new password for your Hostral account:", "",
+                           f"  {_link(email, 'reset')}", "",
+                           "The link works for one hour. If you did not ask for this, ignore this email;",
+                           "your password has not changed.", "", "Hostral"]))
 
 
-def sign_in(email: Any, code: Any) -> str:
-    email, code = _clean(email), "".join(c for c in str(code or "") if c.isdigit())
+def reset(token: Any, password: Any) -> str:
+    """Set a new password from the emailed link. Every other sign-in on the
+    account is ended, and clicking the link also confirms the address."""
+    password = _check_password(password)
+    email = _use_link(token, "reset")
     with _db() as conn:
-        row = conn.execute("SELECT * FROM account_codes WHERE email = ?", (email,)).fetchone()
-        if not row or row["expires"] < time.time() or row["tries"] >= MAX_TRIES:
-            raise AccountError("That code has expired. Ask for a new one.")
-        if not hmac.compare_digest(row["code_hash"], _hash(email + ":" + code)):
-            conn.execute("UPDATE account_codes SET tries = tries + 1 WHERE email = ?", (email,))
-            raise AccountError("That code is not right. Check the email and try again.")
-        conn.execute("DELETE FROM account_codes WHERE email = ?", (email,))
-        token = secrets.token_urlsafe(32)
-        conn.execute("DELETE FROM account_sessions WHERE expires < ?", (time.time(),))
-        conn.execute("INSERT INTO account_sessions (token_hash, email, expires) VALUES (?,?,?)",
-                     (_hash(token), email, time.time() + SESSION_TTL))
-    return token
+        conn.execute("UPDATE account_users SET pw_hash = ?, verified = 1, fails = 0, locked_until = 0 WHERE email = ?",
+                     (_password_hash(password), email))
+        conn.execute("DELETE FROM account_sessions WHERE email = ?", (email,))
+    return _session(email)
 
 
 def who(token: Any) -> str:
@@ -101,6 +232,12 @@ def who(token: Any) -> str:
     if not row or row["expires"] < time.time():
         raise AccountError("Your sign-in has ended. Please sign in again.")
     return row["email"]
+
+
+def profile(email: str) -> dict[str, Any]:
+    with _db() as conn:
+        row = conn.execute("SELECT name FROM account_users WHERE email = ?", (email,)).fetchone()
+    return {"email": email, "name": row["name"] if row else ""}
 
 
 def sign_out(token: Any) -> None:

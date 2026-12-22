@@ -520,33 +520,67 @@ def _bearer() -> str:
     return request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
 
 
-@app.post("/account/code")
-def account_code():
-    """Step one of signing in. Always answers the same, so it cannot be used
-    to find out whose address is a customer's."""
+@app.post("/account/register")
+def account_register():
     d = body()
-    email = str(d.get("email") or "").strip().lower()
-    if _rate_limited("code:" + _client_ip(), limit=6, window=600) \
-            or _rate_limited("code:" + email, limit=4, window=600):
-        return jsonify(error="too many attempts; try again in ten minutes"), 429
+    if _rate_limited("reg:" + _client_ip(), limit=6, window=3600):
+        return jsonify(error="too many attempts; try again in an hour"), 429
     try:
-        accounts.send_code(email)
+        accounts.register(d.get("email"), d.get("password"), d.get("name"))
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
     except mailer.MailError:
-        log.exception("sign-in code could not be sent")
-        return jsonify(error="we could not send the code just now; please try again shortly"), 502
-    return jsonify(ok=True), 200
+        log.exception("confirmation email could not be sent")
+        return jsonify(error="we could not send the confirmation email just now; please try again shortly"), 502
+    return jsonify(ok=True), 201
+
+
+@app.post("/account/verify")
+def account_verify():
+    try:
+        return jsonify(token=accounts.verify(body().get("token"))), 200
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.post("/account/login")
 def account_login():
     d = body()
-    if _rate_limited("login:" + _client_ip(), limit=15, window=600):
+    if _rate_limited("login:" + _client_ip(), limit=20, window=600):
         return jsonify(error="too many attempts; try again in ten minutes"), 429
     try:
-        token = accounts.sign_in(d.get("email"), d.get("code"))
+        token = accounts.sign_in(d.get("email"), d.get("password"))
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
+    except mailer.MailError:
+        return jsonify(error="confirm your email address first; we could not resend the link just now"), 502
     return jsonify(token=token), 200
+
+
+@app.post("/account/forgot")
+def account_forgot():
+    """Always answers the same, so it cannot be used to find out whose
+    address has an account."""
+    d = body()
+    email = str(d.get("email") or "").strip().lower()
+    if _rate_limited("forgot:" + _client_ip(), limit=6, window=3600) \
+            or _rate_limited("forgot:" + email, limit=3, window=3600):
+        return jsonify(error="too many attempts; try again in an hour"), 429
+    try:
+        accounts.forgot(email)
+    except mailer.MailError:
+        log.exception("reset email could not be sent")
+        return jsonify(error="we could not send the email just now; please try again shortly"), 502
+    return jsonify(ok=True), 200
+
+
+@app.post("/account/reset")
+def account_reset():
+    d = body()
+    try:
+        return jsonify(token=accounts.reset(d.get("token"), d.get("password"))), 200
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.get("/account")
@@ -555,7 +589,7 @@ def account_view():
         email = accounts.who(_bearer())
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
-    return jsonify(email=email, services=accounts.services(email),
+    return jsonify(email=email, name=accounts.profile(email)["name"], services=accounts.services(email),
                    portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
 
 
@@ -601,8 +635,8 @@ def _confirm_to_customer(o: dict) -> None:
                 "\n".join([f"Hello {o.get('business') or ''},", "", "Thank you. We have your payment and your order:", ""]
                            + rows
                            + ["", f"Total today: ${float(o.get('total') or 0):.2f} (GST included)", "",
-                              f"See your services, invoices and card any time: {site} then My account.",
-                              "Sign in with this email address; we send you a code, there is no password.",
+                              f"See your services, invoices and card any time at {site}:",
+                              "choose Create account and use this email address (or Sign in if you have one).",
                               "", "Questions? Reply to this email. A person reads it.", "", "Hostral"]))
 
 
