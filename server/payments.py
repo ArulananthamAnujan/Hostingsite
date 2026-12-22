@@ -20,6 +20,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -31,6 +32,9 @@ log = logging.getLogger("payments")
 API = "https://api.stripe.com/v1"
 TIMEOUT = 30
 TOLERANCE = 300  # seconds a webhook signature stays valid, as Stripe recommends
+
+
+_PRODUCTS: dict[str, str | None] = {}     # Stripe products already made, for this process
 
 
 class PaymentError(RuntimeError):
@@ -69,6 +73,42 @@ class Stripe:
 
     # -- checkout ----------------------------------------------------------
 
+    # -- what the customer's bank statement says ----------------------------
+    #
+    # The Stripe account is shared with another business, so its own
+    # statement name is not ours to change. Stripe instead takes the name for
+    # a subscription charge from the product being paid for. Each thing we
+    # sell is therefore kept as a Stripe product carrying "HOSTRAL", made the
+    # first time it is sold. The key needs "Products: write" for this; with a
+    # key that lacks it, checkout carries on exactly as before and the
+    # statement shows the account's own name.
+
+    def _product(self, description: str) -> str | None:
+        name = os.environ.get("HOSTRAL_STATEMENT_NAME", "HOSTRAL").strip().upper()[:22]
+        if len(name) < 5:
+            return None
+        slug = re.sub(r"[^a-z0-9]+", "-", description.lower()).strip("-")[:60]
+        pid = f"hostral-{slug}-{hashlib.sha1((description + name).encode()).hexdigest()[:8]}"
+        if pid in _PRODUCTS:
+            return _PRODUCTS[pid]
+        if _PRODUCTS.get("__refused__"):
+            return None
+        try:
+            reply = requests.post(f"{API}/products", auth=(self.secret_key, ""), timeout=TIMEOUT,
+                                  data={"id": pid, "name": description, "statement_descriptor": name})
+        except requests.RequestException:
+            return None
+        if reply.status_code < 300 or "already exists" in reply.text:
+            _PRODUCTS[pid] = pid
+            return pid
+        if reply.status_code in (401, 403):
+            # The key may not make products. Stop asking until the service restarts.
+            log.warning("stripe key cannot create products; statements will show the account name")
+            _PRODUCTS["__refused__"] = "yes"
+        else:
+            log.warning("stripe refused product %s: %s", pid, reply.text[:200])
+        return None
+
     def create_checkout(self, order_id: str, email: str, items: list[LineItem],
                         success_url: str, cancel_url: str,
                         recurring: bool = False) -> dict[str, Any]:
@@ -105,7 +145,11 @@ class Stripe:
             form[f"line_items[{n}][quantity]"] = item.quantity
             form[f"line_items[{n}][price_data][currency]"] = self.currency
             form[f"line_items[{n}][price_data][unit_amount]"] = item.amount_cents
-            form[f"line_items[{n}][price_data][product_data][name]"] = item.description
+            product = None if self.dry_run else self._product(item.description)
+            if product:
+                form[f"line_items[{n}][price_data][product]"] = product
+            else:
+                form[f"line_items[{n}][price_data][product_data][name]"] = item.description
             if item.interval:
                 form[f"line_items[{n}][price_data][recurring][interval]"] = item.interval
 

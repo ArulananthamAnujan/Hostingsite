@@ -409,6 +409,31 @@ check("the order records an invitation, never a password",
 check("1 TB of drive is priced at $29", done3["total"] == 29.00, str(done3["total"]))
 
 
+# ---------------------------------------------------------------- servers
+
+print("\n-- servers --")
+os.environ["BINARYLANE_DRY_RUN"] = "1"
+VPS = {"email": "it@hallamsmash.com.au", "business": "Hallam Smash Repairs", "contact": CONTACT, "stripe": stripe, "success_url": "https://x", "cancel_url": "https://x"}
+raises("a server order needs a name", pipeline.OrderError,
+       lambda: pipeline.create_order(**dict(VPS, lines=[{"type": "item", "item_id": "vps-self", "os": "ubuntu"}])), "name")
+raises("a server order needs a system", pipeline.OrderError,
+       lambda: pipeline.create_order(**dict(VPS, lines=[{"type": "item", "item_id": "vps-self", "hostname": "web1", "os": "windows"}])), "Ubuntu")
+vps = pipeline.create_order(**dict(VPS, lines=[{"type": "item", "item_id": "vps-self", "hostname": "Web1.HallamSmash.com.au", "os": "ubuntu"}]))
+pipeline.mark_paid(vps["order_id"], payment_ref="sub_vps")
+mailer.SENT.clear()
+built = pipeline.fulfil(vps["order_id"], synergy)
+d = built["results"][0]
+check("a paid server order builds the server", d["state"] == "done" and d["detail"].get("server_id") and d["detail"].get("ip"), str(d))
+check("the customer is emailed how to connect", any("Your server web1.hallamsmash.com.au is ready" in m["subject"] and "Username: root" in m["body"] for m in mailer.SENT))
+check("the root password is not kept on the order", "password" not in json.dumps(pipeline.get_order(vps["order_id"])).lower())
+check("non-payment powers the server off", pipeline.suspend_for_nonpayment(vps["order_id"], synergy) == ["Server web1.hallamsmash.com.au"])
+check("paying powers it back on", pipeline.restore_after_payment(vps["order_id"], synergy) == ["Server web1.hallamsmash.com.au"])
+managed = pipeline.create_order(**dict(VPS, lines=[{"type": "item", "item_id": "vps-full"}]))
+pipeline.mark_paid(managed["order_id"], payment_ref="sub_vpsm")
+check("the fully managed server still goes to a person", pipeline.fulfil(managed["order_id"], synergy)["results"][0]["state"] == "failed")
+del os.environ["BINARYLANE_DRY_RUN"]
+
+
 # ---------------------------------------------------------------- drive teams
 
 print("\n-- drive teams --")

@@ -665,7 +665,9 @@ def account_logout():
 @app.get("/config")
 def public_config():
     """What the public page needs to know that is not secret."""
-    return jsonify(portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+    from binarylane import BinaryLane
+    return jsonify(portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None,
+                   servers=BinaryLane.configured())
 
 
 def _confirm_to_customer(o: dict) -> None:

@@ -118,6 +118,19 @@ def mailbox_welcome(to: str, business: str, address: str, password: str, server:
              _settings()["sender"] or ""]))
 
 
+def server_welcome(to: str, business: str, hostname: str, ip: str | None, os_name: str, password: str) -> None:
+    send(to, f"Your server {hostname} is ready",
+         "\n".join([
+             f"Hello {business},", "", f"Your server {hostname} is built and starting up. Give it two or three minutes.", "",
+             "Connect to it with SSH:",
+             f"  Address:  {ip or 'we will email the address shortly'}", "  Username: root", f"  Password: {password}", "",
+             f"It runs {os_name.capitalize()} in our Sydney data centre.", "",
+             "Please change this password the first time you sign in, and set up SSH keys:",
+             "this email is the only place the password exists.", "",
+             "It is your server to run. If it stops responding, reply to this email and we will look at it.",
+             "", "Hostral", _settings()["sender"] or ""]))
+
+
 def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
     sender = _settings()["sender"] or "us"
     send(to, f"{domain} is registered",

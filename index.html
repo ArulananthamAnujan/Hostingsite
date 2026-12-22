@@ -51,7 +51,7 @@ button{font:inherit;cursor:pointer}
 .hide{display:none !important}
 /* On the public site there is no admin or customer switcher: those views
    read from a database that only exists inside Claude. */
-.public .roles,.public #bar,.public .toggle{display:none !important}
+.public .roles,.public #bar,.public .toggle,.public .abn-wait{display:none !important}
 #ostat{position:fixed;inset:0;background:var(--bg);overflow:auto;display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
 #ostat .box{background:#fff;border:1px solid var(--line);border-radius:18px;max-width:520px;width:100%;padding:36px 34px 30px;box-shadow:var(--sh)}
 #ostat h3{margin:0 0 6px;font-family:var(--h);font-size:22px}
@@ -698,7 +698,7 @@ body.inapp{overflow:hidden}
       <div><h4>Legal</h4><ul><li><button>Terms of service</button></li><li><button>Acceptable use</button></li><li><button>Privacy policy</button></li><li><button>SLA</button></li></ul></div>
     </div>
     <div class="fb">
-      <span>ABN <span class="todo">add before launch</span> · Prices include GST</span>
+      <span><span class="abn-wait">ABN <span class="todo">add before launch</span> · </span>Prices include GST</span>
       <span id="footmode"></span>
     </div>
   </div>
@@ -1330,7 +1330,8 @@ async function sendToBackend(lines, err, btn){
       if (l.type==="hosting") return {type:"hosting", plan_id:l.planId, domain:val("o_domain")};
       if (l.type==="domain")  return {type:"domain", domain:l.name, years:1};
       if (l.type==="storage") return {type:"storage", gb:num(l.gb)};
-      return {type:"item", item_id:l.itemId, quantity:1, address:(/^mail-/.test(l.itemId||"")?val("o_mailbox").toLowerCase():undefined)};
+      return {type:"item", item_id:l.itemId, quantity:1, address:(/^mail-/.test(l.itemId||"")?val("o_mailbox").toLowerCase():undefined),
+              hostname:(l.itemId==="vps-self"?val("o_host").toLowerCase():undefined), os:(l.itemId==="vps-self"?val("o_os"):undefined)};
     })
   };
   var reply, body;
@@ -1360,7 +1361,7 @@ function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",A
    panel over the shop: #/signin, #/signup, #/forgot, then #/account/<page>.
    --------------------------------------------------------------------------- */
 var LOGO='<span class="dot"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="16" y="15" width="7" height="34" rx="3.5"/><rect x="41" y="15" width="7" height="34" rx="3.5"/><rect x="16" y="38" width="32" height="7" rx="3.5"/></g></svg></span> Hostral';
-var APP={page:"overview",about:"",confirm:null};
+var APP={page:"overview",about:"",confirm:null}, CFG={servers:false};
 var NAV=[["overview","Overview","M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z"],
          ["services","Services","M4 6h16v4H4V6zm0 8h16v4H4v-4zm3-6.5h.01M7 16h.01"],
          ["drive","Drive team","M9 11a3 3 0 100-6 3 3 0 000 6zm-6 8v-1a5 5 0 0110 0v1m3-8a3 3 0 100-6m5 14v-1a5 5 0 00-4-4.900"],
@@ -1405,6 +1406,7 @@ function route(){
 }
 function accountLink(){ authBar(); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
 function accountStart(){
+  fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){ CFG.servers=!!c.servers; }).catch(function(){});
   $("app").addEventListener("click",appClick);
   window.addEventListener("hashchange",route);
   var q=new URLSearchParams(location.search), v=q.get("verify"), r=q.get("reset");
@@ -1504,7 +1506,7 @@ function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); AC
 function lineNote(l){
   return l.type==="hosting" ? (plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
     : l.type==="domain" ? "Registered for 12 months, renews yearly until you cancel"
-    : l.type==="item" ? ((l.cycle==="annual"?"Renews yearly":"Billed monthly, cancel any time")+(/^mail-/.test(l.itemId||"")?". Ready as soon as you pay":". Set up by our team within one business day"))
+    : l.type==="item" ? ((l.cycle==="annual"?"Renews yearly":"Billed monthly, cancel any time")+((/^mail-/.test(l.itemId||"")||(l.itemId==="vps-self"&&CFG.servers))?". Ready as soon as you pay":". Set up by our team within one business day"))
     : "A shared team space. Add your people after you pay, each with their own login";
 }
 function step(n,title,body){ return "<section class=\"pn ck-step\"><h3><span class=\"ck-n\">"+n+"</span>"+title+"</h3>"+body+"</section>"; }
@@ -1515,6 +1517,10 @@ function checkoutPage(){
   APP.back=ACCT.token?"":"checkout";
   var yearly=lines[0]&&lines[0].cycle==="annual", n=0, left="";
   if (hasHost) left+=step(++n,"Your website",fld("o_domain","Website address","text","yourbusiness.com.au")+"<p class=\"hint\">Your hosting is set up for this address. If you are registering it in this order, use the same name.</p>");
+  if (lines.some(function(l){ return l.itemId==="vps-self"; })) left+=step(++n,"Your server",
+      "<div class=\"f2\">"+fld("o_host","Server name","text","web1.yourbusiness.com.au")
+    + "<div class=\"f\"><label for=\"o_os\">System</label><select id=\"o_os\"><option value=\"ubuntu\">Ubuntu 24.04</option><option value=\"debian\">Debian 12</option><option value=\"almalinux\">AlmaLinux 9</option></select></div></div>"
+    + "<p class=\"hint\">"+(CFG.servers?"Your server is built in Sydney the moment you pay. The root password is emailed to you.":"We build your server within one business day and email you the sign-in details.")+"</p>");
   if (hasMail) left+=step(++n,"Your mailbox",fld("o_mailbox","Email address you want","email","info@yourbusiness.com.au")+"<p class=\"hint\">The mailbox is created the moment you pay. The domain has to be one you own.</p>");
   left+=step(++n,"Your details",
       (ACCT.token ? "<p class=\"note good\" style=\"margin-top:0\">Signed in as <b>"+esc(ACCT.email)+"</b>. This order will appear in your account.</p>"
@@ -1546,6 +1552,7 @@ function checkoutPay(){
   var err=$("oerr"), need=[["o_name","Add your business name."],["o_contact","Add your name."]];
   for (var i=0;i<need.length;i++){ if (!val(need[i][0])){ err.innerHTML="<p class=\"note bad\">"+need[i][1]+"</p>"; $(need[i][0]).focus(); return; } }
   if ((cart.payload.lines||[]).some(function(l){ return l.type==="domain"&&l.au; }) && !/^\d{11}$/.test(val("o_abn").replace(/\s/g,""))){ err.innerHTML="<p class=\"note bad\">An .au domain needs a valid 11-digit ABN.</p>"; $("o_abn").focus(); return; }
+  if ($("o_host") && CFG.servers && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(val("o_host"))){ err.innerHTML="<p class=\"note bad\">Give your server a name, such as web1 or server.yourbusiness.com.au.</p>"; $("o_host").focus(); return; }
   placeOrder().then(function(){ var b=$("pb"); if (b && !b.disabled) b.textContent="Continue to payment"; });
 }
 

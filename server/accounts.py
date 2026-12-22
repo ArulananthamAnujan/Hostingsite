@@ -316,6 +316,8 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open webmail", "url": f"https://{domain}/webmail"})
             if kind == "item" and str(line.get("item_id", "")).startswith("mail-") and result.get("state") == "done":
                 links.append({"label": "Open webmail", "url": "https://ax.email"})
+            if (result.get("detail") or {}).get("server_id"):
+                domain = (result["detail"].get("hostname") or "") + (" \u00b7 " + result["detail"]["ip"] if result["detail"].get("ip") else "")
             team = (result.get("detail") or {}) if kind == "storage" else {}
             if kind == "storage" and result.get("state") == "done" and order["state"] not in ("suspended", "cancelled"):
                 links.append({"label": "Open Drive", "url": team.get("url") or ""})

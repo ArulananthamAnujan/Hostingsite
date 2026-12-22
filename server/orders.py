@@ -29,6 +29,7 @@ import sqlite3
 import time
 from typing import Any
 
+from binarylane import BinaryLane, ServerError, hostname_ok, IMAGES as SERVER_IMAGES
 from catalogue import ITEMS, MAIL_PLANS, MAIL_SERVER, PLANS, cents, storage_cost, storage_price, tld_of
 from drive import Drive, DriveError
 import mailer
@@ -160,6 +161,18 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
             if not 1 <= quantity <= 100:
                 raise OrderError("quantity must be between 1 and 100")
             address = None
+            server_opts = {}
+            if item.id == "vps-self":
+                host = str(raw.get("hostname") or "").strip().lower()
+                os_name = str(raw.get("os") or "").strip().lower()
+                if BinaryLane.configured():
+                    # Built the moment it is paid for, so what to build is needed now.
+                    if not hostname_ok(host):
+                        raise OrderError("Give your server a name, such as web1 or server.yourbusiness.com.au")
+                    if os_name not in SERVER_IMAGES:
+                        raise OrderError("Choose the system for your server: Ubuntu, Debian or AlmaLinux")
+                if hostname_ok(host) and os_name in SERVER_IMAGES:
+                    server_opts = {"hostname": host, "os": os_name}
             if item.id in MAIL_PLANS:
                 # A mailbox is made the moment it is paid for, so the address
                 # has to be known, and one order line is one mailbox.
@@ -171,6 +184,7 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
                 quantity = 1
             priced.append({"type": "item", "item_id": item.id, "name": item.name,
                            **({"address": address, "domain": address.split("@")[1]} if address else {}),
+                           **server_opts,
                            "quantity": quantity, "price": round(item.price * quantity, 2),
                            "cost": round(item.cost * quantity, 2),
                            "cycle": item.cycle, "state": "pending"})
@@ -299,6 +313,30 @@ def _build_mailbox(line: dict[str, Any], contact: dict[str, Any], order: dict[st
     return detail
 
 
+def _build_server(line: dict[str, Any], order: dict[str, Any]) -> dict[str, Any]:
+    """Create the customer's server and send them how to reach it. The root
+    password is made here, goes into the email, and is kept nowhere."""
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    password = "".join(secrets.choice(alphabet) for _ in range(20)) + secrets.choice("!#*+-") + secrets.choice("23456789")
+    try:
+        detail = BinaryLane.from_env().create_server(line["hostname"], line["os"], password)
+    except ServerError as exc:
+        raise OrderError(str(exc.message)) from exc
+    try:
+        mailer.server_welcome(order["email"], order["business"], detail["hostname"], detail.get("ip"), line["os"], password)
+        detail["welcome_sent"] = True
+    except mailer.MailError as exc:
+        log.error("server welcome for order %s not sent: %s", order["id"], exc)
+        detail["welcome_sent"] = False
+    return detail
+
+
+def _servers(order: dict[str, Any]) -> list[dict[str, Any]]:
+    """The virtual servers built on this order."""
+    return [r["detail"] for r in order.get("results", [])
+            if r.get("state") == "done" and (r.get("detail") or {}).get("server_id")]
+
+
 def _switchable(order: dict[str, Any]) -> list[dict[str, Any]]:
     """Every built service on the order that can be switched off and on:
     hosting accounts and mailboxes. Each carries what is needed to find it."""
@@ -353,6 +391,9 @@ def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspen
     for team in _teams(order):
         Drive.from_env().suspend_team(team["group"])
         done.append(f"Drive team {team.get('folder') or team['group']}")
+    for server in _servers(order):
+        BinaryLane.from_env().power_off(server["server_id"])
+        done.append(f"Server {server.get('hostname') or server['server_id']}")
     _set_state(order_id, state)
     return done
 
@@ -368,6 +409,9 @@ def restore_after_payment(order_id: str, synergy: Synergy) -> list[str]:
     for team in _teams(order):
         Drive.from_env().restore_team(team["group"])
         done.append(f"Drive team {team.get('folder') or team['group']}")
+    for server in _servers(order):
+        BinaryLane.from_env().power_on(server["server_id"])
+        done.append(f"Server {server.get('hostname') or server['server_id']}")
     _set_state(order_id, "active")
     return done
 
@@ -492,6 +536,8 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         # and the admin area shows it as waiting.
         if line.get("item_id") in MAIL_PLANS:
             return _build_mailbox(line, contact, order, synergy)
+        if line.get("item_id") == "vps-self" and line.get("hostname") and BinaryLane.configured():
+            return _build_server(line, order)
         raise OrderError(f"{line['name']} is provisioned by hand in the Synergy panel")
 
     raise OrderError(f"nothing knows how to build a {kind} line")
