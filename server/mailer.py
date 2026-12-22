@@ -88,6 +88,9 @@ def hosting_welcome(to: str, business: str, plan: str, domain: str,
                   "Please change this password the first time you sign in."]
     else:
         lines += ["", "Reply to this email and we will set your password with you."]
+    portal = os.environ.get("HOSTRAL_PORTAL_URL", "").strip()
+    if portal:
+        lines += ["", "Your billing (update your card, see invoices, cancel):", f"  {portal}"]
     lines += ["", "If you asked us to move an existing site across, we will be in touch",
               "to arrange it. Anything else, just reply: a person reads this inbox.",
               "", "Hostral", sender]

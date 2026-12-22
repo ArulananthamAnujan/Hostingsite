@@ -68,6 +68,8 @@ button{font:inherit;cursor:pointer}
 .nav{display:flex;gap:4px;margin-left:6px}
 .nav button{background:none;border:0;color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;transition:.15s}
 .nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.nav a{color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;text-decoration:none;transition:.15s}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
 .hdr .sp{flex:1}
 .seg{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
 .seg button{background:none;border:0;color:rgba(255,255,255,.7);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;transition:.15s}
@@ -370,6 +372,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
       <button onclick="go('site','storage')">Storage</button>
       <button onclick="go('site','vps')">Servers</button>
       <button onclick="go('site','faq')">Support</button>
+      <a id="acct" href="#" target="_blank" rel="noopener" style="display:none">My account</a>
     </nav>
     <div class="sp"></div>
     <div class="seg roles" role="group" aria-label="View">
@@ -813,7 +816,7 @@ function goLocal(m){ MODE="local"; clearTimeout(bootTimer); loadLocal(); if (m) 
       {id:"d500", name:"Drive 500 GB", gb:500, price:20, blurb:"The usual size for a small office. Shared folders, link sharing and version history included."},
       {id:"d1000",name:"Drive 1 TB",   gb:1000,price:29, blurb:"For practices and studios that keep scans, footage or years of records."}
     ];
-    draw(); orderReturn(); return;
+    draw(); orderReturn(); accountLink(); return;
   }
   if (typeof claude==="undefined" || !claude || typeof claude.use!=="function"){ goLocal("Running outside Claude, so data is saved in this browser only."); return; }
   (async function(){
@@ -1072,13 +1075,13 @@ function drawer(){
   var h="";
   lines.forEach(function(l){
     var note = l.type==="hosting" ? ((PUBLIC?"":"provisioned on a node, ")+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
-      : l.type==="domain" ? "registered for 12 months, auto-renew on"
+      : l.type==="domain" ? "registered for 12 months, renews yearly until you cancel"
       : l.type==="item" ? (l.cycle==="annual" ? "issued and renewed yearly" : "billed monthly, cancel any time")
       : "quota carved from a storage pool";
     h += "<div class=\"lrow\"><span>"+esc(l.desc)+"<div class=\"xs muted\">"+note+"</div></span><b>"+money(l.amount)+"</b></div>";
   });
   h += "<div class=\"tot\"><span>Total</span><b>"+money(t)+"</b></div>"
-    + "<p class=\"xs muted\" style=\"margin-top:10px\">"+(lines[0]&&lines[0].cycle==="annual"?"Billed yearly.":"Billed monthly. Cancel any time.")+"</p>"
+    + "<p class=\"xs muted\" style=\"margin-top:10px\">"+(lines[0]&&lines[0].cycle==="annual"?"Billed yearly. Cancel any time.":"Billed monthly. Cancel any time.")+"</p>"
     + "<div style=\"margin-top:24px;border-top:1px solid var(--line);padding-top:20px\">"
     + "<div class=\"f\""+(PUBLIC?" style=\"display:none\"":"")+"><label for=\"o_biz\">Billing to</label><select id=\"o_biz\" onchange=\"toggleNew()\">"+opts+"</select></div>"
     + (lines.some(function(l){ return l.type==="hosting"; })
@@ -1202,6 +1205,14 @@ async function sendToBackend(lines, err, btn){
 }
 /* Stripe sends the customer back here with their order number. Show what is
    being built and keep checking until the server says it is finished. */
+/* "My account" opens the billing portal, where a customer signs in with a
+   code sent to their email, changes their card, sees invoices and cancels. */
+function accountLink(){
+  if (!BACKEND) return;
+  fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){
+    var a=$("acct"); if (a && c && c.portal){ a.href=c.portal; a.style.display=""; }
+  }).catch(function(){});
+}
 function orderReturn(){
   var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
   if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }

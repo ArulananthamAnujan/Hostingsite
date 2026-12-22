@@ -287,7 +287,7 @@ import catalogue
 import mailer
 import orders as order_pipeline
 from orders import OrderError
-from payments import PaymentError, Stripe, paid_order_id
+from payments import PaymentError, Stripe, paid_order_id, subscription_event
 from synergy import Synergy, SynergyError
 
 SITE_URL = os.environ.get("HOSTRAL_SITE_URL", "https://hostral.com.au")
@@ -304,7 +304,7 @@ ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
 @app.after_request
 def cors(reply):
     origin = request.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact")) \
+    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
         reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
@@ -436,12 +436,17 @@ def stripe_webhook():
         log.warning("rejected webhook from %s: %s", request.remote_addr, e)
         return jsonify(error="bad signature"), 400
 
+    later = subscription_event(event)
+    if later:
+        return _subscription_changed(later)
+
     order_id = paid_order_id(event)
     if not order_id:
         return jsonify(ignored=event.get("type")), 200
 
     session = event.get("data", {}).get("object", {})
-    order = order_pipeline.mark_paid(order_id, payment_ref=session.get("payment_intent"))
+    order = order_pipeline.mark_paid(
+        order_id, payment_ref=session.get("subscription") or session.get("payment_intent"))
     if not order:
         return jsonify(error="unknown order"), 200
     if order["state"] not in ("paid", "provisioning", "partial"):
@@ -458,6 +463,64 @@ def stripe_webhook():
     return jsonify(status=done["state"]), 200
 
 
+def _subscription_changed(ev: dict):
+    """A renewal that failed, a renewal that was paid, or a subscription that
+    ended. Always answered 200: Stripe retries anything else for days."""
+    order = (order_pipeline.get_order(ev["order_id"]) if ev.get("order_id") else None) \
+        or order_pipeline.find_by_subscription(ev.get("subscription"))
+    if not order:
+        return jsonify(ignored=ev["kind"], reason="no matching order"), 200
+    oid, obj = order["id"], ev["object"]
+    who = f"{order['business']} <{order['email']}> ({oid})"
+    try:
+        if ev["kind"] == "invoice.payment_failed":
+            mailer.owner_notice(
+                f"Payment failed: {order['business']}",
+                f"A renewal payment failed for {who}.\n\nAttempt: {obj.get('attempt_count', '?')}\n"
+                f"Amount:  ${(obj.get('amount_due') or 0) / 100:.2f}\n\n"
+                "Stripe will retry and email the customer. If every retry fails the subscription "
+                "ends and the hosting is suspended automatically. Nothing is deleted.",
+                reply_to=order["email"])
+            return jsonify(status="noted"), 200
+
+        if ev["kind"] == "invoice.paid":
+            if obj.get("billing_reason") == "subscription_create":
+                return jsonify(status="first invoice"), 200
+            back = order_pipeline.restore_after_payment(oid, Synergy.from_env())
+            if back:
+                mailer.owner_notice(f"Paid and switched back on: {order['business']}",
+                                    f"{who} has paid. Hosting restored for: {', '.join(back)}.",
+                                    reply_to=order["email"])
+            return jsonify(status="renewed", restored=back), 200
+
+        # customer.subscription.deleted: cancelled, or every retry failed.
+        off = order_pipeline.suspend_for_nonpayment(oid, Synergy.from_env(), state="cancelled")
+        other = [l["name"] for l in order["lines"] if l["type"] != "hosting"]
+        mailer.owner_notice(
+            f"ACTION NEEDED: subscription ended, {order['business']}",
+            f"The subscription for {who} has ended (cancelled, or payment failed for good).\n\n"
+            + (f"Hosting suspended automatically: {', '.join(off)}\n" if off else "No hosting to suspend.\n")
+            + (f"Still to deal with by hand: {', '.join(other)} "
+               "(turn off domain auto-renew, close mailboxes, cancel certificates).\n" if other else "")
+            + "\nNothing has been deleted. Terminate the services yourself once you are sure.",
+            reply_to=order["email"])
+        return jsonify(status="cancelled", suspended=off), 200
+    except Exception as exc:  # never make Stripe retry over our own fault
+        log.exception("subscription event %s for %s failed", ev["kind"], oid)
+        try:
+            mailer.owner_notice(f"ACTION NEEDED: could not process {ev['kind']} for {order['business']}",
+                                f"{who}\n\nThe server hit an error: {exc}\nCheck this customer by hand.")
+        except Exception:
+            pass
+        return jsonify(status="error"), 200
+
+
+@app.get("/config")
+def public_config():
+    """What the public page needs to know that is not secret."""
+    return jsonify(portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+
+
 def _tell_owner(order_id: str, payment_ref: str | None, crashed: str | None = None) -> None:
     """Every paid order reaches a person, with what was built and what was
     not. Without this a paid order for something made by hand sits unseen."""
@@ -468,7 +531,9 @@ def _tell_owner(order_id: str, payment_ref: str | None, crashed: str | None = No
         for line in o.get("lines", []):
             r = done.get(line.get("name"), {})
             state = r.get("state", "not started")
-            rows.append(f"  - {line.get('name')}  ${line.get('price')}  [{state}]"
+            renews = {"month": "renews monthly", "year": "renews yearly"}.get(
+                line.get("renews"), "RENEW BY HAND: invoice next year" if line.get("renewal_by_hand") else "one-off")
+            rows.append(f"  - {line.get('name')}  ${line.get('price')}  [{state}]  ({renews})"
                         + (f"\n      {r.get('error')}" if r.get("error") else ""))
         needs_hands = o.get("state") != "active" or crashed
         mailer.owner_notice(

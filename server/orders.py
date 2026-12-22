@@ -204,6 +204,8 @@ def create_order(email: str, business: str, contact: dict[str, Any],
             if line["type"] == "domain" and is_au(line["domain"]):
                 _eligibility(contact)
 
+    _set_renewals(priced)
+
     order_id = "ord_" + secrets.token_hex(8)
     with db() as conn:
         conn.execute(
@@ -221,8 +223,7 @@ def create_order(email: str, business: str, contact: dict[str, Any],
         checkout = stripe.create_checkout(
             order_id=order_id,
             email=email,
-            items=[LineItem(line["name"], cents(line["price"]),
-                            interval="month" if line.get("cycle") == "monthly" else None)
+            items=[LineItem(line["name"], cents(line["price"]), interval=line.get("renews"))
                    for line in priced],
             success_url=success_url,
             cancel_url=cancel_url,
@@ -235,6 +236,67 @@ def create_order(email: str, business: str, contact: dict[str, Any],
                checkout_id=checkout["id"], checkout_url=checkout["url"])
     log.info("order %s raised for %s, $%.2f", order_id, email, total / 100)
     return {"order_id": order_id, "checkout_url": checkout["url"], "total": total / 100}
+
+
+def _set_renewals(priced: list[dict[str, Any]]) -> None:
+    """Decide how each line renews. Hosting, storage and mailboxes renew
+    monthly; a one-year domain and a certificate renew yearly. Stripe bills
+    one interval per subscription, so in an order that mixes the two the
+    monthly lines win and the yearly ones are charged once and flagged for a
+    renewal invoice by hand."""
+    for line in priced:
+        if line.get("cycle") == "monthly":
+            line["renews"] = "month"
+        elif line.get("cycle") == "annual" and int(line.get("years") or 1) == 1:
+            line["renews"] = "year"
+        else:
+            line["renews"] = None
+    if {"month", "year"} <= {line["renews"] for line in priced}:
+        for line in priced:
+            if line["renews"] == "year":
+                line["renews"] = None
+                line["renewal_by_hand"] = True
+
+
+def find_by_subscription(subscription_id: str | None) -> dict[str, Any] | None:
+    if not subscription_id:
+        return None
+    with db() as conn:
+        row = conn.execute("SELECT * FROM orders WHERE payment_ref = ? ORDER BY created DESC",
+                           (subscription_id,)).fetchone()
+    return _row_to_order(row) if row else None
+
+
+def _hosting_domains(order: dict[str, Any]) -> list[str]:
+    built = {r.get("name") for r in order.get("results", []) if r.get("state") == "done"}
+    return [l["domain"] for l in order.get("lines", [])
+            if l.get("type") == "hosting" and l.get("name") in built and l.get("domain")]
+
+
+def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspended") -> list[str]:
+    """Switch the customer's hosting off. Nothing is deleted: files, mail and
+    databases stay exactly as they were, and paying switches it back on."""
+    order = get_order(order_id)
+    if not order:
+        raise OrderError(f"no such order {order_id}")
+    done = []
+    for domain in _hosting_domains(order):
+        synergy.hosting_suspend(domain, "Payment overdue")
+        done.append(domain)
+    _set_state(order_id, state)
+    return done
+
+
+def restore_after_payment(order_id: str, synergy: Synergy) -> list[str]:
+    order = get_order(order_id)
+    if not order or order["state"] != "suspended":
+        return []
+    done = []
+    for domain in _hosting_domains(order):
+        synergy.hosting_unsuspend(domain)
+        done.append(domain)
+    _set_state(order_id, "active")
+    return done
 
 
 def mark_paid(order_id: str, payment_ref: str | None = None) -> dict[str, Any] | None:

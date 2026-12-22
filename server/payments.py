@@ -42,7 +42,7 @@ class LineItem:
     description: str
     amount_cents: int      # in cents, GST inclusive
     quantity: int = 1
-    interval: str | None = None   # "month" for lines billed monthly; None is charged once
+    interval: str | None = None   # "month" or "year" for lines that renew; None is charged once
 
 
 @dataclass
@@ -97,6 +97,10 @@ class Stripe:
             "cancel_url": cancel_url,
             "metadata[order_id]": order_id,
         }
+        if recurring:
+            # Every later event about this subscription (a failed renewal, a
+            # cancellation) carries the order number back with it.
+            form["subscription_data[metadata][order_id]"] = order_id
         for n, item in enumerate(items):
             form[f"line_items[{n}][quantity]"] = item.quantity
             form[f"line_items[{n}][price_data][currency]"] = self.currency
@@ -112,13 +116,23 @@ class Stripe:
 
         # Idempotency: a retried call returns the first session rather than
         # opening a second one and charging the customer twice.
-        reply = requests.post(
-            f"{API}/checkout/sessions",
-            data=form,
-            auth=(self.secret_key, ""),
-            headers={"Idempotency-Key": f"checkout-{order_id}"},
-            timeout=TIMEOUT,
-        )
+        # The payment page carries the trading name, not the legal name on the
+        # Stripe account. Older API versions do not know the field, so a
+        # refusal that names it is retried without it rather than lost.
+        brand = os.environ.get("HOSTRAL_BRAND_NAME", "Hostral").strip()
+        attempts = [dict(form, **{"branding_settings[display_name]": brand}), form] if brand else [form]
+        reply = None
+        for n, attempt in enumerate(attempts):
+            reply = requests.post(
+                f"{API}/checkout/sessions",
+                data=attempt,
+                auth=(self.secret_key, ""),
+                headers={"Idempotency-Key": f"checkout-{order_id}-{n}"},
+                timeout=TIMEOUT,
+            )
+            if reply.status_code < 400 or "branding_settings" not in reply.text:
+                break
+            log.warning("Stripe refused branding_settings; retrying without it")
         if reply.status_code >= 400:
             raise PaymentError(_stripe_message(reply))
         body = reply.json()
@@ -217,3 +231,29 @@ def paid_order_id(event: dict[str, Any]) -> str | None:
     if session.get("payment_status") != "paid":
         return None
     return session.get("client_reference_id") or session.get("metadata", {}).get("order_id")
+
+
+SUBSCRIPTION_EVENTS = {"invoice.payment_failed", "invoice.paid", "customer.subscription.deleted"}
+
+
+def subscription_event(event: dict[str, Any]) -> dict[str, Any] | None:
+    """Pull the order number and subscription id out of a renewal, a failed
+    renewal or a cancellation. Stripe has moved these fields between API
+    versions, so each known place is tried."""
+    kind = event.get("type")
+    if kind not in SUBSCRIPTION_EVENTS:
+        return None
+    obj = event.get("data", {}).get("object", {}) or {}
+    if kind == "customer.subscription.deleted":
+        return {"kind": kind, "subscription": obj.get("id"),
+                "order_id": (obj.get("metadata") or {}).get("order_id"), "object": obj}
+    parent = (obj.get("parent") or {}).get("subscription_details") or {}
+    legacy = obj.get("subscription_details") or {}
+    sub = obj.get("subscription") or parent.get("subscription")
+    order_id = (legacy.get("metadata") or {}).get("order_id") or (parent.get("metadata") or {}).get("order_id")
+    if not order_id:
+        for line in ((obj.get("lines") or {}).get("data") or []):
+            order_id = (line.get("metadata") or {}).get("order_id")
+            if order_id:
+                break
+    return {"kind": kind, "subscription": sub, "order_id": order_id, "object": obj}
