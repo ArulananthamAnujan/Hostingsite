@@ -52,8 +52,8 @@ button{font:inherit;cursor:pointer}
 /* On the public site there is no admin or customer switcher: those views
    read from a database that only exists inside Claude. */
 .public .roles,.public #bar,.public .toggle{display:none !important}
-#ostat{position:fixed;inset:0;background:rgba(7,13,31,.62);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
-#ostat .box{background:#fff;border-radius:18px;max-width:460px;width:100%;padding:30px 30px 26px;box-shadow:0 30px 80px rgba(7,13,31,.35)}
+#ostat{position:fixed;inset:0;background:var(--bg);overflow:auto;display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
+#ostat .box{background:#fff;border:1px solid var(--line);border-radius:18px;max-width:520px;width:100%;padding:36px 34px 30px;box-shadow:var(--sh)}
 #ostat h3{margin:0 0 6px;font-family:var(--h);font-size:22px}
 #ostat li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;list-style:none}
 #ostat ul{margin:16px 0 18px;padding:0}
@@ -453,6 +453,23 @@ body.inapp{overflow:hidden}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
 
+.ck-top{background:var(--navy);padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+.ck-safe{color:rgba(255,255,255,.7);font-size:13.5px;padding-left:22px;position:relative}
+.ck-safe:before{content:"";position:absolute;left:0;top:50%;width:11px;height:9px;margin-top:-3px;border:2px solid var(--mint);border-radius:3px}
+.ck-safe:after{content:"";position:absolute;left:3px;top:50%;width:5px;height:6px;margin-top:-9px;border:2px solid var(--mint);border-bottom:0;border-radius:4px 4px 0 0}
+.ck-body{max-width:1080px;margin:0 auto;padding:34px 24px 70px;display:grid;grid-template-columns:1fr 380px;gap:26px;align-items:start}
+.ck-left h1{font-size:30px;margin-bottom:20px}
+.ck-step h3{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.ck-n{width:26px;height:26px;border-radius:50%;background:var(--text);color:#fff;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-family:var(--b)}
+.ck-in{font-size:14.5px;color:var(--muted);margin:0 0 16px}
+.ck-sum{position:sticky;top:20px}
+.ck-sum h3{margin-bottom:8px}
+.ck-trust{list-style:none;margin:18px 0 14px;padding:0;font-size:13.5px;color:var(--muted)}
+.ck-trust li{padding:5px 0 5px 22px;position:relative}
+.ck-trust li:before{content:"";position:absolute;left:2px;top:11px;width:10px;height:5px;border-left:2px solid var(--mint-dk);border-bottom:2px solid var(--mint-dk);transform:rotate(-45deg)}
+.f3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px}
+.app input[readonly]{background:#F3F6FB;color:var(--muted)}
+@media (max-width:900px){.ck-body{grid-template-columns:1fr;padding:22px 16px 48px}.ck-sum{position:static;order:-1}.ck-top{padding:14px 16px}.f3{grid-template-columns:1fr}.ck-left h1{font-size:24px}}
 @media (max-width:900px){
   .au{grid-template-columns:1fr}.au-side{display:none}.app .au-logo{display:flex}
   .au-main{justify-content:flex-start;padding-top:32px}
@@ -1159,6 +1176,7 @@ function searchDomain(){
 var cart=null;
 function openDrawer(kind,payload){
   cart={kind:kind,payload:payload||{}};
+  if (kind==="order" && PUBLIC && BACKEND){ try{ sessionStorage.setItem("hostral_cart",JSON.stringify(cart.payload)); }catch(e){} if (location.hash==="#/checkout") route(); else location.hash="#/checkout"; return; }
   $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
   drawer();
   if (kind==="order" && typeof ACCT!=="undefined" && ACCT.token && ACCT.email && $("o_email") && !$("o_email").value) $("o_email").value=ACCT.email;
@@ -1364,7 +1382,7 @@ function acctApi(path,method,bodyObj){
 }
 function appShow(html){ var a=$("app"); a.innerHTML=html; a.hidden=false; document.body.classList.add("inapp"); a.scrollTop=0; }
 function appHide(){ var a=$("app"); if (!a) return; a.hidden=true; a.innerHTML=""; document.body.classList.remove("inapp"); }
-function leaveApp(section){ history.replaceState(null,"",location.pathname); appHide(); go("site",section||"top"); }
+function leaveApp(section){ APP.back=""; history.replaceState(null,"",location.pathname); appHide(); go("site",section||"top"); }
 function msg(id,t,bad){ var e=$(id||"amsg"); if (e) e.innerHTML = t ? "<p class=\"note "+(bad?"bad":"good")+"\">"+esc(t)+"</p>" : ""; }
 function acctMsg(t,bad){ msg("amsg",t,bad); }
 function busy(id,on,label){ var b=$(id||"abtn"); if (!b) return; b.disabled=on; if (label) b.textContent=label; }
@@ -1379,6 +1397,10 @@ function route(){
   var p=h.slice(2).split("/");
   if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } dash(p[1]||"overview"); }
   else if (p[0]==="signin"||p[0]==="signup"||p[0]==="forgot"){ if (ACCT.token){ location.replace("#/account"); return; } ({signin:acctIn,signup:acctUp,forgot:acctForgot})[p[0]](); }
+  else if (p[0]==="checkout"){
+    if (!cart || cart.kind!=="order"){ try{ var c=JSON.parse(sessionStorage.getItem("hostral_cart")||"null"); if (c&&c.lines&&c.lines.length) cart={kind:"order",payload:c}; }catch(e){} }
+    if (cart && cart.kind==="order" && (cart.payload.lines||[]).length) checkoutPage(); else leaveApp("plans");
+  }
   else if (p[0]!=="link") appHide();
 }
 function accountLink(){ authBar(); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
@@ -1421,7 +1443,7 @@ function acctDoIn(){
   acctBusy(true,"Signing in\u2026");
   acctApi("/account/login","POST",{email:em,password:pw}).then(function(x){
     if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Sign in"); return; }
-    ACCT.token=x.j.token; ACCT.email=em; ACCT.data=null; acctKeep(); authBar(); location.hash="#/account";
+    ACCT.token=x.j.token; ACCT.email=em; ACCT.data=null; acctKeep(); authBar(); location.hash=(APP.back==="checkout"?"#/checkout":"#/account");
   }).catch(function(){ acctMsg("Could not reach us. Check your connection and try again.",true); acctBusy(false,"Sign in"); });
 }
 function acctUp(){
@@ -1477,6 +1499,55 @@ function acctReset(token){
   $("abtn").onclick=save; onEnter(["a_pw","a_pw2"],save); $("a_pw").focus();
 }
 function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); leaveApp(); toast("You are signed out."); }
+
+/* ------------------------------------------------------------ checkout page */
+function lineNote(l){
+  return l.type==="hosting" ? (plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
+    : l.type==="domain" ? "Registered for 12 months, renews yearly until you cancel"
+    : l.type==="item" ? ((l.cycle==="annual"?"Renews yearly":"Billed monthly, cancel any time")+(/^mail-/.test(l.itemId||"")?". Ready as soon as you pay":". Set up by our team within one business day"))
+    : "A shared team space. Add your people after you pay, each with their own login";
+}
+function step(n,title,body){ return "<section class=\"pn ck-step\"><h3><span class=\"ck-n\">"+n+"</span>"+title+"</h3>"+body+"</section>"; }
+function checkoutPage(){
+  var lines=cart.payload.lines||[], t=0; lines.forEach(function(l){ t+=num(l.amount); });
+  var needsAbn=lines.some(function(l){ return l.type==="domain" && l.au; });
+  var hasHost=lines.some(function(l){ return l.type==="hosting"; }), hasMail=lines.some(function(l){ return l.type==="item" && /^mail-/.test(l.itemId||""); });
+  APP.back=ACCT.token?"":"checkout";
+  var yearly=lines[0]&&lines[0].cycle==="annual", n=0, left="";
+  if (hasHost) left+=step(++n,"Your website",fld("o_domain","Website address","text","yourbusiness.com.au")+"<p class=\"hint\">Your hosting is set up for this address. If you are registering it in this order, use the same name.</p>");
+  if (hasMail) left+=step(++n,"Your mailbox",fld("o_mailbox","Email address you want","email","info@yourbusiness.com.au")+"<p class=\"hint\">The mailbox is created the moment you pay. The domain has to be one you own.</p>");
+  left+=step(++n,"Your details",
+      (ACCT.token ? "<p class=\"note good\" style=\"margin-top:0\">Signed in as <b>"+esc(ACCT.email)+"</b>. This order will appear in your account.</p>"
+                  : "<p class=\"ck-in\">Already a customer? <a href=\"#/signin\">Sign in</a> and your details stay with your account.</p>")
+    + "<div class=\"f2\">"+fld("o_name","Business name","text")+fld("o_contact","Your name","text")+"</div>"
+    + "<div class=\"f2\">"+fld("o_email","Email","email","you@yourbusiness.com.au")+fld("o_phone","Phone","tel","04xx xxx xxx")+"</div>"
+    + "<p class=\"hint\" style=\"margin-top:-6px\">Your receipt and sign-in details go to this email address.</p>"
+    + (needsAbn?"":"<div class=\"f2\">"+fld("o_abn","ABN (optional)","text","11 digits")+fld("o_suburb","Suburb (optional)","text")+"</div>"));
+  if (needsAbn) left+=step(++n,"Who the domain is registered to",
+      "<p class=\"muted\" style=\"font-size:14.5px;margin:0 0 16px\">An .au domain has to belong to an Australian business. The registry checks these details against your ABN.</p>"
+    + "<div class=\"f2\">"+fld("o_abn","ABN","text","11 digits")+fld("o_legal","Registered entity name","text","exactly as on the ABN")+"</div>"
+    + "<div class=\"f2\"><div class=\"f\"><label for=\"o_elig\">Entity type</label><select id=\"o_elig\">"+AU_ENTITY_TYPES.map(function(x){ return "<option>"+x+"</option>"; }).join("")+"</select></div>"+fld("o_addr","Street address","text")+"</div>"
+    + "<div class=\"f3\">"+fld("o_suburb","Suburb","text")+"<div class=\"f\"><label for=\"o_state\">State</label><select id=\"o_state\">"+["VIC","NSW","QLD","SA","WA","TAS","NT","ACT"].map(function(x){ return "<option>"+x+"</option>"; }).join("")+"</select></div>"+fld("o_post","Postcode","text","3174")+"</div>"
+    + "<p class=\"hint\">Copy the entity name from the ABN lookup, not your trading name. If they do not match, the registration is refused.</p>");
+  var sumry="<aside class=\"pn ck-sum\"><h3>Your order</h3>"
+    + lines.map(function(l){ return "<div class=\"lrow\"><span>"+esc(l.desc)+"<div class=\"xs muted\">"+lineNote(l)+"</div></span><b>"+money(l.amount)+"</b></div>"; }).join("")
+    + "<div class=\"tot\"><span>Total "+(yearly?"each year":"each month")+"</span><b>"+money(t)+"</b></div>"
+    + "<p class=\"xs muted\" style=\"margin:8px 0 18px\">Prices include GST. Cancel any time from your account.</p>"
+    + "<div id=\"oerr\" role=\"alert\"></div><button class=\"btn btn-p full\" id=\"pb\" data-act=\"pay\">Continue to payment</button>"
+    + "<ul class=\"ck-trust\"><li>You pay on Stripe's secure page. Your card never touches this site.</li><li>Nothing is charged until you confirm there.</li><li>30-day refund if it is not right for you.</li></ul>"
+    + "<button class=\"link\" data-act=\"shop\" data-s=\"plans\">Change what is in this order</button></aside>";
+  appShow("<div class=\"ck\"><header class=\"ck-top\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><span class=\"ck-safe\">Secure checkout</span></header>"
+    + "<div class=\"ck-body\"><div class=\"ck-left\"><h1>Checkout</h1>"+left+"</div>"+sumry+"</div></div>");
+  if (ACCT.token){ $("o_email").value=ACCT.email||""; $("o_email").readOnly=true; if (ACCT.name) $("o_contact").value=ACCT.name; }
+  [["o_name","organization"],["o_contact","name"],["o_email","email"],["o_phone","tel"],["o_addr","street-address"],["o_post","postal-code"]].forEach(function(a){ if ($(a[0])) $(a[0]).setAttribute("autocomplete",a[1]); });
+  var first=$("app").querySelector(".ck-left input"); if (first) setTimeout(function(){ first.focus(); },60);
+}
+function checkoutPay(){
+  var err=$("oerr"), need=[["o_name","Add your business name."],["o_contact","Add your name."]];
+  for (var i=0;i<need.length;i++){ if (!val(need[i][0])){ err.innerHTML="<p class=\"note bad\">"+need[i][1]+"</p>"; $(need[i][0]).focus(); return; } }
+  if ((cart.payload.lines||[]).some(function(l){ return l.type==="domain"&&l.au; }) && !/^\d{11}$/.test(val("o_abn").replace(/\s/g,""))){ err.innerHTML="<p class=\"note bad\">An .au domain needs a valid 11-digit ABN.</p>"; $("o_abn").focus(); return; }
+  placeOrder().then(function(){ var b=$("pb"); if (b && !b.disabled) b.textContent="Continue to payment"; });
+}
 
 /* ------------------------------------------------------------ the dashboard */
 function dash(page){
@@ -1613,7 +1684,7 @@ var ACTS={
   shop:function(el){ leaveApp(el.getAttribute("data-s")); },
   reload:function(){ acctLoad(); },
   signout:function(){ acctOut(); },
-  signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot,
+  signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot, pay:function(){ checkoutPay(); },
   help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
   send:function(){
     var m=val("s_msg"); if (!m){ msg("s_n","Write a line about what you need.",true); return; }
@@ -1674,6 +1745,7 @@ document.addEventListener("keydown",function(ev){
   if (ev.key!=="Enter" || !ev.target.getAttribute) return;
   var a=ev.target.getAttribute("data-enter"); if (a && ACTS[a]) ACTS[a](ev.target);
 });
+function ostatDone(next){ var e=document.getElementById("ostat"); if (e) e.remove(); try{ sessionStorage.removeItem("hostral_cart"); }catch(x){} if (ACCT.token) ACCT.data=null; history.replaceState(null,"",location.pathname); if (next) openAccount(next==="signup"?"up":""); }
 function orderReturn(){
   var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
   if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }
@@ -1683,13 +1755,15 @@ function orderReturn(){
   function show(o, note){
     var lines=(o&&o.lines)||[], prog={}; ((o&&o.progress)||[]).forEach(function(p){ prog[p.name]=p.state; });
     var finished = o && (o.state==="active" || o.state==="partial");
-    el.innerHTML="<div class=\"box\"><h3>"+(finished?"Thank you — your order is in":"Thank you — setting things up")+"</h3>"
-      + "<div class=\"sm muted\">Order "+esc(id)+(o&&o.total?" · "+money(o.total):"")+"</div><ul>"
+    el.innerHTML="<div class=\"box\"><h3>"+(finished?"Thank you. Your order is in.":"Thank you. We are setting things up.")+"</h3>"
+      + "<div class=\"sm muted\">Order "+esc(id)+(o&&o.total?", "+money(o.total):"")+"</div><ul>"
       + lines.map(function(l){ return "<li><span>"+esc(l.name)+"</span><b>"+(WORDS[prog[l.name]]||WORDS.pending)+"</b></li>"; }).join("")
       + "</ul><p class=\"sm muted\" style=\"margin:0 0 16px\">"+esc(note|| (finished
           ? (o.state==="partial" ? "Part of your order needs a person to finish it. We have it and will email you shortly; you do not need to do anything." : "Your confirmation email is on its way. You can see everything you have with us under My account.")
           : "This usually takes a minute or two. You can close this page; we will email you when it is ready."))+"</p>"
-      + "<button class=\"btn btn-p full\" onclick=\"document.getElementById('ostat').remove();history.replaceState(null,'',location.pathname)\">Close</button></div>";
+      + (ACCT.token ? "<button class=\"btn btn-p full\" onclick=\"ostatDone('account')\">Go to my account</button>"
+                    : "<button class=\"btn btn-p full\" onclick=\"ostatDone('signup')\">Create your account to manage this</button><p class=\"xs muted center\" style=\"margin:10px 0 0\">Use the same email address you ordered with.</p>")
+      + "<button class=\"btn btn-o full\" style=\"margin-top:8px\" onclick=\"ostatDone('')\">Back to the website</button></div>";
     return finished;
   }
   show(null);
