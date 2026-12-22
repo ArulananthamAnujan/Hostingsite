@@ -96,6 +96,7 @@ button{font:inherit;cursor:pointer}
 .btn-o{background:#fff;color:var(--text);border-color:var(--line)}
 .btn-o:hover{border-color:#C9D4E8;box-shadow:var(--sh)}
 .btn-g{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.22)}
+#drwfoot .btn-g{background:#fff;color:var(--text);border-color:var(--line)}
 .btn-g:hover{background:rgba(255,255,255,.18)}
 .btn-d{background:#fff;color:var(--rose);border-color:#F3D3D1}
 .btn-d:hover{background:#FDF4F3}
@@ -1087,7 +1088,7 @@ function drawer(){
     var note = l.type==="hosting" ? ((PUBLIC?"":"provisioned on a node, ")+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
       : l.type==="domain" ? "registered for 12 months, renews yearly until you cancel"
       : l.type==="item" ? ((l.cycle==="annual" ? "renews yearly" : "billed monthly, cancel any time")+(PUBLIC?(/^mail-/.test(l.itemId||"")?". Ready as soon as you pay":". Set up by our team within one business day"):""))
-      : "quota carved from a storage pool";
+      : (PUBLIC?"a shared team space; add your people after you pay, each with their own login":"quota carved from a storage pool");
     h += "<div class=\"lrow\"><span>"+esc(l.desc)+"<div class=\"xs muted\">"+note+"</div></span><b>"+money(l.amount)+"</b></div>";
   });
   h += "<div class=\"tot\"><span>Total</span><b>"+money(t)+"</b></div>"
@@ -1345,12 +1346,55 @@ function acctShow(){
       + "<div class=\"xs muted\" style=\"margin:6px 0 10px\">"+money(s.price)+(s.renews==="one-off"?", paid once":", billed "+esc(s.renews))+" \u00b7 since "+esc(s.since)+"</div>"
       + "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">"
       + (s.links||[]).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
+      + (s.team?"<button class=\"btn btn-p s\" onclick=\"acctTeam('"+esc(s.order_id)+"')\">Manage team</button>":"")
       + "<button class=\"btn btn-o s\" onclick=\"acctAsk("+i+")\">"+(s.can_change_plan?"Change plan or get help":"Get help with this")+"</button>"
       + "</div></div>";
   });
   $("drwtitle").textContent="My account"; $("drwbody").innerHTML=h;
   $("drwfoot").innerHTML=(ACCT.portal&&sv.length?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Billing: card, invoices, cancel</a>":"")
     + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctOut()\">Sign out</button>";
+}
+/* Drive team: the buyer adds and removes their own people. Each person gets
+   their own login; everyone shares the space that was bought. */
+var teamConfirm=null;
+function acctTeam(oid, note, bad){
+  $("drwtitle").textContent="Your Drive team"; $("drwbody").innerHTML="<p class=\"sm muted\">Loading your team\u2026</p>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctShow()\">Back to my account</button>";
+  acctApi("/account/team/"+encodeURIComponent(oid)).then(function(x){
+    if (!x.ok){ $("drwbody").innerHTML="<p class=\"err\">"+esc(x.j.error||"Could not load your team.")+"</p>"; return; }
+    acctTeamShow(oid,x.j,note,bad);
+  }).catch(function(){ $("drwbody").innerHTML="<p class=\"err\">Could not load your team. Try again in a moment.</p>"; });
+}
+function acctTeamShow(oid,t,note,bad){
+  var ms=t.members||[];
+  var h="<p class=\"sm muted\"><b>"+esc(t.folder||"Team files")+"</b> \u00b7 "+gbs(t.quota_gb)+" shared by "+ms.length+(ms.length===1?" person":" people")+". Each person signs in with their own email and password.</p>";
+  ms.forEach(function(m){
+    h+="<div class=\"drow\" style=\"margin-bottom:8px\"><span class=\"dn\" style=\"font-size:14px\">"+esc(m.login)+"</span>"
+      + (m.admin?"<span class=\"tag ok\">Admin</span>":"<button class=\"btn btn-o s\" onclick=\"acctTeamRemove('"+esc(oid)+"','"+esc(m.login)+"')\">Remove</button>")+"</div>";
+  });
+  h+="<div style=\"margin-top:18px;border-top:1px solid var(--line);padding-top:16px\">"+fld("t_email","Add a person by email","email","name@yourbusiness.com.au")
+    + "<p class=\"hint\">They are emailed a link to set their own password. Adding people does not add space; everyone shares the team's "+gbs(t.quota_gb)+".</p>"
+    + "<button class=\"btn btn-p s\" id=\"abtn\" onclick=\"acctTeamAdd('"+esc(oid)+"')\">Add to team</button></div><div id=\"amsg\"></div>";
+  $("drwbody").innerHTML=h;
+  $("drwfoot").innerHTML=(t.url?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(t.url)+"\">Open Drive</a>":"")
+    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctShow()\">Back to my account</button>";
+  onEnter(["t_email"],function(){ acctTeamAdd(oid); }); if (note) acctMsg(note,bad);
+}
+function acctTeamAdd(oid){
+  var em=val("t_email").toLowerCase(); if (!/.+@.+\..+/.test(em)){ acctMsg("Enter the person's email address.",true); return; }
+  acctBusy(true,"Adding\u2026");
+  acctApi("/account/team/"+encodeURIComponent(oid),"POST",{email:em}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Add to team"); return; }
+    acctTeamShow(oid,x.j.team,x.j.invited?(em+" has been added and emailed a link to set their password."):(em+" already had a Drive login and now has access to this team."));
+  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Add to team"); });
+}
+function acctTeamRemove(oid,login){
+  if (teamConfirm!==login){ teamConfirm=login; acctMsg("Remove "+login+"? Their login is switched off and their files stay with the team. Press Remove again to confirm.",true); return; }
+  teamConfirm=null;
+  acctApi("/account/team/"+encodeURIComponent(oid),"DELETE",{login:login}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); return; }
+    acctTeamShow(oid,x.j,login+" has been removed from the team.");
+  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); });
 }
 function acctAsk(i){
   var s=ACCT.data.services[i];

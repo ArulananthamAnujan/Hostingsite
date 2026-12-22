@@ -367,7 +367,7 @@ check("odd characters are normalised out",
 raises("a non-address is refused", DriveError, lambda: user_id_for("nope"), "not an email")
 raises("an empty address is refused", DriveError, lambda: user_id_for(""), "not an email")
 
-made = drive.create_customer("owner@nwdental.com.au", 500, "NW Dental")
+made = drive.create_customer("solo@nwdental.com.au", 500, "NW Dental")
 check("a drive is created and the customer is invited by email",
       made["login"] and made["invited"] is True and made["quota_gb"] == 500, str(made))
 check("no password exists anywhere in the result", "password" not in made)
@@ -400,12 +400,44 @@ pipeline.mark_paid(order3["order_id"])
 done3 = pipeline.fulfil(order3["order_id"], synergy)
 res3 = done3["results"][0]
 check("a storage order provisions a drive", res3["state"] == "done", str(res3))
-check("the drive line returns a login the customer can use",
-      bool(res3["detail"].get("login")), str(res3.get("detail")))
+check("the drive line builds a team with the buyer as its admin",
+      res3["detail"].get("admin") == "hello@springvalecc.org.au" and res3["detail"].get("group", "").startswith("team-")
+      and res3["detail"].get("quota_gb") == 1000, str(res3.get("detail")))
 check("the order records an invitation, never a password",
       "password" not in res3["detail"] and res3["detail"].get("invited") is True,
       str(res3["detail"]))
 check("1 TB of drive is priced at $29", done3["total"] == 29.00, str(done3["total"]))
+
+
+# ---------------------------------------------------------------- drive teams
+
+print("\n-- drive teams --")
+import accounts
+from drive import Drive
+BUYER = "hello@springvalecc.org.au"
+team = accounts.team(BUYER, order3["order_id"])
+check("the buyer sees their team, with themselves as admin",
+      [m for m in team["members"] if m["admin"]] == [{"login": BUYER, "admin": True}], str(team))
+added = accounts.team_add(BUYER, order3["order_id"], "Sam@SpringvaleCC.org.au")
+check("the buyer adds a person, who gets their own invitation",
+      added == {"login": "sam@springvalecc.org.au", "invited": True}, str(added))
+check("the new person is in the team", len(accounts.team(BUYER, order3["order_id"])["members"]) == 2)
+raises("a stranger cannot manage someone else's team", accounts.AccountError,
+       lambda: accounts.team_add("owner@nwdental.com.au", order3["order_id"], "x@y.com.au"), "not one of your")
+raises("the admin cannot remove themselves", accounts.AccountError,
+       lambda: accounts.team_remove(BUYER, order3["order_id"], BUYER), "cannot remove yourself")
+raises("only team members can be removed", accounts.AccountError,
+       lambda: accounts.team_remove(BUYER, order3["order_id"], "owner@nwdental.com.au"), "not in your team")
+accounts.team_remove(BUYER, order3["order_id"], "sam@springvalecc.org.au")
+check("a removed person is out of the team", len(accounts.team(BUYER, order3["order_id"])["members"]) == 1)
+accounts.team_add(BUYER, order3["order_id"], "sam@springvalecc.org.au")
+pipeline.mark_paid(order3["order_id"], payment_ref="sub_drive")
+off = pipeline.suspend_for_nonpayment(order3["order_id"], synergy)
+check("non-payment suspends the whole team", off == ["Drive team Springvale CC"], str(off))
+raises("a suspended team cannot be changed", accounts.AccountError,
+       lambda: accounts.team_add(BUYER, order3["order_id"], "new@springvalecc.org.au"), "suspended")
+check("paying restores the whole team",
+      pipeline.restore_after_payment(order3["order_id"], synergy) == ["Drive team Springvale CC"])
 
 
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")

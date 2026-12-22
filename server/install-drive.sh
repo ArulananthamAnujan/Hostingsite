@@ -156,6 +156,17 @@ cd "$DIR"
 docker compose up -d
 sleep 45
 
+say "Switching on team folders (one shared space per customer team)"
+for attempt in 1 2 3 4 5 6; do
+  if docker compose exec -T -u www-data app php occ status 2>/dev/null | grep -q "installed: true"; then
+    docker compose exec -T -u www-data app php occ app:install groupfolders 2>/dev/null \
+      || docker compose exec -T -u www-data app php occ app:enable groupfolders \
+      || warn "Team folders did not switch on. Run by hand: docker compose exec -u www-data app php occ app:install groupfolders"
+    break
+  fi
+  sleep 20
+done
+
 say "Configuring nginx for $HOST"
 cat > /etc/nginx/sites-available/hostral-drive <<NGINXEOF
 server {

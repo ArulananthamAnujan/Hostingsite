@@ -157,6 +157,102 @@ class Drive:
         return {"login": userid, "url": self.base_url, "invited": True,
                 "existing": False, "quota_gb": quota_gb}
 
+    # -- teams ---------------------------------------------------------------
+    #
+    # What a business buys is a team space: one shared folder of the size
+    # they paid for, and a login for each of their people. The buyer is the
+    # team's admin. Each person has their own password; nobody shares one.
+    # The shared folder is a Nextcloud "team folder" (the groupfolders app),
+    # whose quota is the purchased size, so adding people never adds space.
+
+    PERSONAL_GB = 1     # a little private room each; the team folder is the product
+
+    def _folders(self, method: str, path: str = "", data: dict[str, Any] | None = None) -> Any:
+        """The team-folder app has its own address, outside the user API."""
+        if self.dry_run:
+            log.info("dry run: folders %s %s %s", method, path, data or {})
+            return {"id": 4242} if method == "POST" and not path else {}
+        reply = requests.request(
+            method, f"{self.base_url}/index.php/apps/groupfolders/folders{path}",
+            data=data or {}, auth=(self.admin_user, self.admin_pass),
+            headers={"OCS-APIRequest": "true", "Accept": "application/json"}, timeout=TIMEOUT)
+        if reply.status_code == 401:
+            raise DriveError("folders" + path, 997, MEANINGS[997])
+        if reply.status_code == 404:
+            raise DriveError("folders" + path, "NO_TEAM_FOLDERS",
+                             "team folders are not switched on in the drive (occ app:enable groupfolders)")
+        if reply.status_code >= 400:
+            raise DriveError("folders" + path, f"HTTP_{reply.status_code}", reply.text[:200])
+        try:
+            return (reply.json().get("ocs") or {}).get("data") or {}
+        except ValueError as exc:
+            raise DriveError("folders" + path, "BAD_REPLY", reply.text[:200]) from exc
+
+    def _ensure_user(self, email: str, group: str, display_name: str | None = None) -> dict[str, Any]:
+        """Give this person a login in the team. Someone who already has a
+        drive login (they belong to another team too) is simply added."""
+        userid = user_id_for(email)
+        try:
+            self.call("POST", "users", {
+                "userid": userid, "password": "", "email": email,
+                "displayname": display_name or email.split("@")[0],
+                "quota": f"{self.PERSONAL_GB} GB", "groups[]": group,
+            })
+            return {"login": userid, "email": email, "invited": True}
+        except DriveError as exc:
+            if exc.code != USER_EXISTS:
+                raise
+        self.call("POST", f"users/{userid}/groups", {"groupid": group})
+        return {"login": userid, "email": email, "invited": False}
+
+    def create_team(self, team_id: str, name: str, admin_email: str, quota_gb: int) -> dict[str, Any]:
+        """Make the team, its shared folder and its admin. Safe to run again."""
+        group = "team-" + re.sub(r"[^a-z0-9]", "", team_id.lower())[:24]
+        try:
+            self.call("POST", "groups", {"groupid": group})
+        except DriveError as exc:
+            if exc.code != 102:                      # 102: the group is already there
+                raise
+        label = re.sub(r"[^A-Za-z0-9 ._-]", "", name).strip()[:60] or "Team files"
+        folder = self._folders("POST", "", {"mountpoint": label})
+        folder_id = int(folder.get("id") if isinstance(folder, dict) else folder)
+        self._folders("POST", f"/{folder_id}/groups", {"group": group})
+        self._folders("POST", f"/{folder_id}/groups/{group}", {"permissions": 31})   # read, write, share, delete
+        self._folders("POST", f"/{folder_id}/quota", {"quota": quota_gb * 1024 ** 3})
+        admin = self._ensure_user(admin_email, group, name)
+        self.call("POST", f"users/{admin['login']}/subadmins", {"groupid": group})
+        return {"group": group, "folder_id": folder_id, "folder": label, "url": self.base_url,
+                "admin": admin["login"], "quota_gb": quota_gb, "invited": admin["invited"]}
+
+    def team_members(self, group: str) -> list[str]:
+        data = self.call("GET", f"groups/{group}")
+        return sorted(data.get("users") or [])
+
+    def add_member(self, group: str, email: str) -> dict[str, Any]:
+        return self._ensure_user(email, group)
+
+    def remove_member(self, group: str, userid: str) -> None:
+        """Take someone out of the team. Their login is switched off; what
+        they put in the team folder stays with the team. Nothing is deleted."""
+        self.call("DELETE", f"users/{userid}/groups", {"groupid": group})
+        self.call("PUT", f"users/{userid}/disable")
+
+    def resize_team(self, folder_id: int, quota_gb: int) -> None:
+        self._folders("POST", f"/{folder_id}/quota", {"quota": quota_gb * 1024 ** 3})
+
+    def suspend_team(self, group: str) -> list[str]:
+        """Non-payment: every login in the team is switched off, files kept."""
+        off = []
+        for userid in self.team_members(group):
+            self.call("PUT", f"users/{userid}/disable"); off.append(userid)
+        return off
+
+    def restore_team(self, group: str) -> list[str]:
+        on = []
+        for userid in self.team_members(group):
+            self.call("PUT", f"users/{userid}/enable"); on.append(userid)
+        return on
+
     def resend_invite(self, userid: str) -> None:
         """Send the set-your-password email again."""
         self.call("POST", f"users/{userid}/welcome")
@@ -231,13 +327,33 @@ def _redact(data: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+_PRETEND_GROUPS: dict[str, set[str]] = {}
+_PRETEND_USERS: set[str] = set()
+
+
 def _pretend(method: str, path: str, data: dict[str, Any]) -> dict[str, Any]:
     """Replies shaped like Nextcloud's, for running the pipeline before the
-    drive server exists."""
+    drive server exists. Team membership is remembered so the tests see what
+    the real server would show."""
     if method == "POST" and path == "users":
-        if str(data.get("email", "")).startswith("taken@"):
+        if str(data.get("email", "")).startswith("taken@") or data.get("userid") in _PRETEND_USERS:
             raise DriveError(path, USER_EXISTS, MEANINGS[USER_EXISTS])
+        _PRETEND_USERS.add(str(data.get("userid")))
+        if data.get("groups[]"):
+            _PRETEND_GROUPS.setdefault(str(data["groups[]"]), set()).add(str(data.get("userid")))
         return {}
+    if method == "POST" and path == "groups":
+        if data.get("groupid") in _PRETEND_GROUPS:
+            raise DriveError(path, 102, "group already exists")
+        _PRETEND_GROUPS[str(data.get("groupid"))] = set()
+        return {}
+    m = re.fullmatch(r"users/([^/]+)/groups", path)
+    if m and method == "POST":
+        _PRETEND_GROUPS.setdefault(str(data.get("groupid")), set()).add(m.group(1)); return {}
+    if m and method == "DELETE":
+        _PRETEND_GROUPS.get(str(data.get("groupid")), set()).discard(m.group(1)); return {}
+    if method == "GET" and path.startswith("groups/"):
+        return {"users": sorted(_PRETEND_GROUPS.get(path.split("/", 1)[1], set()))}
     if method == "GET" and path.startswith("users/"):
         return {"enabled": True, "id": path.split("/", 1)[1],
                 "quota": {"used": 2 * 1024 ** 3, "quota": 500 * 1024 ** 3}}

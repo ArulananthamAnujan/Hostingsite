@@ -308,7 +308,7 @@ def cors(reply):
     if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config", "/account")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
-        reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        reply.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
         reply.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         reply.headers["Vary"] = "Origin"
     return reply
@@ -606,6 +606,26 @@ def account_request():
     except mailer.MailError:
         return jsonify(error="we could not send that just now; please try again shortly"), 502
     return jsonify(ok=True), 201
+
+
+@app.route("/account/team/<order_id>", methods=["GET", "POST", "DELETE"])
+def account_team(order_id: str):
+    """The buyer of a Drive team sees its people, adds one, or removes one."""
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    try:
+        if request.method == "POST":
+            if _rate_limited("team:" + email, limit=40, window=3600):
+                return jsonify(error="that is a lot of changes; try again in an hour"), 429
+            added = accounts.team_add(email, order_id, body().get("email"))
+            return jsonify(ok=True, **added, team=accounts.team(email, order_id)), 201
+        if request.method == "DELETE":
+            accounts.team_remove(email, order_id, body().get("login"))
+        return jsonify(accounts.team(email, order_id)), 200
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.post("/account/logout")

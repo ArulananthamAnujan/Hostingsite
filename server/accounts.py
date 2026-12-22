@@ -268,7 +268,11 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open webmail", "url": f"https://{domain}/webmail"})
             if kind == "item" and str(line.get("item_id", "")).startswith("mail-") and result.get("state") == "done":
                 links.append({"label": "Open webmail", "url": "https://ax.email"})
+            team = (result.get("detail") or {}) if kind == "storage" else {}
+            if kind == "storage" and result.get("state") == "done" and order["state"] not in ("suspended", "cancelled"):
+                links.append({"label": "Open Drive", "url": team.get("url") or ""})
             out.append({
+                "team": bool(team.get("group")) and order["state"] == "active",
                 "order_id": order["id"], "name": line.get("name"), "type": kind, "domain": domain,
                 "status": status, "price": line.get("price"),
                 "renews": {"month": "monthly", "year": "yearly"}.get(line.get("renews"), "one-off"),
@@ -291,3 +295,62 @@ def request_change(email: str, order_id: Any, message: Any) -> None:
         f"Account request from {email}",
         f"Customer: {email}\nOrder:    {order['id'] if order else '-'}\nServices: {lines}\n\n{text}",
         reply_to=email)
+
+
+MAX_TEAM = 100
+
+
+def _team_for(email: str, order_id: Any) -> dict[str, Any]:
+    """The Drive team on one of this customer's own orders. Only the person
+    who bought it manages it: the order's email is the team's admin."""
+    for order in _orders_for(email):
+        if order["id"] == str(order_id or ""):
+            for r in order.get("results", []):
+                d = r.get("detail") or {}
+                if r.get("type") == "storage" and r.get("state") == "done" and d.get("group"):
+                    if order["state"] != "active":
+                        raise AccountError("This team is suspended. Bring the account up to date to manage it.")
+                    return d
+    raise AccountError("That is not one of your Drive teams.")
+
+
+def team(email: str, order_id: Any) -> dict[str, Any]:
+    from drive import Drive, DriveError
+    t = _team_for(email, order_id)
+    try:
+        members = Drive.from_env().team_members(t["group"])
+    except DriveError as exc:
+        raise AccountError("We could not read your team just now. Try again shortly.") from exc
+    return {"folder": t.get("folder"), "quota_gb": t.get("quota_gb"), "url": t.get("url"),
+            "admin": t.get("admin"), "members": [{"login": m, "admin": m == t.get("admin")} for m in members]}
+
+
+def team_add(email: str, order_id: Any, member_email: Any) -> dict[str, Any]:
+    from drive import Drive, DriveError
+    t = _team_for(email, order_id)
+    member = _clean(member_email)
+    if "@" not in member or "." not in member.split("@")[-1] or any(c in member for c in " \r\n"):
+        raise AccountError("Enter the email address of the person to add.")
+    drive = Drive.from_env()
+    try:
+        if len(drive.team_members(t["group"])) >= MAX_TEAM:
+            raise AccountError(f"A team holds up to {MAX_TEAM} people. Contact us for more.")
+        added = drive.add_member(t["group"], member)
+    except DriveError as exc:
+        raise AccountError("We could not add that person just now. Try again shortly.") from exc
+    return {"login": added["login"], "invited": added["invited"]}
+
+
+def team_remove(email: str, order_id: Any, login: Any) -> None:
+    from drive import Drive, DriveError
+    t = _team_for(email, order_id)
+    login = str(login or "")
+    if login == t.get("admin"):
+        raise AccountError("You are the team's admin and cannot remove yourself. Contact us to hand the team over.")
+    drive = Drive.from_env()
+    try:
+        if login not in drive.team_members(t["group"]):
+            raise AccountError("That person is not in your team.")
+        drive.remove_member(t["group"], login)
+    except DriveError as exc:
+        raise AccountError("We could not remove that person just now. Try again shortly.") from exc

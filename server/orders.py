@@ -330,6 +330,16 @@ def _identifier(service: dict[str, Any], synergy: Synergy) -> str:
     return service["domain"]
 
 
+def _teams(order: dict[str, Any]) -> list[dict[str, Any]]:
+    """The Drive teams built on this order."""
+    out = []
+    for r in order.get("results", []):
+        d = r.get("detail") or {}
+        if r.get("state") == "done" and r.get("type") == "storage" and d.get("group"):
+            out.append(d)
+    return out
+
+
 def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspended") -> list[str]:
     """Switch the customer's hosting off. Nothing is deleted: files, mail and
     databases stay exactly as they were, and paying switches it back on."""
@@ -340,6 +350,9 @@ def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspen
     for service in _switchable(order):
         synergy.hosting_suspend(_identifier(service, synergy), "Payment overdue")
         done.append(service["label"])
+    for team in _teams(order):
+        Drive.from_env().suspend_team(team["group"])
+        done.append(f"Drive team {team.get('folder') or team['group']}")
     _set_state(order_id, state)
     return done
 
@@ -352,6 +365,9 @@ def restore_after_payment(order_id: str, synergy: Synergy) -> list[str]:
     for service in _switchable(order):
         synergy.hosting_unsuspend(_identifier(service, synergy))
         done.append(service["label"])
+    for team in _teams(order):
+        Drive.from_env().restore_team(team["group"])
+        done.append(f"Drive team {team.get('folder') or team['group']}")
     _set_state(order_id, "active")
     return done
 
@@ -460,10 +476,11 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
     if kind == "storage":
         # What the customer bought is a drive they sign into, not a bucket.
         try:
-            result = Drive.from_env().create_customer(
-                email=order["email"],
+            result = Drive.from_env().create_team(
+                team_id=order["id"],
+                name=order["business"],
+                admin_email=order["email"],
                 quota_gb=int(line["gb"]),
-                display_name=order["business"],
             )
         except DriveError as exc:
             raise OrderError(str(exc.message)) from exc
