@@ -24,6 +24,24 @@ say()  { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\n\033[1;33m!!\033[0m %s\n' "$*"; }
 die()  { printf '\n\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
+# Ask for a secret without showing it, and keep asking until something
+# arrives: pastes into a web console sometimes land empty. Only the length
+# is echoed back, so you can tell the paste worked without it being on screen.
+ask_secret() {  # ask_secret VAR "label" MINLEN
+  local __v=""
+  while :; do
+    read -rsp "  $2: " __v; echo
+    if [ "${#__v}" -ge "$3" ]; then echo "    got ${#__v} characters"; break; fi
+    echo "    that was ${#__v} characters, expected at least $3 - try again"
+  done
+  printf -v "$1" '%s' "$__v"
+}
+ask() {  # ask VAR "label"  (visible, must not be empty)
+  local __v=""
+  while [ -z "$__v" ]; do read -rp "  $2: " __v; done
+  printf -v "$1" '%s' "$__v"
+}
+
 [ "$(id -u)" -eq 0 ] || die "run this with sudo"
 [ -n "$HOST" ] || die "give the hostname: sudo bash install-drive.sh drive.hostral.com.au"
 
@@ -56,23 +74,23 @@ echo
 if [ -f "$DIR/.env" ]; then
   say "$DIR/.env already exists — leaving your settings alone"
 else
-  read -rp  "  B2 bucket name        : " B2_BUCKET
-  read -rp  "  B2 endpoint host      : " B2_ENDPOINT
+  ask B2_BUCKET   "B2 bucket name        "
+  ask B2_ENDPOINT "B2 endpoint host      "
   echo      "    (from the bucket page, e.g. s3.us-west-004.backblazeb2.com)"
-  read -rp  "  B2 region             : " B2_REGION
-  read -rp  "  B2 key ID             : " B2_KEY_ID
-  read -rsp "  B2 application key    : " B2_APP_KEY; echo
+  ask B2_REGION   "B2 region             "
+  ask B2_KEY_ID   "B2 key ID             "
+  ask_secret B2_APP_KEY "B2 application key    " 20
   echo
   echo "   Outgoing mail: new customers are emailed a link to set their"
   echo "   password, so the drive must be able to send. Any mailbox works,"
   echo "   including one from your own Synergy email hosting."
-  read -rp  "  SMTP host             : " SMTP_HOST
-  read -rp  "  SMTP port (465 or 587): " SMTP_PORT
-  read -rp  "  SMTP username         : " SMTP_USER
-  read -rsp "  SMTP password         : " SMTP_PASS; echo
-  read -rp  "  From address          : " MAIL_FROM
-  read -rp  "  Drive admin username  : " NC_ADMIN
-  read -rsp "  Drive admin password  : " NC_PASS; echo
+  ask SMTP_HOST   "SMTP host             "
+  ask SMTP_PORT   "SMTP port (465 or 587)"
+  ask SMTP_USER   "SMTP username         "
+  ask_secret SMTP_PASS "SMTP password         " 6
+  ask MAIL_FROM   "From address          "
+  ask NC_ADMIN    "Drive admin username  "
+  ask_secret NC_PASS "Drive admin password  " 12
 
   [ -n "$NC_PASS" ] || die "the admin password cannot be empty"
 
