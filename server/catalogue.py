@@ -108,6 +108,12 @@ ITEMS: dict[str, Item] = {i.id: i for i in [
 ]}
 
 
+# The Email Hosting plan in the Synergy account that each mailbox product is
+# built on. The names must match the account exactly.
+MAIL_PLANS = {"mail-s": "Hostral Mail Small", "mail-m": "Hostral Mail Medium", "mail-l": "Hostral Mail Large"}
+MAIL_SERVER = "ax.email"
+
+
 # Drive storage, charged on the quota sold, not the bytes written.
 RATE_CARD = [(100, 0.09), (500, 0.04), (1000, 0.029), (10 ** 9, 0.019)]
 MIN_STORAGE_PRICE = 9.0

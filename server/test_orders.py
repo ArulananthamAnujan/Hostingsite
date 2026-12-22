@@ -94,8 +94,12 @@ priced, total, cost = pipeline.price_order([{"type": "storage", "gb": 500}])
 check("500 GB of storage priced off the ladder", total == catalogue.cents(20.00), f"got {total}")
 check("storage cost is the Backblaze figure", cost == catalogue.cents(5.50), f"got {cost}")
 
-priced, total, _ = pipeline.price_order([{"type": "item", "item_id": "mail-m", "quantity": 3}])
-check("three mailboxes priced at 3x", total == catalogue.cents(27.00), f"got {total}")
+priced, total, _ = pipeline.price_order([{"type": "item", "item_id": "vps-self", "quantity": 3}])
+check("three servers priced at 3x", total == catalogue.cents(357.00), f"got {total}")
+priced, total, _ = pipeline.price_order([{"type": "item", "item_id": "mail-m", "address": "Info@NWDental.com.au"}])
+check("a mailbox is one per line, at its price", total == catalogue.cents(9.00) and priced[0]["address"] == "info@nwdental.com.au", str(priced))
+raises("a mailbox needs its address", OrderError,
+       lambda: pipeline.price_order([{"type": "item", "item_id": "mail-s"}]), "email address you want")
 
 raises("unknown plan refused", OrderError,
        lambda: pipeline.price_order([{"type": "hosting", "plan_id": "free", "domain": "x.com.au"}]),
@@ -271,7 +275,7 @@ order2 = pipeline.create_order(
     email="owner@dandytyre.com.au", business="Dandy Tyre", contact=CONTACT,
     lines=[
         {"type": "hosting", "plan_id": "starter", "domain": "dandytyre.com.au"},
-        {"type": "item", "item_id": "mail-m", "quantity": 2},
+        {"type": "item", "item_id": "vps-self", "quantity": 1},
     ],
     stripe=stripe, success_url="s", cancel_url="c",
 )
@@ -430,3 +434,26 @@ _c = [dict(_p[2])]; pipeline._set_renewals(_c)
 check("hosting renews monthly", _a[0]["renews"] == "month")
 check("a one-year domain renews yearly", _b[0]["renews"] == "year")
 check("a multi-year domain is charged once", _c[0]["renews"] is None)
+
+
+# ---------------------------------------------------------------- mailboxes
+
+print("\n-- mailboxes --")
+mailer.SENT.clear()
+order_m = pipeline.create_order(
+    email="owner@dandytyre.com.au", business="Dandy Tyre", contact=CONTACT,
+    lines=[{"type": "item", "item_id": "mail-s", "address": "info@dandytyre.com.au"}],
+    stripe=stripe, success_url="s", cancel_url="c")
+pipeline.mark_paid(order_m["order_id"], payment_ref="sub_mail")
+done_m = pipeline.fulfil(order_m["order_id"], synergy, b2_provision=fake_b2)
+check("a paid mailbox is built automatically", done_m["state"] == "active", done_m["state"])
+detail_m = done_m["results"][0].get("detail", {})
+check("its supplier id is kept for later", bool(detail_m.get("hoid")), str(detail_m))
+check("no password is stored with the order", "password" not in json.dumps(done_m["results"]).lower())
+welcome_m = [m for m in mailer.SENT if "mailbox" in m["subject"]]
+check("the owner of the mailbox is told how to sign in",
+      len(welcome_m) == 1 and "info@dandytyre.com.au" in welcome_m[0]["body"] and "993" in welcome_m[0]["body"])
+check("suspending for non-payment covers the mailbox",
+      pipeline.suspend_for_nonpayment(order_m["order_id"], synergy) == ["info@dandytyre.com.au"])
+check("paying switches it back on",
+      pipeline.restore_after_payment(order_m["order_id"], synergy) == ["info@dandytyre.com.au"])

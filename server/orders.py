@@ -23,12 +23,13 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import secrets
 import sqlite3
 import time
 from typing import Any
 
-from catalogue import ITEMS, PLANS, cents, storage_cost, storage_price, tld_of
+from catalogue import ITEMS, MAIL_PLANS, MAIL_SERVER, PLANS, cents, storage_cost, storage_price, tld_of
 from drive import Drive, DriveError
 import mailer
 from payments import LineItem, PaymentError, Stripe
@@ -158,7 +159,18 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
             quantity = int(raw.get("quantity") or 1)
             if not 1 <= quantity <= 100:
                 raise OrderError("quantity must be between 1 and 100")
+            address = None
+            if item.id in MAIL_PLANS:
+                # A mailbox is made the moment it is paid for, so the address
+                # has to be known, and one order line is one mailbox.
+                address = str(raw.get("address") or "").strip().lower()
+                local, _, dom = address.partition("@")
+                if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,62}", local or "") or local.endswith("."):
+                    raise OrderError("Enter the email address you want, such as info@yourbusiness.com.au")
+                _clean_domain(dom)
+                quantity = 1
             priced.append({"type": "item", "item_id": item.id, "name": item.name,
+                           **({"address": address, "domain": address.split("@")[1]} if address else {}),
                            "quantity": quantity, "price": round(item.price * quantity, 2),
                            "cost": round(item.cost * quantity, 2),
                            "cycle": item.cycle, "state": "pending"})
@@ -267,10 +279,55 @@ def find_by_subscription(subscription_id: str | None) -> dict[str, Any] | None:
     return _row_to_order(row) if row else None
 
 
-def _hosting_domains(order: dict[str, Any]) -> list[str]:
-    built = {r.get("name") for r in order.get("results", []) if r.get("state") == "done"}
-    return [l["domain"] for l in order.get("lines", [])
-            if l.get("type") == "hosting" and l.get("name") in built and l.get("domain")]
+def _build_mailbox(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
+                   synergy: Synergy) -> dict[str, Any]:
+    """Create the mailbox and send its owner how to use it. The password is
+    made here, goes into the email, and is kept nowhere."""
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    password = "".join(secrets.choice(alphabet) for _ in range(14)) + secrets.choice("!#*+-") + secrets.choice("23456789")
+    made = synergy.mailbox_purchase(
+        plan_name=MAIL_PLANS[line["item_id"]], address=line["address"], password=password,
+        contact_email=order["email"],
+        first_name=contact.get("first_name") or order["business"], last_name=contact.get("last_name") or "-")
+    detail = {"address": line["address"], "hoid": made.get("hoid"), "server": MAIL_SERVER}
+    try:
+        mailer.mailbox_welcome(order["email"], order["business"], line["address"], password, MAIL_SERVER)
+        detail["welcome_sent"] = True
+    except mailer.MailError as exc:
+        log.error("mailbox welcome for order %s not sent: %s", order["id"], exc)
+        detail["welcome_sent"] = False
+    return detail
+
+
+def _switchable(order: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every built service on the order that can be switched off and on:
+    hosting accounts and mailboxes. Each carries what is needed to find it."""
+    built = {r.get("line"): r for r in order.get("results", []) if r.get("state") == "done"}
+    out = []
+    for index, line in enumerate(order.get("lines", [])):
+        result = built.get(str(index))
+        if not result:
+            continue
+        detail = result.get("detail") or {}
+        if line.get("type") == "hosting" and line.get("domain"):
+            out.append({"label": line["domain"], "domain": line["domain"], "username": None,
+                        "hoid": detail.get("hoid")})
+        elif line.get("type") == "item" and line.get("address"):
+            local, _, dom = line["address"].partition("@")
+            out.append({"label": line["address"], "domain": dom, "username": local,
+                        "hoid": detail.get("hoid")})
+    return out
+
+
+def _identifier(service: dict[str, Any], synergy: Synergy) -> str:
+    """The supplier's own id for the service. It is stored when the service
+    is made; if it was not, it is looked up rather than guessed."""
+    if service.get("hoid"):
+        return service["hoid"]
+    found = synergy.find_service(service["domain"], service.get("username"))
+    if found and found.get("hoid"):
+        return found["hoid"]
+    return service["domain"]
 
 
 def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspended") -> list[str]:
@@ -280,9 +337,9 @@ def suspend_for_nonpayment(order_id: str, synergy: Synergy, state: str = "suspen
     if not order:
         raise OrderError(f"no such order {order_id}")
     done = []
-    for domain in _hosting_domains(order):
-        synergy.hosting_suspend(domain, "Payment overdue")
-        done.append(domain)
+    for service in _switchable(order):
+        synergy.hosting_suspend(_identifier(service, synergy), "Payment overdue")
+        done.append(service["label"])
     _set_state(order_id, state)
     return done
 
@@ -292,9 +349,9 @@ def restore_after_payment(order_id: str, synergy: Synergy) -> list[str]:
     if not order or order["state"] != "suspended":
         return []
     done = []
-    for domain in _hosting_domains(order):
-        synergy.hosting_unsuspend(domain)
-        done.append(domain)
+    for service in _switchable(order):
+        synergy.hosting_unsuspend(_identifier(service, synergy))
+        done.append(service["label"])
     _set_state(order_id, "active")
     return done
 
@@ -416,6 +473,8 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         # Mailboxes, Microsoft 365 seats, SSL and VPS are ordered in the
         # Synergy panel for now. The order is recorded so nothing is lost,
         # and the admin area shows it as waiting.
+        if line.get("item_id") in MAIL_PLANS:
+            return _build_mailbox(line, contact, order, synergy)
         raise OrderError(f"{line['name']} is provisioned by hand in the Synergy panel")
 
     raise OrderError(f"nothing knows how to build a {kind} line")

@@ -594,6 +594,7 @@ def _confirm_to_customer(o: dict) -> None:
         ready = done.get(line.get("name"), {}).get("state") == "done"
         cycle = {"month": "a month", "year": "a year"}.get(line.get("renews"), "once")
         rows.append(f"  - {line.get('name')}: ${float(line.get('price') or 0):.2f} {cycle}. "
+                    + (f"({line['address']}) " if line.get("address") else "")
                     + ("Ready now." if ready else "Our team is setting this up and will email you within one business day."))
     site = SITE_URL
     mailer.send(o["email"], f"Your Hostral order {o['id']}",

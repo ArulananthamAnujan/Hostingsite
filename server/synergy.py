@@ -225,7 +225,13 @@ class Synergy:
 
             result = _parse(reply.content, command)
             status = str(result.get("status", "")).upper()
-            if status in OK_STATUSES:
+            # Calls about one service answer with that service's own state
+            # ("ACTIVE", "SUSPENDED") in place of "OK", and say they worked
+            # only in the message. Anything starting ERR is a refusal.
+            message = str(result.get("errorMessage") or "")
+            if status in OK_STATUSES or (
+                    status and not status.startswith("ERR")
+                    and re.search(r"(?<!un)(?<!not )success", message.lower())):
                 return result
             raise SynergyError(command, status or "NO_STATUS",
                                str(result.get("errorMessage") or "no error message returned"))
@@ -253,14 +259,43 @@ class Synergy:
             "hostingPurchaseService",
             planName=plan_name, domain=domain, email=email,
             username=username, password=password,
-            firstName=first_name, lastName=last_name,
+            first_name=first_name, last_name=last_name,
         )
         return {
-            "username": result.get("username"),
-            "domain": result.get("domain"),
+            "username": result.get("username") or username,
+            "domain": result.get("domain") or domain,
             "email": result.get("email"),
-            "password": result.get("password"),
+            "password": result.get("password") or password,
+            "hoid": result.get("hoid"),
+            "server": result.get("server"),
         }
+
+    def mailbox_purchase(self, plan_name: str, address: str, password: str, contact_email: str,
+                         first_name: str | None = None, last_name: str | None = None) -> dict[str, Any]:
+        """Create one mailbox. Synergy sells a mailbox through the same call
+        as a hosting account: the plan is an Email Hosting plan, the domain
+        is the part after the @ and the username is the part before it."""
+        local, _, domain = address.partition("@")
+        return self.hosting_purchase(plan_name=plan_name, domain=domain, email=contact_email,
+                                     username=local, password=password,
+                                     first_name=first_name, last_name=last_name)
+
+    def find_service(self, domain: str, username: str | None = None) -> dict[str, Any] | None:
+        """Look a service up by its domain (and mailbox name). Returns its
+        hoid, which is the identifier every later call accepts."""
+        listing = self.call("listHosting").get("hoidList") or []
+        if isinstance(listing, dict):
+            listing = [listing]
+        for row in listing:
+            if not isinstance(row, dict):
+                continue
+            if str(row.get("domain", "")).lower() != domain.lower():
+                continue
+            if username and str(row.get("username", "")).lower() != username.lower():
+                continue
+            return {"hoid": row.get("hoid"), "status": row.get("serviceStatus"),
+                    "plan": row.get("plan"), "server": row.get("server")}
+        return None
 
     def hosting_suspend(self, identifier: str, reason: str) -> None:
         self.call("hostingSuspendService", identifier=identifier, reason=reason)
@@ -512,8 +547,9 @@ def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
                 "premium": "false"}
     if command == "hostingPurchaseService":
         stem = re.sub(r"[^a-z0-9]", "", str(domain).lower())[:8] or "account"
-        return {"status": "OK", "username": stem, "domain": domain,
-                "email": fields.get("email"), "password": "dry-run-not-a-password"}
+        return {"status": "OK", "username": fields.get("username") or stem, "domain": domain,
+                "email": fields.get("email"), "hoid": "dryhoid" + stem,
+                "password": fields.get("password") or "dry-run-not-a-password"}
     if command in ("domainRegister", "domainRegisterAU", "renewDomain"):
         return {"status": "OK", "costPrice": "12.75" if is_au(str(domain)) else "22.00"}
     if command == "hostingListPackages":

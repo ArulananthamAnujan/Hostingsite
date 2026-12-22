@@ -1076,7 +1076,7 @@ function drawer(){
   lines.forEach(function(l){
     var note = l.type==="hosting" ? ((PUBLIC?"":"provisioned on a node, ")+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
       : l.type==="domain" ? "registered for 12 months, renews yearly until you cancel"
-      : l.type==="item" ? ((l.cycle==="annual" ? "renews yearly" : "billed monthly, cancel any time")+(PUBLIC?". Set up by our team within one business day":""))
+      : l.type==="item" ? ((l.cycle==="annual" ? "renews yearly" : "billed monthly, cancel any time")+(PUBLIC?(/^mail-/.test(l.itemId||"")?". Ready as soon as you pay":". Set up by our team within one business day"):""))
       : "quota carved from a storage pool";
     h += "<div class=\"lrow\"><span>"+esc(l.desc)+"<div class=\"xs muted\">"+note+"</div></span><b>"+money(l.amount)+"</b></div>";
   });
@@ -1084,6 +1084,10 @@ function drawer(){
     + "<p class=\"xs muted\" style=\"margin-top:10px\">"+(lines[0]&&lines[0].cycle==="annual"?"Billed yearly. Cancel any time.":"Billed monthly. Cancel any time.")+"</p>"
     + "<div style=\"margin-top:24px;border-top:1px solid var(--line);padding-top:20px\">"
     + "<div class=\"f\""+(PUBLIC?" style=\"display:none\"":"")+"><label for=\"o_biz\">Billing to</label><select id=\"o_biz\" onchange=\"toggleNew()\">"+opts+"</select></div>"
+    + (lines.some(function(l){ return l.type==="item" && /^mail-/.test(l.itemId||""); })
+        ? fld("o_mailbox","Email address you want","email","info@yourbusiness.com.au")
+          + "<p class=\"hint\">The mailbox is created the moment you pay. The domain has to be one you own.</p>"
+        : "")
     + (lines.some(function(l){ return l.type==="hosting"; })
         ? fld("o_domain","Website address","text","nwdental.com.au")
           + "<p class=\"hint\">The hosting account is created against this address. If you are registering it in the same order, use the same name.</p>"
@@ -1183,7 +1187,7 @@ async function sendToBackend(lines, err, btn){
       if (l.type==="hosting") return {type:"hosting", plan_id:l.planId, domain:val("o_domain")};
       if (l.type==="domain")  return {type:"domain", domain:l.name, years:1};
       if (l.type==="storage") return {type:"storage", gb:num(l.gb)};
-      return {type:"item", item_id:l.itemId, quantity:1};
+      return {type:"item", item_id:l.itemId, quantity:1, address:(/^mail-/.test(l.itemId||"")?val("o_mailbox").toLowerCase():undefined)};
     })
   };
   var reply, body;
@@ -1335,6 +1339,10 @@ async function placeOrder(){
     if (err) err.innerHTML="<p class=\"err\">Add the website address the hosting account is for.</p>";
     if ($("o_domain")) $("o_domain").focus();
     return;
+  }
+  if (BACKEND && $("o_mailbox") && !/^[a-z0-9][a-z0-9._-]*@[a-z0-9.-]+\.[a-z]{2,}$/i.test(val("o_mailbox"))){
+    if (err) err.innerHTML="<p class=\"err\">Enter the email address you want, such as info@yourbusiness.com.au.</p>";
+    $("o_mailbox").focus(); return;
   }
   if (BACKEND){
     if (!/.+@.+\..+/.test(($("o_email").value||"").trim())){

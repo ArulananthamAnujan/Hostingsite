@@ -97,6 +97,27 @@ def hosting_welcome(to: str, business: str, plan: str, domain: str,
     send(to, f"Your Hostral hosting for {domain} is ready", "\n".join(lines))
 
 
+def mailbox_welcome(to: str, business: str, address: str, password: str, server: str) -> None:
+    domain = address.split("@")[1]
+    send(to, f"Your new mailbox {address} is ready",
+         "\n".join([
+             f"Hello {business},", "", f"Your mailbox {address} is ready.", "",
+             "Read your mail in a browser:",
+             f"  https://{server}", f"  Email address: {address}", f"  Password:      {password}", "",
+             "Please change this password the first time you sign in.", "",
+             "Set it up in Outlook, Apple Mail or your phone with:",
+             f"  Incoming (IMAP): {server}, port 993, SSL",
+             f"  Outgoing (SMTP): {server}, port 465, SSL",
+             f"  Username: {address}", "",
+             f"For mail to arrive, {domain} must point its mail records at us:",
+             f"  MX  mx1.{server} (priority 10)", f"  MX  mx2.{server} (priority 10)",
+             f"  MX  mx3.{server} (priority 20)", f"  MX  mx4.{server} (priority 30)",
+             f"  TXT v=spf1 include:spf.{server} ~all",
+             "If your domain is with us, reply to this email and we will set these for you.",
+             "", "Anything else, just reply: a person reads this inbox.", "", "Hostral",
+             _settings()["sender"] or ""]))
+
+
 def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
     sender = _settings()["sender"] or "us"
     send(to, f"{domain} is registered",

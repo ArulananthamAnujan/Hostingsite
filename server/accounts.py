@@ -124,7 +124,7 @@ def services(email: str) -> list[dict[str, Any]]:
                 status = "Suspended: payment overdue"
             elif order["state"] == "cancelled":
                 status = "Cancelled"
-            kind, domain = line["type"], line.get("domain") or ""
+            kind, domain = line["type"], line.get("address") or line.get("domain") or ""
             links = []
             if kind == "hosting" and result.get("state") == "done" and order["state"] not in ("suspended", "cancelled"):
                 links.append({"label": "Open control panel", "url": f"https://{domain}/cpanel"})
