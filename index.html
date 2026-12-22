@@ -372,7 +372,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
       <button onclick="go('site','storage')">Storage</button>
       <button onclick="go('site','vps')">Servers</button>
       <button onclick="go('site','faq')">Support</button>
-      <a id="acct" href="#" target="_blank" rel="noopener" style="display:none">My account</a>
+      <button id="acct" onclick="openAccount()" style="display:none">My account</button>
     </nav>
     <div class="sp"></div>
     <div class="seg roles" role="group" aria-label="View">
@@ -1076,7 +1076,7 @@ function drawer(){
   lines.forEach(function(l){
     var note = l.type==="hosting" ? ((PUBLIC?"":"provisioned on a node, ")+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
       : l.type==="domain" ? "registered for 12 months, renews yearly until you cancel"
-      : l.type==="item" ? (l.cycle==="annual" ? "issued and renewed yearly" : "billed monthly, cancel any time")
+      : l.type==="item" ? ((l.cycle==="annual" ? "renews yearly" : "billed monthly, cancel any time")+(PUBLIC?". Set up by our team within one business day":""))
       : "quota carved from a storage pool";
     h += "<div class=\"lrow\"><span>"+esc(l.desc)+"<div class=\"xs muted\">"+note+"</div></span><b>"+money(l.amount)+"</b></div>";
   });
@@ -1205,14 +1205,91 @@ async function sendToBackend(lines, err, btn){
 }
 /* Stripe sends the customer back here with their order number. Show what is
    being built and keep checking until the server says it is finished. */
-/* "My account" opens the billing portal, where a customer signs in with a
-   code sent to their email, changes their card, sees invoices and cancels. */
-function accountLink(){
-  if (!BACKEND) return;
-  fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){
-    var a=$("acct"); if (a && c && c.portal){ a.href=c.portal; a.style.display=""; }
-  }).catch(function(){});
+/* My account. A customer signs in with a code sent to their email (there is
+   no password to forget or leak), then sees what they have with us. */
+var ACCT={token:"",email:"",portal:"",data:null};
+try{ ACCT.token=sessionStorage.getItem("hostral_acct")||""; }catch(e){}
+function accountLink(){ if (BACKEND && $("acct")) $("acct").style.display=""; }
+function acctApi(path,method,bodyObj){
+  var h={"Content-Type":"application/json"}; if (ACCT.token) h.Authorization="Bearer "+ACCT.token;
+  return fetch(BACKEND+path,{method:method||"GET",headers:h,body:bodyObj?JSON.stringify(bodyObj):undefined})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); });
 }
+function openAccount(){ cart={kind:"account",payload:{}}; $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
+  $("drwtitle").textContent="My account"; if (ACCT.token) acctLoad(); else acctStep1(); }
+function acctMsg(t,bad){ var e=$("amsg"); if (e) e.innerHTML = t ? "<p class=\""+(bad?"err":"hint")+"\">"+esc(t)+"</p>" : ""; }
+function acctStep1(){
+  $("drwbody").innerHTML="<p class=\"sm muted\">Enter the email address you ordered with. We will send it a sign-in code. There is no password.</p>"
+    + fld("a_email","Email","email","you@yourbusiness.com.au") + "<div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctSend()\">Email me a code</button>";
+  if (ACCT.email) $("a_email").value=ACCT.email;
+  setTimeout(function(){ if ($("a_email")) $("a_email").focus(); },80);
+}
+function acctSend(){
+  var em=val("a_email").toLowerCase(); if (!/.+@.+\..+/.test(em)){ acctMsg("Enter your email address.",true); return; }
+  ACCT.email=em; var b=$("abtn"); b.disabled=true; b.textContent="Sending\u2026";
+  acctApi("/account/code","POST",{email:em}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not work. Try again.",true); b.disabled=false; b.textContent="Email me a code"; return; }
+    $("drwbody").innerHTML="<p class=\"sm muted\">If <b>"+esc(em)+"</b> has an order with us, a six-digit code is on its way. It works for ten minutes.</p>"
+      + fld("a_code","Sign-in code","text","123456") + "<div id=\"amsg\"></div>"
+      + "<p class=\"hint\">Nothing arrived? Check spam, or <a href=\"#\" onclick=\"acctStep1();return false\">use a different address</a>.</p>";
+    $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctVerify()\">Sign in</button>";
+    var c=$("a_code"); c.setAttribute("inputmode","numeric"); c.setAttribute("autocomplete","one-time-code"); c.focus();
+    c.addEventListener("keydown",function(e){ if (e.key==="Enter") acctVerify(); });
+  }).catch(function(){ acctMsg("Could not reach us. Check your connection and try again.",true); b.disabled=false; b.textContent="Email me a code"; });
+}
+function acctVerify(){
+  var code=val("a_code").replace(/\D/g,""); if (code.length!==6){ acctMsg("The code is six digits.",true); return; }
+  var b=$("abtn"); b.disabled=true; b.textContent="Signing in\u2026";
+  acctApi("/account/login","POST",{email:ACCT.email,code:code}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That code did not work.",true); b.disabled=false; b.textContent="Sign in"; return; }
+    ACCT.token=x.j.token; try{ sessionStorage.setItem("hostral_acct",ACCT.token); }catch(e){}
+    acctLoad();
+  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); b.disabled=false; b.textContent="Sign in"; });
+}
+function acctLoad(){
+  $("drwbody").innerHTML="<p class=\"sm muted\">Loading your services\u2026</p>"; $("drwfoot").innerHTML="";
+  acctApi("/account").then(function(x){
+    if (!x.ok){ ACCT.token=""; try{ sessionStorage.removeItem("hostral_acct"); }catch(e){} acctStep1(); if (x.status===401) acctMsg(x.j.error||"Please sign in again.",true); return; }
+    ACCT.data=x.j; ACCT.email=x.j.email; ACCT.portal=x.j.portal||""; acctShow();
+  }).catch(function(){ $("drwbody").innerHTML="<p class=\"err\">Could not load your account. Try again in a moment.</p>"; });
+}
+function acctShow(){
+  var sv=(ACCT.data&&ACCT.data.services)||[];
+  var h="<p class=\"sm muted\">Signed in as <b>"+esc(ACCT.email)+"</b></p>";
+  if (!sv.length) h+="<p class=\"sm\">You have no services yet.</p>";
+  sv.forEach(function(s,i){
+    var bad=/Suspended|Cancelled/.test(s.status), wait=/set up/.test(s.status);
+    h+="<div class=\"drow\" style=\"display:block;margin-bottom:10px\">"
+      + "<div style=\"display:flex;justify-content:space-between;gap:10px;align-items:baseline\"><b>"+esc(s.name)+(s.domain&&s.domain!==s.name?" <span class=\"sm muted\" style=\"font-weight:400\">"+esc(s.domain)+"</span>":"")+"</b>"
+      + "<span class=\"tag "+(bad?"bad":(wait?"":"ok"))+"\">"+esc(s.status)+"</span></div>"
+      + "<div class=\"xs muted\" style=\"margin:6px 0 10px\">"+money(s.price)+(s.renews==="one-off"?", paid once":", billed "+esc(s.renews))+" \u00b7 since "+esc(s.since)+"</div>"
+      + "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">"
+      + (s.links||[]).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
+      + "<button class=\"btn btn-o s\" onclick=\"acctAsk("+i+")\">"+(s.can_change_plan?"Change plan or get help":"Get help with this")+"</button>"
+      + "</div></div>";
+  });
+  $("drwbody").innerHTML=h+"<div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML=(ACCT.portal?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Billing: card, invoices, cancel</a>":"")
+    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctOut()\">Sign out</button>";
+}
+function acctAsk(i){
+  var s=ACCT.data.services[i];
+  $("drwbody").innerHTML="<p class=\"sm muted\">About <b>"+esc(s.name)+"</b>"+(s.domain?" for "+esc(s.domain):"")+". Tell us what you need: a bigger or smaller plan, a move, a question. We reply the same business day.</p>"
+    + "<div class=\"f\"><label for=\"a_msg\">Your message</label><textarea id=\"a_msg\" rows=\"5\" placeholder=\""+(s.can_change_plan?"Please move me to the Business plan from next month.":"")+"\"></textarea></div><div id=\"amsg\"></div>";
+  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctSendReq('"+esc(s.order_id)+"')\">Send</button>"
+    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctShow()\">Back</button>";
+  $("a_msg").focus();
+}
+function acctSendReq(oid){
+  var m=val("a_msg"); if (!m){ acctMsg("Write a line about what you need.",true); return; }
+  var b=$("abtn"); b.disabled=true; b.textContent="Sending\u2026";
+  acctApi("/account/request","POST",{order_id:oid,message:m}).then(function(x){
+    if (!x.ok){ acctMsg(x.j.error||"That did not send.",true); b.disabled=false; b.textContent="Send"; return; }
+    acctShow(); acctMsg("Sent. We will reply to "+ACCT.email+" the same business day.");
+  }).catch(function(){ acctMsg("That did not send. Try again.",true); b.disabled=false; b.textContent="Send"; });
+}
+function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; try{ sessionStorage.removeItem("hostral_acct"); }catch(e){} acctStep1(); }
 function orderReturn(){
   var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
   if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }
@@ -1226,7 +1303,7 @@ function orderReturn(){
       + "<div class=\"sm muted\">Order "+esc(id)+(o&&o.total?" · "+money(o.total):"")+"</div><ul>"
       + lines.map(function(l){ return "<li><span>"+esc(l.name)+"</span><b>"+(WORDS[prog[l.name]]||WORDS.pending)+"</b></li>"; }).join("")
       + "</ul><p class=\"sm muted\" style=\"margin:0 0 16px\">"+esc(note|| (finished
-          ? (o.state==="partial" ? "Part of your order needs a person to finish it. We have it and will email you shortly; you do not need to do anything." : "Your welcome email is on its way with everything you need to sign in.")
+          ? (o.state==="partial" ? "Part of your order needs a person to finish it. We have it and will email you shortly; you do not need to do anything." : "Your confirmation email is on its way. You can see everything you have with us under My account.")
           : "This usually takes a minute or two. You can close this page; we will email you when it is ready."))+"</p>"
       + "<button class=\"btn btn-p full\" onclick=\"document.getElementById('ostat').remove();history.replaceState(null,'',location.pathname)\">Close</button></div>";
     return finished;

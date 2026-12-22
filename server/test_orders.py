@@ -160,13 +160,13 @@ order = pipeline.create_order(
     email="owner@nwdental.com.au", business="NW Dental", contact=CONTACT,
     lines=[
         {"type": "hosting", "plan_id": "business", "domain": "nwdental.com.au"},
-        {"type": "domain", "domain": "nwdental.com.au", "years": 1},
+        {"type": "domain", "domain": "nwdental.com.au", "years": 2},   # two years up front: charged once
         {"type": "storage", "gb": 500},
     ],
     stripe=stripe, success_url="https://s/ok", cancel_url="https://s/no",
 )
 ORDER_ID = order["order_id"]
-check("order totals hosting + domain + storage", order["total"] == 89.00 + 24.95 + 20.00,
+check("order totals hosting + domain + storage", order["total"] == 89.00 + 49.90 + 20.00,
       f"got {order['total']}")
 check("order waits for payment", pipeline.get_order(ORDER_ID)["state"] == "awaiting_payment",
       pipeline.get_order(ORDER_ID)["state"])
@@ -410,3 +410,23 @@ if FAIL:
         print("  failed:", name)
     raise SystemExit(1)
 print("All checks passed.")
+
+
+# ---------------------------------------------------------------- renewals
+
+print("\n-- renewals --")
+raises("monthly and yearly lines cannot share an order", OrderError,
+       lambda: pipeline.create_order(
+           email="a@b.co", business="B", contact=CONTACT,
+           lines=[{"type": "hosting", "plan_id": "starter", "domain": "dandytyre.com.au"},
+                  {"type": "domain", "domain": "dandytyre.com.au", "years": 1}],
+           stripe=stripe, success_url="https://s/ok", cancel_url="https://s/no"), "separately")
+_p = [{"cycle": "monthly"}, {"cycle": "annual", "years": 1}, {"cycle": "annual", "years": 3}]
+for _l in _p[:1] + _p[2:]:
+    pass
+_a = [dict(_p[0])]; pipeline._set_renewals(_a)
+_b = [dict(_p[1])]; pipeline._set_renewals(_b)
+_c = [dict(_p[2])]; pipeline._set_renewals(_c)
+check("hosting renews monthly", _a[0]["renews"] == "month")
+check("a one-year domain renews yearly", _b[0]["renews"] == "year")
+check("a multi-year domain is charged once", _c[0]["renews"] is None)

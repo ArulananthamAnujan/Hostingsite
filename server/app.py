@@ -283,6 +283,7 @@ def terminate():
 # supplier. /orders is the one route a customer's browser reaches, so it is
 # rate limited and takes no authentication; everything else stays signed.
 
+import accounts
 import catalogue
 import mailer
 import orders as order_pipeline
@@ -304,11 +305,11 @@ ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
 @app.after_request
 def cors(reply):
     origin = request.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config")) \
+    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config", "/account")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
         reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-        reply.headers["Access-Control-Allow-Headers"] = "Content-Type"
+        reply.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
         reply.headers["Vary"] = "Origin"
     return reply
 
@@ -515,10 +516,93 @@ def _subscription_changed(ev: dict):
         return jsonify(status="error"), 200
 
 
+def _bearer() -> str:
+    return request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+
+
+@app.post("/account/code")
+def account_code():
+    """Step one of signing in. Always answers the same, so it cannot be used
+    to find out whose address is a customer's."""
+    d = body()
+    email = str(d.get("email") or "").strip().lower()
+    if _rate_limited("code:" + _client_ip(), limit=6, window=600) \
+            or _rate_limited("code:" + email, limit=4, window=600):
+        return jsonify(error="too many attempts; try again in ten minutes"), 429
+    try:
+        accounts.send_code(email)
+    except mailer.MailError:
+        log.exception("sign-in code could not be sent")
+        return jsonify(error="we could not send the code just now; please try again shortly"), 502
+    return jsonify(ok=True), 200
+
+
+@app.post("/account/login")
+def account_login():
+    d = body()
+    if _rate_limited("login:" + _client_ip(), limit=15, window=600):
+        return jsonify(error="too many attempts; try again in ten minutes"), 429
+    try:
+        token = accounts.sign_in(d.get("email"), d.get("code"))
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    return jsonify(token=token), 200
+
+
+@app.get("/account")
+def account_view():
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    return jsonify(email=email, services=accounts.services(email),
+                   portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+
+
+@app.post("/account/request")
+def account_request():
+    try:
+        email = accounts.who(_bearer())
+        if _rate_limited("req:" + email, limit=6, window=3600):
+            return jsonify(error="that is a lot of requests; we have them and will reply"), 429
+        d = body()
+        accounts.request_change(email, d.get("order_id"), d.get("message"))
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401 if "sign" in str(e).lower() else 400
+    except mailer.MailError:
+        return jsonify(error="we could not send that just now; please try again shortly"), 502
+    return jsonify(ok=True), 201
+
+
+@app.post("/account/logout")
+def account_logout():
+    accounts.sign_out(_bearer())
+    return jsonify(ok=True), 200
+
+
 @app.get("/config")
 def public_config():
     """What the public page needs to know that is not secret."""
     return jsonify(portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+
+
+def _confirm_to_customer(o: dict) -> None:
+    """A receipt in our own words: what they bought and what happens next."""
+    done = {r.get("name"): r for r in o.get("results", [])}
+    rows = []
+    for line in o.get("lines", []):
+        ready = done.get(line.get("name"), {}).get("state") == "done"
+        cycle = {"month": "a month", "year": "a year"}.get(line.get("renews"), "once")
+        rows.append(f"  - {line.get('name')}: ${float(line.get('price') or 0):.2f} {cycle}. "
+                    + ("Ready now." if ready else "Our team is setting this up and will email you within one business day."))
+    site = SITE_URL
+    mailer.send(o["email"], f"Your Hostral order {o['id']}",
+                "\n".join([f"Hello {o.get('business') or ''},", "", "Thank you. We have your payment and your order:", ""]
+                           + rows
+                           + ["", f"Total today: ${float(o.get('total') or 0):.2f} (GST included)", "",
+                              f"See your services, invoices and card any time: {site} then My account.",
+                              "Sign in with this email address; we send you a code, there is no password.",
+                              "", "Questions? Reply to this email. A person reads it.", "", "Hostral"]))
 
 
 def _tell_owner(order_id: str, payment_ref: str | None, crashed: str | None = None) -> None:
@@ -526,6 +610,11 @@ def _tell_owner(order_id: str, payment_ref: str | None, crashed: str | None = No
     not. Without this a paid order for something made by hand sits unseen."""
     try:
         o = order_pipeline.get_order(order_id) or {}
+        try:
+            if o.get("email"):
+                _confirm_to_customer(o)
+        except Exception:
+            log.exception("could not send the order confirmation for %s", order_id)
         done = {r.get("name"): r for r in o.get("results", [])}
         rows = []
         for line in o.get("lines", []):

@@ -252,10 +252,10 @@ def _set_renewals(priced: list[dict[str, Any]]) -> None:
         else:
             line["renews"] = None
     if {"month", "year"} <= {line["renews"] for line in priced}:
-        for line in priced:
-            if line["renews"] == "year":
-                line["renews"] = None
-                line["renewal_by_hand"] = True
+        # One subscription renews on one date. Rather than charge the yearly
+        # part once and chase it by hand next year, keep them as two orders.
+        raise OrderError("Please order monthly services (hosting, mailboxes, storage) and yearly ones "
+                         "(domains, certificates) separately, so each renews on its own date.")
 
 
 def find_by_subscription(subscription_id: str | None) -> dict[str, Any] | None:
