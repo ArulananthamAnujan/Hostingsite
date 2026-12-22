@@ -286,7 +286,17 @@ class Synergy:
         `pricing` is Synergy's own `command` field: create, transfer,
         renew or restore. It is named differently here so it cannot
         collide with the SOAP command being called."""
-        result = self.call("checkDomain", domainName=domain, command=pricing, years=years)
+        try:
+            result = self.call("checkDomain", domainName=domain, command=pricing, years=years)
+        except SynergyError as exc:
+            # A taken name comes back as a non-OK status (UNAVAILABLE), which
+            # call() raises on. That is an answer, not a failure. Anything that
+            # means "could not ask" still raises.
+            if exc.status == "NETWORK" or exc.status.startswith(("HTTP_", "ERR_LOGIN", "ERR_AUTH")) \
+                    or exc.status in ("NO_STATUS",):
+                raise
+            return {"domain": domain, "available": False, "cost": 0.0, "premium": False,
+                    "status": exc.status}
         return {
             "domain": domain,
             "available": str(result.get("status", "")).upper() == "AVAILABLE",

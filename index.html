@@ -991,18 +991,40 @@ function renderSlider(){
   $("srate").textContent = gbs(v)+" at "+money(r.rate)+" per GB ("+r.label+")";
   $("sbar").style.width = (v/6000*100)+"%";
 }
+function domainRow(full,t,state){
+  var right;
+  if (state===true) right = "<span class=\"tag ok\">Available</span><span class=\"mono sm\" style=\"min-width:92px\">"+money(t.price)+"/yr</span>"
+      + (t.au?"<span class=\"sm muted\">ABN required</span>":"<span class=\"sm muted\">No eligibility check</span>")
+      + "<button class=\"btn btn-p s\" onclick=\"orderDomain('"+esc(full)+"',"+t.price+","+t.au+")\">Add</button>";
+  else if (state===false) right = "<span class=\"tag bad\">Taken</span><span class=\"sm muted\">Already registered. Try another name or extension</span>";
+  else if (state==="wait") right = "<span class=\"sm muted\">Checking\u2026</span>";
+  else right = "<span class=\"sm muted\">Could not check just now. Try again in a minute</span>";
+  return "<div class=\"drow\"><span class=\"dn\">"+esc(full)+"</span>"+right+"</div>";
+}
+var domSeq=0;
 function searchDomain(){
-  var q=($("dq").value||"").toLowerCase().replace(/[^a-z0-9-]/g,"");
+  var q=($("dq").value||"").toLowerCase().replace(/[^a-z0-9-]/g,"").replace(/^-+|-+$/g,"");
   if (!q){ $("dres").innerHTML=""; return; }
+  if (BACKEND){
+    /* Live answer from the registry. Nothing is shown as available on a guess. */
+    var seq=++domSeq;
+    $("dres").innerHTML = TLDS.map(function(t){ return domainRow(q+t.tld,t,"wait"); }).join("");
+    fetch(BACKEND+"/domains/check?name="+encodeURIComponent(q)).then(function(r){ return r.json(); }).then(function(d){
+      if (seq!==domSeq) return;
+      var by={}; (d.results||[]).forEach(function(r){ by[r.tld]=r.available; });
+      $("dres").innerHTML = TLDS.map(function(t){
+        var a=by[t.tld]; return domainRow(q+t.tld,t,(a===true||a===false)?a:"err");
+      }).join("");
+    }).catch(function(){
+      if (seq!==domSeq) return;
+      $("dres").innerHTML = TLDS.map(function(t){ return domainRow(q+t.tld,t,"err"); }).join("");
+    });
+    return;
+  }
   var owned={}; DATA.services.forEach(function(s){ if (s.type==="domain") owned[String(s.name).toLowerCase()]=true; });
   $("dres").innerHTML = TLDS.map(function(t){
     var full=q+t.tld, taken=(TAKEN.indexOf(q)>-1 && t.tld!==".org.au") || owned[full];
-    return "<div class=\"drow\"><span class=\"dn\">"+esc(full)+"</span>"
-      + (taken ? "<span class=\"tag bad\">Taken</span><span class=\"sm muted\">Try another name or extension</span>"
-               : "<span class=\"tag ok\">Available</span><span class=\"mono sm\" style=\"min-width:92px\">"+money(t.price)+"/yr</span>"
-                 + (t.au?"<span class=\"sm muted\">ABN required</span>":"<span class=\"sm muted\">No eligibility check</span>")
-                 + "<button class=\"btn btn-p s\" onclick=\"orderDomain('"+esc(full)+"',"+t.price+","+t.au+")\">Add</button>")
-      + "</div>";
+    return domainRow(full,t,!taken);
   }).join("");
 }
 

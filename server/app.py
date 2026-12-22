@@ -283,6 +283,7 @@ def terminate():
 # supplier. /orders is the one route a customer's browser reaches, so it is
 # rate limited and takes no authentication; everything else stays signed.
 
+import catalogue
 import orders as order_pipeline
 from orders import OrderError
 from payments import PaymentError, Stripe, paid_order_id
@@ -302,7 +303,7 @@ ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
 @app.after_request
 def cors(reply):
     origin = request.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS and request.path.startswith("/orders") \
+    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
         reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
@@ -330,13 +331,71 @@ def _b2_for_orders(order_id: str, quota_gb: int) -> dict:
             "key_id": tenant.key_id, "quota_gb": tenant.quota_gb}
 
 
+def _client_ip() -> str:
+    """The visitor's address. nginx sits in front, so remote_addr is always
+    127.0.0.1; the real address is in the header nginx sets."""
+    return (request.headers.get("X-Real-IP")
+            or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+            or request.remote_addr or "unknown")
+
+
+_domain_cache: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/domains/check")
+def domain_check():
+    """Is this name free, in each extension we sell? Asked of the registry
+    live: the site must never call a name available on a guess."""
+    import re as _re, time as _time
+    from concurrent.futures import ThreadPoolExecutor
+    name = _re.sub(r"[^a-z0-9-]", "", str(request.args.get("name", "")).lower()).strip("-")
+    if not (2 <= len(name) <= 63):
+        return jsonify(error="enter a name of 2 to 63 letters, digits or hyphens"), 400
+    now = _time.time()
+    hit = _domain_cache.get(name)
+    if hit and now - hit[0] < 120:
+        return jsonify(hit[1])
+    if _rate_limited("dom:" + _client_ip(), limit=30, window=300):
+        return jsonify(error="too many searches; try again in a few minutes"), 429
+    synergy = Synergy.from_env()
+
+    def one(tld: str) -> dict:
+        full = name + tld
+        try:
+            return {"domain": full, "tld": tld, "available": bool(synergy.check_domain(full)["available"])}
+        except Exception as exc:  # could not ask: say so, never guess
+            log.warning("domain check failed for %s: %s", full, exc)
+            return {"domain": full, "tld": tld, "available": None}
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(one, list(catalogue.TLDS.keys())))
+    out = {"name": name, "results": results}
+    if all(r["available"] is not None for r in results):
+        if len(_domain_cache) > 2000:
+            _domain_cache.clear()
+        _domain_cache[name] = (now, out)
+    return jsonify(out)
+
+
 @app.post("/orders")
 def place_order():
     """Price an order and return a Stripe payment page. Nothing is built
     here: the customer has not paid yet."""
-    if _rate_limited(request.remote_addr or "unknown"):
+    if _rate_limited(_client_ip()):
         return jsonify(error="too many orders from this address; try again shortly"), 429
     d = body()
+    # Never take money for a name that is already registered.
+    for line in (d.get("lines") or []):
+        if isinstance(line, dict) and str(line.get("type", "")).lower() == "domain" and line.get("domain"):
+            name = str(line["domain"]).lower().strip()
+            try:
+                free = Synergy.from_env().check_domain(name)["available"]
+            except SynergyError:
+                log.exception("could not check %s before payment", name)
+                return jsonify(error="we could not check that domain just now; please try again in a minute"), 503
+            if not free:
+                return jsonify(error=f"{name} is already registered. Choose another name, "
+                                     "or order hosting on its own if the domain is yours."), 409
     try:
         result = order_pipeline.create_order(
             email=str(d.get("email") or ""),
