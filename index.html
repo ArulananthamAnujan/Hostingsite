@@ -649,6 +649,10 @@ var AU_ENTITY_TYPES = ["Company","Sole Trader","Registered Business","Partnershi
    but does not send them anywhere: the admin area provisions them by hand.
    Set it in Admin -> Infrastructure once the server is up. */
 var BACKEND = "";
+/* The signed-in customer. Declared here, ahead of start-up, because the
+   page draws its header (Sign in / My account) as it boots. */
+var ACCT={token:"",email:"",name:"",portal:"",data:null};
+try{ ACCT.token=localStorage.getItem("hostral_acct")||""; ACCT.email=localStorage.getItem("hostral_email")||""; }catch(e){}
 var PUBLIC_API = ((document.querySelector('meta[name="hostral-api"]')||{}).content||"").replace(/\/+$/,"");
 var PUBLIC = !!PUBLIC_API;
 function rateFor(g){ for (var i=0;i<RATECARD.length;i++) if (g<=RATECARD[i].upTo) return RATECARD[i]; return RATECARD[3]; }
@@ -1217,8 +1221,6 @@ async function sendToBackend(lines, err, btn){
    being built and keep checking until the server says it is finished. */
 /* Customer accounts: Create account, Sign in, Sign out, Forgot password.
    The password goes to our server over HTTPS and is never kept in the page. */
-var ACCT={token:"",email:"",name:"",portal:"",data:null};
-try{ ACCT.token=localStorage.getItem("hostral_acct")||""; ACCT.email=localStorage.getItem("hostral_email")||""; }catch(e){}
 function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",ACCT.token); localStorage.setItem("hostral_email",ACCT.email||""); } else { localStorage.removeItem("hostral_acct"); } }catch(e){} }
 function authBar(){
   var b=$("authbar"); if (!b || !BACKEND) return; b.style.display="";
