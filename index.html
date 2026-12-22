@@ -396,7 +396,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   <div class="hero" id="sec-top">
     <div class="wrap hgrid">
       <div>
-        <span class="chip"><span class="pulse"></span> Australian servers · Melbourne support</span>
+        <span class="chip"><span class="pulse"></span> Australian hosting · Melbourne support</span>
         <h1>Hosting that someone<br><em>actually answers for.</em></h1>
         <p class="lede">Managed WordPress hosting, .au domains and backup storage for small business. We move your site across free, then look after it like it's ours.</p>
         <div class="hcta">
@@ -663,7 +663,7 @@ var WHY = [
   ["shield","Backups that get restored","Daily copies to a second provider on another network, kept 30 days. We run a test restore every month whether or not anything is broken."],
   ["bolt","Built for WordPress","LiteSpeed, object cache and per-site resource limits, so one busy site can never slow down another on the same server."],
   ["lock","Free SSL, renewed forever","Certificates issued and renewed automatically. You will never get the expiry email at 2am."],
-  ["pin","Australian servers","Sydney and Melbourne data centres. Your customers get local latency and your data stays onshore."],
+  ["pin","Australian hosting","Websites and mailboxes run in Australian data centres, so your customers get local speed. Drive files are stored encrypted in the United States."],
   ["chat","A person, not a queue","Weekdays 8am–6pm, answered in Melbourne. Out of hours is for outages, and we say so rather than promising 24/7 we cannot staff."],
   ["move","We do the migration","Send the logins. We copy, test on a private link, and cut over at a time that suits you."]
 ];
@@ -822,9 +822,9 @@ function goLocal(m){ MODE="local"; clearTimeout(bootTimer); loadLocal(); if (m) 
     clearTimeout(bootTimer); MODE="local"; BACKEND=PUBLIC_API; CAN_WRITE=true;
     document.body.classList.add("public");
     DATA.products=[
-      {id:"d100", name:"Drive 100 GB", gb:100, price:9,  blurb:"Files you reach from any browser or phone, signed in with your email address. Enough for documents and photos."},
-      {id:"d500", name:"Drive 500 GB", gb:500, price:20, blurb:"The usual size for a small office. Shared folders, link sharing and version history included."},
-      {id:"d1000",name:"Drive 1 TB",   gb:1000,price:29, blurb:"For practices and studios that keep scans, footage or years of records."}
+      {id:"d100", name:"Drive 100 GB", gb:100, price:9,  blurb:"A shared team space you reach from any browser or phone. Add your staff, each with their own login. Enough for documents and photos. Stored encrypted in US data centres."},
+      {id:"d500", name:"Drive 500 GB", gb:500, price:20, blurb:"The usual size for a small office. A login for each staff member, shared folders, link sharing and version history. Stored encrypted in US data centres."},
+      {id:"d1000",name:"Drive 1 TB",   gb:1000,price:29, blurb:"For practices and studios that keep scans, footage or years of records. A login for each staff member. Stored encrypted in US data centres."}
     ];
     draw(); orderReturn(); accountLink(); return;
   }
