@@ -240,6 +240,54 @@ def profile(email: str) -> dict[str, Any]:
     return {"email": email, "name": row["name"] if row else ""}
 
 
+def rename(email: str, name: Any) -> str:
+    name = " ".join(str(name or "").split())[:80]
+    if not name:
+        raise AccountError("Enter your name.")
+    with _db() as conn:
+        conn.execute("UPDATE account_users SET name = ? WHERE email = ?", (name, email))
+    return name
+
+
+def change_password(email: str, token: Any, current: Any, new: Any) -> None:
+    """Change the password from inside the account. The current password is
+    asked for again, and every other device is signed out; this one stays."""
+    new = _check_password(new)
+    with _db() as conn:
+        row = conn.execute("SELECT pw_hash FROM account_users WHERE email = ?", (email,)).fetchone()
+    if not row or not _password_ok(str(current or ""), row["pw_hash"]):
+        raise AccountError("Your current password is not right.")
+    if str(current) == new:
+        raise AccountError("Choose a password different from your current one.")
+    with _db() as conn:
+        conn.execute("UPDATE account_users SET pw_hash = ?, fails = 0, locked_until = 0 WHERE email = ?",
+                     (_password_hash(new), email))
+        conn.execute("DELETE FROM account_sessions WHERE email = ? AND token_hash != ?",
+                     (email, _hash(str(token or ""))))
+    mailer.send(email, "Your Hostral password was changed",
+                "\n".join(["Hello,", "", "The password on your Hostral account was just changed.", "",
+                           "If that was you, there is nothing to do. If it was not, reset it now at",
+                           f"{_site()} (Sign in, then Forgot password) and reply to this email.", "", "Hostral"]))
+
+
+ORDER_WORDS = {"active": "Paid", "paid": "Paid", "suspended": "Payment overdue", "cancelled": "Cancelled",
+               "partial": "Paid", "fulfilled": "Paid"}
+
+
+def orders(email: str) -> list[dict[str, Any]]:
+    """What this customer has bought, newest first, for the billing page."""
+    out = []
+    for o in _orders_for(email):
+        cycles = {l.get("renews") for l in o["lines"]}
+        out.append({
+            "id": o["id"], "date": str(o.get("created") or "")[:10], "total": o.get("total"),
+            "status": ORDER_WORDS.get(o["state"], "Paid"),
+            "items": [l.get("name") or "" for l in o["lines"]],
+            "billing": "monthly" if "month" in cycles else ("yearly" if "year" in cycles else "one-off"),
+        })
+    return out
+
+
 def sign_out(token: Any) -> None:
     with _db() as conn:
         conn.execute("DELETE FROM account_sessions WHERE token_hash = ?", (_hash(str(token or "")),))
@@ -321,7 +369,11 @@ def team(email: str, order_id: Any) -> dict[str, Any]:
         members = Drive.from_env().team_members(t["group"])
     except DriveError as exc:
         raise AccountError("We could not read your team just now. Try again shortly.") from exc
-    return {"folder": t.get("folder"), "quota_gb": t.get("quota_gb"), "url": t.get("url"),
+    try:
+        used_gb = Drive.from_env().team_used_gb(int(t.get("folder_id") or 0))
+    except (DriveError, ValueError, TypeError):
+        used_gb = None            # the page still works without the usage figure
+    return {"folder": t.get("folder"), "quota_gb": t.get("quota_gb"), "url": t.get("url"), "used_gb": used_gb,
             "admin": t.get("admin"), "members": [{"login": m, "admin": m == t.get("admin")} for m in members]}
 
 

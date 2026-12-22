@@ -240,6 +240,11 @@ class Drive:
     def resize_team(self, folder_id: int, quota_gb: int) -> None:
         self._folders("POST", f"/{folder_id}/quota", {"quota": quota_gb * 1024 ** 3})
 
+    def team_used_gb(self, folder_id: int) -> float:
+        data = self._folders("GET", f"/{folder_id}")
+        size = int((data or {}).get("size") or 0) if isinstance(data, dict) else 0
+        return round(size / 1024 ** 3, 2)
+
     def suspend_team(self, group: str) -> list[str]:
         """Non-payment: every login in the team is switched off, files kept."""
         off = []

@@ -56,5 +56,28 @@ stored = sqlite3.connect(DB).execute("SELECT pw_hash FROM account_users").fetcho
 check("only a salted hash of the password is stored", stored.startswith("scrypt$") and "brand new" not in stored)
 check("no email ever contains a password", not any("brand new pass" in m["body"] or "correct horse" in m["body"] for m in mailer.SENT))
 
+# settings: name and password changed from inside the account
+accounts.register("set@example.com", "first settings pass 1", "Old Name")
+accounts.verify(accounts._link("set@example.com", "verify").split("=")[-1])
+here = accounts.sign_in("set@example.com", "first settings pass 1")
+other = accounts.sign_in("set@example.com", "first settings pass 1")
+check("the name can be changed", accounts.rename("set@example.com", "  New   Name ") == "New Name"
+      and accounts.profile("set@example.com")["name"] == "New Name")
+refuses("an empty name is refused", lambda: accounts.rename("set@example.com", " "), "name")
+refuses("changing the password needs the current one",
+        lambda: accounts.change_password("set@example.com", here, "wrong guess 123", "second settings pass 2"), "current password")
+refuses("the new password must be different",
+        lambda: accounts.change_password("set@example.com", here, "first settings pass 1", "first settings pass 1"), "different")
+refuses("a weak new password is refused",
+        lambda: accounts.change_password("set@example.com", here, "first settings pass 1", "short"), "at least")
+accounts.change_password("set@example.com", here, "first settings pass 1", "second settings pass 2")
+check("this device stays signed in after a password change", accounts.who(here) == "set@example.com")
+refuses("other devices are signed out by a password change", lambda: accounts.who(other), "sign in again")
+refuses("the old password no longer works", lambda: accounts.sign_in("set@example.com", "first settings pass 1"), "")
+check("the new password works", bool(accounts.sign_in("set@example.com", "second settings pass 2")))
+check("the customer is told by email that the password changed",
+      any(m["to"] == "set@example.com" and "password was changed" in m["subject"] for m in mailer.SENT))
+check("a customer with no orders has an empty history", accounts.orders("set@example.com") == [])
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -360,6 +360,119 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   footer .fg{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}html{scroll-behavior:auto}}
+/* ---------- account: sign-in pages and the dashboard ---------- */
+body.inapp{overflow:hidden}
+.app{position:fixed;inset:0;z-index:66;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.app[hidden]{display:none}
+.app a{color:var(--blue);font-weight:600}
+.app a.btn-p,.app a.btn-m{color:#fff}.app a.btn-o{color:var(--text)}
+.app .logo,.app a.logo{color:#fff;font-weight:800}
+.note{font-size:14px;margin:12px 0;padding:10px 14px;border-radius:10px}
+.note.good{background:#E3F8F1;color:#0A6B50}
+.note.bad{background:#FDECEB;color:#9C2F2A}
+
+.au{min-height:100%;display:grid;grid-template-columns:minmax(320px,5fr) 7fr}
+.au-side{background:var(--navy);color:#fff;padding:36px 44px;display:flex;flex-direction:column;
+  background-image:radial-gradient(900px 500px at -10% 110%,rgba(47,107,255,.35),transparent 60%),radial-gradient(600px 400px at 110% -10%,rgba(18,217,160,.16),transparent 60%)}
+.au-pitch{margin:auto 0;max-width:400px}
+.au-pitch h2{font-size:clamp(26px,2.6vw,34px);line-height:1.15;margin-bottom:26px}
+.au-pitch ul{list-style:none;margin:0;padding:0}
+.au-pitch li{padding:14px 0 14px 30px;border-top:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.82);font-size:15.5px;position:relative}
+.au-pitch li:before{content:"";position:absolute;left:2px;top:21px;width:13px;height:7px;border-left:2px solid var(--mint);border-bottom:2px solid var(--mint);transform:rotate(-45deg)}
+.au-foot{color:rgba(255,255,255,.55);font-size:13.5px;margin:0}
+.au-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px}
+.au-card{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:36px 34px 30px;box-shadow:var(--sh)}
+.au-card h1{font-size:28px;margin-bottom:6px}
+.au-sub{color:var(--muted);font-size:15px;margin:0 0 22px}
+.au-card #au_b{margin-top:20px}
+.au-row{font-size:14px;margin:-4px 0 4px;text-align:right}
+.au-alt{font-size:14px;color:var(--muted);text-align:center;margin:16px 0 0}
+.au-back{margin-top:22px;color:var(--muted)}
+.app .au-logo{display:none;color:var(--text);margin-bottom:22px}
+
+.ds{min-height:100%;display:grid;grid-template-columns:256px 1fr}
+.ds-side{background:var(--navy);color:#fff;padding:24px 16px 20px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh}
+.ds-side .logo{padding:2px 10px 22px}
+.ds-nav{display:flex;flex-direction:column;gap:2px}
+.app .ds-nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.7);font-size:14.5px;font-weight:500;transition:.12s}
+.ds-nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.app .ds-nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
+.ds-nav svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ds-user{margin-top:auto;border-top:1px solid rgba(255,255,255,.1);padding:16px 10px 0}
+.ds-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-mail{color:rgba(255,255,255,.55);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:12px}
+.ds-user button{display:block;background:none;border:0;color:rgba(255,255,255,.7);font-size:13.5px;padding:5px 0}
+.ds-user button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
+.ds-main{min-width:0;padding:34px 40px 60px;max-width:1120px}
+.ds-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.ds-top h1{font-size:28px}
+.pn{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 26px;margin-bottom:18px}
+.pn.flush{padding:0;overflow:hidden}
+.pn.quiet{background:transparent}
+.pn.row{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.pn.row > div{flex:1;min-width:240px}
+.pn.alert{background:#FFF6F5;border-color:#F6CFCD;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14.5px}
+.pn.empty{text-align:center;padding:56px 26px}
+.pn.empty p{max-width:460px;margin:10px auto 22px}
+.pn h3{margin-bottom:4px}
+.pn > p.muted{font-size:14.5px;margin:4px 0 18px}
+.pn-h{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.pn-h.pad,.pad{padding-left:26px;padding-right:26px}.pn-h.pad{padding-top:22px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:18px}
+.sum div{padding:20px 26px;border-left:1px solid var(--line)}
+.sum div:first-child{border-left:0}
+.sum span{display:block;color:var(--muted);font-size:13.5px}
+.sum b{font-family:var(--h);font-size:26px;letter-spacing:-0.02em}
+.cols{display:grid;grid-template-columns:3fr 2fr;gap:18px;align-items:start}
+.cols .pn{margin-bottom:0}
+.li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--line-2)}
+.li-t{font-weight:600;font-size:15px}
+.li-s{color:var(--muted);font-size:13.5px}
+.app .todo a{display:block;padding:13px 0;border-top:1px solid var(--line-2);color:var(--text)}
+.todo a b{display:block;font-size:15px}
+.todo a span{color:var(--muted);font-size:13.5px;font-weight:400}
+.todo a:hover b{color:var(--blue)}
+.sv{display:flex;justify-content:space-between;gap:20px;padding:20px 26px;border-top:1px solid var(--line-2);flex-wrap:wrap}
+.sv:first-child{border-top:0}
+.sv-name{font-family:var(--h);font-weight:700;font-size:17px}
+.sv-dom{font-size:13.5px;color:var(--text);margin-top:2px}
+.sv-meta{color:var(--muted);font-size:13.5px;margin-top:4px}
+.sv-side{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.sv-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.tw{overflow-x:auto}
+.tb{width:100%;border-collapse:collapse;font-size:14.5px}
+.tb th{text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);padding:10px 26px;background:#F8FAFD;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td{padding:14px 26px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.tb tr:last-child td{border-bottom:0}
+.tb .r{text-align:right}
+.tb .ref{color:var(--faint);font-size:12px;margin-top:2px}
+.pn:not(.flush) .tw{margin:0 -26px}
+.use{margin:0 0 18px}.use .li-s{margin-top:7px}
+.add{display:flex;gap:12px;align-items:flex-end;margin-top:20px;flex-wrap:wrap}
+.add .f{flex:1;min-width:230px;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
+
+@media (max-width:900px){
+  .au{grid-template-columns:1fr}.au-side{display:none}.app .au-logo{display:flex}
+  .au-main{justify-content:flex-start;padding-top:32px}
+  .ds{grid-template-columns:1fr;display:block}
+  .ds-side{position:static;height:auto;padding:14px 14px 0}
+  .ds-side .logo{padding:0 4px 12px}
+  .ds-nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:10px;scrollbar-width:none}
+  .ds-nav::-webkit-scrollbar{display:none}
+  .app .ds-nav a{white-space:nowrap;padding:8px 12px;font-size:14px}.ds-nav svg{display:none}
+  .ds-user{margin:0;padding:10px 4px 12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .ds-name{display:none}.ds-mail{margin:0;flex:1;min-width:120px}
+  .ds-main{padding:22px 16px 48px}
+  .ds-top h1{font-size:24px}
+  .cols,.grid2,.grid3{grid-template-columns:1fr}
+  .cols .pn{margin-bottom:0}
+  .sum{grid-template-columns:1fr}.sum div{border-left:0;border-top:1px solid var(--line);padding:14px 20px}.sum div:first-child{border-top:0}
+  .pn{padding:20px 18px}.sv{padding:18px}.sv-side{align-items:flex-start}.sv-acts{justify-content:flex-start}
+  .tb th,.tb td{padding-left:18px;padding-right:18px}.pn:not(.flush) .tw{margin:0 -18px}
+  .pn-h.pad,.pad{padding-left:18px;padding-right:18px}
+}
 </style>
 </head>
 <body>
@@ -574,6 +687,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   </div>
 </footer>
 
+<div class="app" id="app" hidden></div>
 <div class="scrim" id="scrim" onclick="closeDrawer()"></div>
 <aside class="drw" id="drw" aria-hidden="true" role="dialog" aria-label="Order">
   <div class="dh"><h3 id="drwtitle">Order</h3><button class="x" onclick="closeDrawer()" aria-label="Close">×</button></div>
@@ -1223,42 +1337,82 @@ async function sendToBackend(lines, err, btn){
 /* Customer accounts: Create account, Sign in, Sign out, Forgot password.
    The password goes to our server over HTTPS and is never kept in the page. */
 function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",ACCT.token); localStorage.setItem("hostral_email",ACCT.email||""); } else { localStorage.removeItem("hostral_acct"); } }catch(e){} }
+/* ---------------------------------------------------------------------------
+   Customer accounts. Signing in and the account itself are full pages, not a
+   panel over the shop: #/signin, #/signup, #/forgot, then #/account/<page>.
+   --------------------------------------------------------------------------- */
+var LOGO='<span class="dot"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="16" y="15" width="7" height="34" rx="3.5"/><rect x="41" y="15" width="7" height="34" rx="3.5"/><rect x="16" y="38" width="32" height="7" rx="3.5"/></g></svg></span> Hostral';
+var APP={page:"overview",about:"",confirm:null};
+var NAV=[["overview","Overview","M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-16v5h6V4h-6z"],
+         ["services","Services","M4 6h16v4H4V6zm0 8h16v4H4v-4zm3-6.5h.01M7 16h.01"],
+         ["drive","Drive team","M9 11a3 3 0 100-6 3 3 0 000 6zm-6 8v-1a5 5 0 0110 0v1m3-8a3 3 0 100-6m5 14v-1a5 5 0 00-4-4.900"],
+         ["billing","Billing","M3 6h18v12H3V6zm0 4h18M7 15h4"],
+         ["support","Support","M4 5h16v11H9l-5 4V5zm5 5h6m-6 3h4"],
+         ["settings","Account settings","M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8v-1a7 7 0 0114 0v1"]];
+
 function authBar(){
   var b=$("authbar"); if (!b || !BACKEND) return; b.style.display="";
   b.innerHTML = ACCT.token
-    ? "<span class=\"who\">"+esc(ACCT.email)+"</span><button onclick=\"openAccount()\">My account</button><button onclick=\"acctOut()\">Sign out</button>"
+    ? "<span class=\"who\">"+esc(ACCT.email)+"</span><button class=\"solid\" onclick=\"openAccount()\">My account</button><button onclick=\"acctOut()\">Sign out</button>"
     : "<button onclick=\"openAccount('in')\">Sign in</button><button class=\"solid\" onclick=\"openAccount('up')\">Create account</button>";
 }
-function accountLink(){
-  authBar();
-  var q=new URLSearchParams(location.search), v=q.get("verify"), r=q.get("reset");
-  if (v){ history.replaceState(null,"",location.pathname); acctOpen("Your account"); $("drwbody").innerHTML="<p class=\"sm muted\">Confirming your email address\u2026</p>"; $("drwfoot").innerHTML="";
-    acctApi("/account/verify","POST",{token:v}).then(function(x){
-      if (!x.ok){ acctIn(); acctMsg(x.j.error||"That link did not work.",true); return; }
-      ACCT.token=x.j.token; acctKeep(); acctLoad("Your email address is confirmed. Welcome to Hostral.");
-    }).catch(function(){ acctIn(); acctMsg("Could not reach us. Try the link again.",true); });
-  } else if (r){ history.replaceState(null,"",location.pathname); acctOpen("Choose a new password"); acctReset(r); }
-}
+function openAccount(mode){ var h = ACCT.token ? "#/account" : (mode==="up" ? "#/signup" : "#/signin"); if (location.hash===h) route(); else location.hash=h; }
 function acctApi(path,method,bodyObj){
   var h={"Content-Type":"application/json"}; if (ACCT.token) h.Authorization="Bearer "+ACCT.token;
   return fetch(BACKEND+path,{method:method||"GET",headers:h,body:bodyObj?JSON.stringify(bodyObj):undefined})
     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); });
 }
-function acctOpen(title){ cart={kind:"account",payload:{}}; $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false"); $("drwtitle").textContent=title; }
-function openAccount(mode){ if (ACCT.token){ acctOpen("My account"); acctLoad(); } else if (mode==="up") acctUp(); else acctIn(); }
-function acctMsg(t,bad){ var e=$("amsg"); if (e) e.innerHTML = t ? "<p class=\""+(bad?"err":"hint")+"\" style=\"font-size:13.5px\">"+esc(t)+"</p>" : ""; }
+function appShow(html){ var a=$("app"); a.innerHTML=html; a.hidden=false; document.body.classList.add("inapp"); a.scrollTop=0; }
+function appHide(){ var a=$("app"); if (!a) return; a.hidden=true; a.innerHTML=""; document.body.classList.remove("inapp"); }
+function leaveApp(section){ history.replaceState(null,"",location.pathname); appHide(); go("site",section||"top"); }
+function msg(id,t,bad){ var e=$(id||"amsg"); if (e) e.innerHTML = t ? "<p class=\"note "+(bad?"bad":"good")+"\">"+esc(t)+"</p>" : ""; }
+function acctMsg(t,bad){ msg("amsg",t,bad); }
+function busy(id,on,label){ var b=$(id||"abtn"); if (!b) return; b.disabled=on; if (label) b.textContent=label; }
+function acctBusy(on,label){ busy("abtn",on,label); }
 function pwField(id,label,auto){ return "<div class=\"f\"><label for=\""+id+"\">"+label+"</label><input id=\""+id+"\" type=\"password\" autocomplete=\""+auto+"\"></div>"; }
 function onEnter(ids,fn){ ids.forEach(function(id){ var e=$(id); if (e) e.addEventListener("keydown",function(ev){ if (ev.key==="Enter") fn(); }); }); }
-function acctBusy(on,label){ var b=$("abtn"); if (!b) return; b.disabled=on; b.textContent=label; }
 
+function route(){
+  var h=location.hash||"";
+  if (h.indexOf("#/")!==0){ if ($("app") && !$("app").hidden) appHide(); return; }
+  if (!BACKEND) return;
+  var p=h.slice(2).split("/");
+  if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } dash(p[1]||"overview"); }
+  else if (p[0]==="signin"||p[0]==="signup"||p[0]==="forgot"){ if (ACCT.token){ location.replace("#/account"); return; } ({signin:acctIn,signup:acctUp,forgot:acctForgot})[p[0]](); }
+  else if (p[0]!=="link") appHide();
+}
+function accountLink(){ authBar(); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
+function accountStart(){
+  $("app").addEventListener("click",appClick);
+  window.addEventListener("hashchange",route);
+  var q=new URLSearchParams(location.search), v=q.get("verify"), r=q.get("reset");
+  if (v){ history.replaceState(null,"",location.pathname+"#/link");
+    authPage("Confirming your email","","<p class=\"sm muted\">One moment\u2026</p>","");
+    acctApi("/account/verify","POST",{token:v}).then(function(x){
+      if (!x.ok){ history.replaceState(null,"",location.pathname+"#/signin"); acctIn(); acctMsg(x.j.error||"That link did not work.",true); return; }
+      ACCT.token=x.j.token; ACCT.data=null; acctKeep(); APP.note="Your email address is confirmed. Welcome to Hostral."; history.replaceState(null,"",location.pathname+"#/account"); route();
+    }).catch(function(){ history.replaceState(null,"",location.pathname+"#/signin"); acctIn(); acctMsg("Could not reach us. Try the link again.",true); });
+  } else if (r){ history.replaceState(null,"",location.pathname+"#/link"); acctReset(r); }
+  else route();
+}
+
+/* ------------------------------------------------------------ sign-in pages */
+function authPage(title,sub,body,foot){
+  appShow("<div class=\"au\"><aside class=\"au-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a>"
+    + "<div class=\"au-pitch\"><h2>One sign-in for everything you run with us.</h2><ul>"
+    + "<li>Your hosting, domains and mailboxes, and whether each one is up</li><li>Your Drive team: add your people, remove the ones who leave</li><li>Invoices, card details and plan changes</li></ul></div>"
+    + "<p class=\"au-foot\">Stuck? Use the contact form on our website and a person replies the same business day.</p></aside>"
+    + "<main class=\"au-main\"><div class=\"au-card\"><a class=\"logo au-logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><h1>"+esc(title)+"</h1>"+(sub?"<p class=\"au-sub\">"+sub+"</p>":"")
+    + "<div id=\"au_b\">"+body+"</div><div id=\"amsg\" role=\"status\"></div><div id=\"au_f\">"+foot+"</div></div>"
+    + "<button class=\"link au-back\" data-act=\"home\">Back to hostral.com.au</button></main></div>");
+}
 function acctIn(){
-  acctOpen("Sign in");
-  $("drwbody").innerHTML=fld("a_email","Email","email","you@yourbusiness.com.au")+pwField("a_pw","Password","current-password")
-    + "<div id=\"amsg\"></div><p class=\"hint\" style=\"font-size:13.5px\"><a href=\"#\" onclick=\"acctForgot();return false\">Forgot password?</a></p>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoIn()\">Sign in</button>"
-    + "<p class=\"xs muted\" style=\"text-align:center;margin-top:12px\">New to Hostral? <a href=\"#\" onclick=\"acctUp();return false\">Create an account</a></p>";
+  authPage("Sign in","Welcome back.",
+    fld("a_email","Email","email","you@yourbusiness.com.au")+pwField("a_pw","Password","current-password")
+      + "<p class=\"au-row\"><a href=\"#/forgot\">Forgot password?</a></p>",
+    "<button class=\"btn btn-p full\" id=\"abtn\" data-act=\"signin\">Sign in</button><p class=\"au-alt\">New to Hostral? <a href=\"#/signup\">Create an account</a></p>");
   $("a_email").setAttribute("autocomplete","username"); if (ACCT.email) $("a_email").value=ACCT.email;
-  onEnter(["a_email","a_pw"],acctDoIn); setTimeout(function(){ var f=$(ACCT.email?"a_pw":"a_email"); if (f) f.focus(); },80);
+  onEnter(["a_email","a_pw"],acctDoIn); setTimeout(function(){ var f=$(ACCT.email?"a_pw":"a_email"); if (f) f.focus(); },60);
 }
 function acctDoIn(){
   var em=val("a_email").toLowerCase(), pw=$("a_pw").value;
@@ -1267,19 +1421,16 @@ function acctDoIn(){
   acctBusy(true,"Signing in\u2026");
   acctApi("/account/login","POST",{email:em,password:pw}).then(function(x){
     if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Sign in"); return; }
-    ACCT.token=x.j.token; ACCT.email=em; acctKeep(); acctOpen("My account"); acctLoad();
+    ACCT.token=x.j.token; ACCT.email=em; ACCT.data=null; acctKeep(); authBar(); location.hash="#/account";
   }).catch(function(){ acctMsg("Could not reach us. Check your connection and try again.",true); acctBusy(false,"Sign in"); });
 }
 function acctUp(){
-  acctOpen("Create account");
-  $("drwbody").innerHTML="<p class=\"sm muted\">One account for your hosting, domains, mailboxes and invoices. Use the email address you order with.</p>"
-    + fld("a_name","Your name","text")+fld("a_email","Email","email","you@yourbusiness.com.au")
-    + pwField("a_pw","Password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm password","new-password")
-    + "<div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoUp()\">Create account</button>"
-    + "<p class=\"xs muted\" style=\"text-align:center;margin-top:12px\">Already have one? <a href=\"#\" onclick=\"acctIn();return false\">Sign in</a></p>";
+  authPage("Create your account","Use the email address you order with, so your services appear here.",
+    fld("a_name","Your name","text")+fld("a_email","Email","email","you@yourbusiness.com.au")
+      + pwField("a_pw","Password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm password","new-password"),
+    "<button class=\"btn btn-p full\" id=\"abtn\" data-act=\"signup\">Create account</button><p class=\"au-alt\">Already have one? <a href=\"#/signin\">Sign in</a></p>");
   $("a_email").setAttribute("autocomplete","username"); $("a_name").setAttribute("autocomplete","name");
-  onEnter(["a_name","a_email","a_pw","a_pw2"],acctDoUp); setTimeout(function(){ if ($("a_name")) $("a_name").focus(); },80);
+  onEnter(["a_name","a_email","a_pw","a_pw2"],acctDoUp); setTimeout(function(){ if ($("a_name")) $("a_name").focus(); },60);
 }
 function acctDoUp(){
   var nm=val("a_name"), em=val("a_email").toLowerCase(), pw=$("a_pw").value, pw2=$("a_pw2").value;
@@ -1291,15 +1442,14 @@ function acctDoUp(){
   acctApi("/account/register","POST",{name:nm,email:em,password:pw}).then(function(x){
     if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Create account"); return; }
     ACCT.email=em; try{ localStorage.setItem("hostral_email",em); }catch(e){}
-    $("drwtitle").textContent="Check your email";
-    $("drwbody").innerHTML="<p class=\"sm\">We have sent a confirmation link to <b>"+esc(em)+"</b>.</p><p class=\"sm muted\">Open it to finish creating your account. The link works for one hour. If nothing arrives in a few minutes, check your spam folder.</p>";
-    $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctIn()\">Back to sign in</button>";
+    authPage("Check your email","","<p>We have sent a confirmation link to <b>"+esc(em)+"</b>.</p><p class=\"sm muted\">Open it to finish creating your account. The link works for one hour. If nothing arrives in a few minutes, check your spam folder.</p>",
+      "<a class=\"btn btn-o full\" href=\"#/signin\">Back to sign in</a>");
   }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Create account"); });
 }
 function acctForgot(){
-  acctOpen("Forgot password");
-  $("drwbody").innerHTML="<p class=\"sm muted\">Enter your email address and we will send you a link to choose a new password.</p>"+fld("a_email","Email","email","you@yourbusiness.com.au")+"<div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctDoForgot()\">Send reset link</button><button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctIn()\">Back to sign in</button>";
+  authPage("Forgot your password?","Enter your email address and we will send a link to choose a new one.",
+    fld("a_email","Email","email","you@yourbusiness.com.au"),
+    "<button class=\"btn btn-p full\" id=\"abtn\" data-act=\"forgot\">Send reset link</button><p class=\"au-alt\"><a href=\"#/signin\">Back to sign in</a></p>");
   if (ACCT.email) $("a_email").value=ACCT.email; onEnter(["a_email"],acctDoForgot); $("a_email").focus();
 }
 function acctDoForgot(){
@@ -1307,112 +1457,223 @@ function acctDoForgot(){
   acctBusy(true,"Sending\u2026");
   acctApi("/account/forgot","POST",{email:em}).then(function(x){
     if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Send reset link"); return; }
-    $("drwtitle").textContent="Check your email";
-    $("drwbody").innerHTML="<p class=\"sm\">If <b>"+esc(em)+"</b> has a Hostral account, a reset link is on its way.</p><p class=\"sm muted\">It works for one hour. Check your spam folder if it does not arrive.</p>";
-    $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctIn()\">Back to sign in</button>";
+    authPage("Check your email","","<p>If <b>"+esc(em)+"</b> has a Hostral account, a reset link is on its way.</p><p class=\"sm muted\">It works for one hour. Check your spam folder if it does not arrive.</p>",
+      "<a class=\"btn btn-o full\" href=\"#/signin\">Back to sign in</a>");
   }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Send reset link"); });
 }
 function acctReset(token){
-  $("drwbody").innerHTML=pwField("a_pw","New password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm new password","new-password")+"<div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\">Save password and sign in</button>";
-  var go=function(){
+  authPage("Choose a new password","",pwField("a_pw","New password","new-password")+"<p class=\"hint\">At least 10 characters.</p>"+pwField("a_pw2","Confirm new password","new-password"),
+    "<button class=\"btn btn-p full\" id=\"abtn\">Save password and sign in</button>");
+  var save=function(){
     var pw=$("a_pw").value, pw2=$("a_pw2").value;
     if (pw.length<10){ acctMsg("Choose a password of at least 10 characters.",true); return; }
     if (pw!==pw2){ acctMsg("The two passwords do not match.",true); return; }
     acctBusy(true,"Saving\u2026");
     acctApi("/account/reset","POST",{token:token,password:pw}).then(function(x){
       if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Save password and sign in"); return; }
-      ACCT.token=x.j.token; acctKeep(); acctOpen("My account"); acctLoad("Your password is changed.");
+      ACCT.token=x.j.token; ACCT.data=null; acctKeep(); APP.note="Your password is changed."; history.replaceState(null,"",location.pathname+"#/account"); route();
     }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Save password and sign in"); });
   };
-  $("abtn").onclick=go; onEnter(["a_pw","a_pw2"],go); $("a_pw").focus();
+  $("abtn").onclick=save; onEnter(["a_pw","a_pw2"],save); $("a_pw").focus();
 }
-function acctLoad(note){
-  $("drwbody").innerHTML="<p class=\"sm muted\">Loading your services\u2026</p>"; $("drwfoot").innerHTML="";
+function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); leaveApp(); toast("You are signed out."); }
+
+/* ------------------------------------------------------------ the dashboard */
+function dash(page){
+  if (!NAV.some(function(n){ return n[0]===page; })) page="overview";
+  APP.page=page; APP.confirm=null;
+  if (!$("ds_b")){
+    appShow("<div class=\"ds\"><aside class=\"ds-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><nav class=\"ds-nav\" aria-label=\"Account\">"
+      + NAV.map(function(n){ return "<a href=\"#/account/"+n[0]+"\" data-p=\""+n[0]+"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+n[2]+"\"/></svg><span>"+n[1]+"</span></a>"; }).join("")
+      + "</nav><div class=\"ds-user\"><div class=\"ds-name\" id=\"ds_name\"></div><div class=\"ds-mail\" id=\"ds_mail\"></div>"
+      + "<button data-act=\"home\">Back to website</button><button data-act=\"signout\">Sign out</button></div></aside>"
+      + "<div class=\"ds-main\"><header class=\"ds-top\"><h1 id=\"ds_t\"></h1><div id=\"ds_a\" class=\"ds-acts\"></div></header><div id=\"ds_n\" role=\"status\"></div><div class=\"ds-body\" id=\"ds_b\"></div></div></div>");
+  }
+  var label=NAV.filter(function(n){ return n[0]===page; })[0][1];
+  Array.prototype.forEach.call($("app").querySelectorAll(".ds-nav a"),function(a){ var on=a.getAttribute("data-p")===page; a.classList.toggle("on",on); if (on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  $("ds_t").textContent=label; $("ds_a").innerHTML=""; $("ds_n").innerHTML=""; $("app").scrollTop=0;
+  if (!ACCT.data){ $("ds_b").innerHTML="<p class=\"muted\">Loading your account\u2026</p>"; acctLoad(); return; }
+  dashWho(); PAGES[page]();
+  if (APP.note){ msg("ds_n",APP.note); APP.note=""; }
+}
+function dashWho(){ if ($("ds_name")){ $("ds_name").textContent=ACCT.name||"Your account"; $("ds_mail").textContent=ACCT.email; } }
+function acctLoad(){
   acctApi("/account").then(function(x){
-    if (!x.ok){ ACCT.token=""; acctKeep(); authBar(); acctIn(); if (x.status===401) acctMsg(x.j.error||"Please sign in again.",true); return; }
-    ACCT.data=x.j; ACCT.email=x.j.email; ACCT.name=x.j.name||""; ACCT.portal=x.j.portal||""; acctKeep(); authBar(); acctShow(); if (note) acctMsg(note);
-  }).catch(function(){ $("drwbody").innerHTML="<p class=\"err\">Could not load your account. Try again in a moment.</p>"; });
+    if (!x.ok){ ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); location.hash="#/signin"; setTimeout(function(){ if (x.status===401) acctMsg(x.j.error||"Please sign in again.",true); },50); return; }
+    ACCT.data=x.j; ACCT.email=x.j.email; ACCT.name=x.j.name||""; ACCT.portal=x.j.portal||""; acctKeep(); authBar();
+    if ($("ds_b")){ dashWho(); PAGES[APP.page](); if (APP.note){ msg("ds_n",APP.note); APP.note=""; } }
+  }).catch(function(){ if ($("ds_b")) $("ds_b").innerHTML="<div class=\"pn\"><p class=\"note bad\">Could not load your account. Check your connection.</p><button class=\"btn btn-o s\" data-act=\"reload\">Try again</button></div>"; });
 }
-function acctShow(){
-  var sv=(ACCT.data&&ACCT.data.services)||[];
-  var h="<p class=\"sm muted\">"+(ACCT.name?esc(ACCT.name)+" \u00b7 ":"")+esc(ACCT.email)+"</p><div id=\"amsg\"></div>";
-  if (!sv.length) h+="<div class=\"drow\" style=\"display:block\"><b>No services yet</b><div class=\"xs muted\" style=\"margin-top:6px\">Anything you order with "+esc(ACCT.email)+" appears here as soon as it is paid for.</div><button class=\"btn btn-p s\" style=\"margin-top:12px\" onclick=\"closeDrawer();go('site','plans')\">See plans</button></div>";
-  sv.forEach(function(s,i){
-    var bad=/Suspended|Cancelled/.test(s.status), wait=/set up/.test(s.status);
-    h+="<div class=\"drow\" style=\"display:block;margin-bottom:10px\">"
-      + "<div style=\"display:flex;justify-content:space-between;gap:10px;align-items:baseline\"><b>"+esc(s.name)+(s.domain&&s.domain!==s.name?" <span class=\"sm muted\" style=\"font-weight:400\">"+esc(s.domain)+"</span>":"")+"</b>"
-      + "<span class=\"tag "+(bad?"bad":(wait?"":"ok"))+"\">"+esc(s.status)+"</span></div>"
-      + "<div class=\"xs muted\" style=\"margin:6px 0 10px\">"+money(s.price)+(s.renews==="one-off"?", paid once":", billed "+esc(s.renews))+" \u00b7 since "+esc(s.since)+"</div>"
-      + "<div style=\"display:flex;gap:8px;flex-wrap:wrap\">"
-      + (s.links||[]).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
-      + (s.team?"<button class=\"btn btn-p s\" onclick=\"acctTeam('"+esc(s.order_id)+"')\">Manage team</button>":"")
-      + "<button class=\"btn btn-o s\" onclick=\"acctAsk("+i+")\">"+(s.can_change_plan?"Change plan or get help":"Get help with this")+"</button>"
-      + "</div></div>";
-  });
-  $("drwtitle").textContent="My account"; $("drwbody").innerHTML=h;
-  $("drwfoot").innerHTML=(ACCT.portal&&sv.length?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Billing: card, invoices, cancel</a>":"")
-    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctOut()\">Sign out</button>";
+function svcs(){ return (ACCT.data&&ACCT.data.services)||[]; }
+function svcKind(s){ return /Suspended|Cancelled/.test(s.status)?"bad":(/set up/.test(s.status)?"wait":"ok"); }
+function svcBill(s){ return money(s.price)+(s.renews==="one-off"?", paid once":" "+(s.renews==="month"||s.renews==="monthly"?"a month":(s.renews==="year"||s.renews==="yearly"?"a year":esc(s.renews)))); }
+function svcCard(s,i){
+  var k=svcKind(s);
+  return "<div class=\"sv\"><div class=\"sv-main\"><div class=\"sv-name\">"+esc(s.name)+"</div>"
+    + (s.domain&&s.domain!==s.name?"<div class=\"sv-dom mono\">"+esc(s.domain)+"</div>":"")
+    + "<div class=\"sv-meta\">"+svcBill(s)+" \u00b7 since "+esc(s.since)+"</div></div>"
+    + "<div class=\"sv-side\"><span class=\"tag "+(k==="wait"?"":k)+"\">"+esc(s.status)+"</span><div class=\"sv-acts\">"
+    + (s.links||[]).filter(function(l){ return l.url; }).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
+    + (s.team?"<a class=\"btn btn-p s\" href=\"#/account/drive\">Manage team</a>":"")
+    + "<button class=\"btn btn-o s\" data-act=\"help\" data-i=\""+i+"\">"+(s.can_change_plan?"Change plan":"Get help")+"</button></div></div></div>";
 }
+function emptyState(title,text,btn,sec){ return "<div class=\"pn empty\"><h3>"+title+"</h3><p class=\"muted\">"+text+"</p><button class=\"btn btn-p\" data-act=\"shop\" data-s=\""+sec+"\">"+btn+"</button></div>"; }
+
+var PAGES={
+  overview:function(){
+    var sv=svcs(), live=sv.filter(function(s){ return svcKind(s)!=="bad"; }), bad=sv.filter(function(s){ return /Suspended/.test(s.status); });
+    var sum=function(r){ return live.filter(function(s){ return s.renews===r||s.renews===r+"ly"; }).reduce(function(a,s){ return a+num(s.price); },0); };
+    var first=(ACCT.name||"").split(" ")[0];
+    $("ds_t").textContent=first?"Hello, "+first:"Overview";
+    $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Order a service</button>";
+    if (!sv.length){ $("ds_b").innerHTML=emptyState("You have no services yet","Anything you order with "+esc(ACCT.email)+" shows up here as soon as it is paid for.","See plans and pricing","plans"); return; }
+    var h="";
+    if (bad.length) h+="<div class=\"pn alert\"><div><b>Payment is overdue on "+bad.length+(bad.length===1?" service":" services")+".</b> "+esc(bad.map(function(s){ return s.name; }).join(", "))+" "+(bad.length===1?"is":"are")+" suspended until the account is paid. Nothing has been deleted.</div><a class=\"btn btn-o s\" href=\"#/account/billing\">Go to billing</a></div>";
+    h+="<div class=\"sum\"><div><span>Services running</span><b>"+live.length+"</b></div><div><span>Billed each month</span><b>"+money(sum("month"))+"</b></div><div><span>Billed each year</span><b>"+money(sum("year"))+"</b></div></div>";
+    h+="<div class=\"cols\"><section class=\"pn\"><div class=\"pn-h\"><h3>Your services</h3><a class=\"link\" href=\"#/account/services\">View all</a></div>"
+      + sv.slice(0,4).map(function(s){ var k=svcKind(s); return "<div class=\"li\"><div><div class=\"li-t\">"+esc(s.name)+"</div><div class=\"li-s\">"+(s.domain&&s.domain!==s.name?esc(s.domain)+" \u00b7 ":"")+svcBill(s)+"</div></div><span class=\"tag "+(k==="wait"?"":k)+"\">"+esc(s.status)+"</span></div>"; }).join("")
+      + "</section><section class=\"pn\"><div class=\"pn-h\"><h3>Quick actions</h3></div><div class=\"todo\">"
+      + (sv.some(function(s){ return s.team; })?"<a href=\"#/account/drive\"><b>Add people to your Drive</b><span>Give each staff member their own login</span></a>":"")
+      + "<a href=\"#/account/billing\"><b>Update your card or get an invoice</b><span>Payment details and receipts</span></a>"
+      + "<a href=\"#/account/support\"><b>Ask us for help</b><span>Plan changes, moves and questions</span></a>"
+      + "<a href=\"#/account/settings\"><b>Change your password</b><span>And the name on your account</span></a></div></section></div>";
+    $("ds_b").innerHTML=h;
+  },
+  services:function(){
+    var sv=svcs();
+    $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Order a service</button>";
+    $("ds_b").innerHTML = sv.length ? "<div class=\"pn flush\">"+sv.map(svcCard).join("")+"</div>"
+      : emptyState("You have no services yet","Hosting, domains, mailboxes and Drive you buy with "+esc(ACCT.email)+" are listed here.","See plans and pricing","plans");
+  },
+  drive:function(){
+    var sv=svcs(), teams=sv.filter(function(s){ return s.team; }), other=sv.filter(function(s){ return s.type==="storage"&&!s.team; });
+    if (!teams.length && !other.length){ $("ds_b").innerHTML=emptyState("You do not have Hostral Drive yet","Drive is a shared space for your business files. You add your staff, each with their own login, and everyone works from the same folders.","See Drive plans","storage"); return; }
+    $("ds_b").innerHTML = other.map(function(s){ return "<div class=\"pn\"><div class=\"pn-h\"><h3>"+esc(s.name)+"</h3><span class=\"tag "+(svcKind(s)==="bad"?"bad":"")+"\">"+esc(s.status)+"</span></div><p class=\"muted\" style=\"margin:0\">"+(svcKind(s)==="bad"?"This Drive is switched off until the account is paid. Your files are kept.":"Your Drive is being set up. Team management appears here as soon as it is ready.")+"</p></div>"; }).join("")
+      + teams.map(function(s){ return "<section class=\"pn\" id=\"tm_"+esc(s.order_id)+"\"><p class=\"muted\">Loading your team\u2026</p></section>"; }).join("")
+      + (teams.length?"<section class=\"pn quiet\"><h3>How your people get in</h3><p class=\"muted\">Each person you add is emailed a link to choose their own password. After that they sign in at <b>drive.hostral.com.au</b> with their email address, from any browser or phone. Everyone shares the space you bought; adding people never adds cost.</p></section>":"");
+    teams.forEach(function(s){ teamLoad(s.order_id); });
+  },
+  billing:function(){
+    var od=(ACCT.data&&ACCT.data.orders)||[];
+    var h="<section class=\"pn row\"><div><h3>Card, invoices and cancelling</h3><p class=\"muted\" style=\"margin:6px 0 0\">Payments are handled by Stripe. Change your card, download invoices or cancel a subscription in the billing portal. You sign in there with <b>"+esc(ACCT.email)+"</b>.</p></div>"
+      + (ACCT.portal?"<a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\""+esc(ACCT.portal)+"\">Open billing portal</a>":"")+"</section>";
+    h+="<section class=\"pn flush\"><div class=\"pn-h pad\"><h3>Your orders</h3></div>";
+    if (!od.length) h+="<p class=\"muted pad\" style=\"margin:0 0 20px\">No orders yet.</p>";
+    else h+="<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Date</th><th>What you ordered</th><th>Billing</th><th class=\"r\">Amount</th><th>Status</th></tr></thead><tbody>"
+      + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td class=\"mono\">"+esc(o.date)+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref mono\">"+esc(o.id)+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
+      + "</tbody></table></div>";
+    $("ds_b").innerHTML=h+"</section>";
+  },
+  support:function(){
+    var sv=svcs();
+    $("ds_b").innerHTML="<div class=\"cols\"><section class=\"pn\"><h3>Send us a message</h3><p class=\"muted\">A bigger or smaller plan, a site move, a question about a bill. A person reads every message.</p>"
+      + "<div class=\"f\"><label for=\"s_about\">What is it about?</label><select id=\"s_about\"><option value=\"\">A general question</option>"
+      + sv.map(function(s){ return "<option value=\""+esc(s.order_id)+"\""+(APP.about===s.order_id?" selected":"")+">"+esc(s.name)+(s.domain&&s.domain!==s.name?" ("+esc(s.domain)+")":"")+"</option>"; }).join("")+"</select></div>"
+      + "<div class=\"f\"><label for=\"s_msg\">Your message</label><textarea id=\"s_msg\" rows=\"6\"></textarea></div><div id=\"s_n\" role=\"status\"></div>"
+      + "<button class=\"btn btn-p\" id=\"s_btn\" data-act=\"send\">Send message</button></section>"
+      + "<section class=\"pn quiet\"><h3>What happens next</h3><p class=\"muted\">We reply to <b>"+esc(ACCT.email)+"</b> the same business day, Monday to Friday.</p><p class=\"muted\" style=\"margin:0\">If your website or email is down right now, say so in the first line and we will look at it first.</p></section></div>";
+    APP.about="";
+  },
+  settings:function(){
+    $("ds_b").innerHTML="<section class=\"pn\"><h3>Your details</h3><div class=\"grid2\">"+fld("p_name","Name","text")
+      + "<div class=\"f\"><label for=\"p_email\">Email</label><input id=\"p_email\" type=\"email\" disabled><p class=\"hint\">Your services are tied to this address. Ask support to change it.</p></div></div>"
+      + "<div id=\"p_n\" role=\"status\"></div><button class=\"btn btn-p\" id=\"p_btn\" data-act=\"savename\">Save name</button></section>"
+      + "<section class=\"pn\"><h3>Password</h3><p class=\"muted\">Changing it signs you out on every other device.</p><div class=\"grid3\">"+pwField("w_cur","Current password","current-password")+pwField("w_new","New password","new-password")+pwField("w_new2","Confirm new password","new-password")+"</div>"
+      + "<p class=\"hint\" style=\"margin-top:-6px\">At least 10 characters.</p><div id=\"w_n\" role=\"status\"></div><button class=\"btn btn-p\" id=\"w_btn\" data-act=\"savepw\">Change password</button></section>"
+      + "<section class=\"pn row\"><div><h3>Sign out</h3><p class=\"muted\" style=\"margin:6px 0 0\">Ends your sign-in on this device.</p></div><button class=\"btn btn-o\" data-act=\"signout\">Sign out</button></section>";
+    $("p_name").value=ACCT.name||""; $("p_email").value=ACCT.email||""; $("p_name").setAttribute("autocomplete","name");
+  }
+};
+
 /* Drive team: the buyer adds and removes their own people. Each person gets
    their own login; everyone shares the space that was bought. */
-var teamConfirm=null;
-function acctTeam(oid, note, bad){
-  $("drwtitle").textContent="Your Drive team"; $("drwbody").innerHTML="<p class=\"sm muted\">Loading your team\u2026</p>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-g full\" onclick=\"acctShow()\">Back to my account</button>";
+function teamLoad(oid,note,bad){
   acctApi("/account/team/"+encodeURIComponent(oid)).then(function(x){
-    if (!x.ok){ $("drwbody").innerHTML="<p class=\"err\">"+esc(x.j.error||"Could not load your team.")+"</p>"; return; }
-    acctTeamShow(oid,x.j,note,bad);
-  }).catch(function(){ $("drwbody").innerHTML="<p class=\"err\">Could not load your team. Try again in a moment.</p>"; });
+    var box=$("tm_"+oid); if (!box) return;
+    if (!x.ok){ box.innerHTML="<p class=\"note bad\">"+esc(x.j.error||"Could not load your team.")+"</p>"; return; }
+    teamShow(oid,x.j,note,bad);
+  }).catch(function(){ var box=$("tm_"+oid); if (box) box.innerHTML="<p class=\"note bad\">Could not load your team. Try again in a moment.</p>"; });
 }
-function acctTeamShow(oid,t,note,bad){
-  var ms=t.members||[];
-  var h="<p class=\"sm muted\"><b>"+esc(t.folder||"Team files")+"</b> \u00b7 "+gbs(t.quota_gb)+" shared by "+ms.length+(ms.length===1?" person":" people")+". Each person signs in with their own email and password.</p>";
-  ms.forEach(function(m){
-    h+="<div class=\"drow\" style=\"margin-bottom:8px\"><span class=\"dn\" style=\"font-size:14px\">"+esc(m.login)+"</span>"
-      + (m.admin?"<span class=\"tag ok\">Admin</span>":"<button class=\"btn btn-o s\" onclick=\"acctTeamRemove('"+esc(oid)+"','"+esc(m.login)+"')\">Remove</button>")+"</div>";
-  });
-  h+="<div style=\"margin-top:18px;border-top:1px solid var(--line);padding-top:16px\">"+fld("t_email","Add a person by email","email","name@yourbusiness.com.au")
-    + "<p class=\"hint\">They are emailed a link to set their own password. Adding people does not add space; everyone shares the team's "+gbs(t.quota_gb)+".</p>"
-    + "<button class=\"btn btn-p s\" id=\"abtn\" onclick=\"acctTeamAdd('"+esc(oid)+"')\">Add to team</button></div><div id=\"amsg\"></div>";
-  $("drwbody").innerHTML=h;
-  $("drwfoot").innerHTML=(t.url?"<a class=\"btn btn-p full\" target=\"_blank\" rel=\"noopener\" href=\""+esc(t.url)+"\">Open Drive</a>":"")
-    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctShow()\">Back to my account</button>";
-  onEnter(["t_email"],function(){ acctTeamAdd(oid); }); if (note) acctMsg(note,bad);
+function teamShow(oid,t,note,bad){
+  var box=$("tm_"+oid); if (!box) return;
+  var ms=t.members||[], q=num(t.quota_gb), used=t.used_gb==null?null:num(t.used_gb), pct=(used!=null&&q>0)?Math.min(100,Math.round(used/q*100)):0;
+  box.innerHTML="<div class=\"pn-h\"><div><h3>"+esc(t.folder||"Team files")+"</h3><div class=\"li-s\">"+gbs(q)+" shared by "+ms.length+(ms.length===1?" person":" people")+"</div></div>"
+    + (t.url?"<a class=\"btn btn-p s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(t.url)+"\">Open Drive</a>":"")+"</div>"
+    + (used!=null?"<div class=\"use\"><div class=\"meter lt"+(pct>=95?" over":(pct>=80?" warn":""))+"\"><i style=\"width:"+Math.max(pct,1)+"%\"></i></div><div class=\"li-s\">"+gbs(used)+" of "+gbs(q)+" used</div></div>":"")
+    + "<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Person</th><th>Role</th><th class=\"r\"></th></tr></thead><tbody>"
+    + ms.map(function(m){ return "<tr><td class=\"mono\">"+esc(m.login)+"</td><td>"+(m.admin?"<span class=\"tag ok\">Admin</span>":"Member")+"</td><td class=\"r\">"+(m.admin?"":"<button class=\"btn btn-o xs\" data-act=\"trm\" data-o=\""+esc(oid)+"\" data-l=\""+esc(m.login)+"\">"+(APP.confirm===oid+"|"+m.login?"Confirm remove":"Remove")+"</button>")+"</td></tr>"; }).join("")
+    + "</tbody></table></div>"
+    + "<div class=\"add\"><div class=\"f\"><label for=\"t_"+esc(oid)+"\">Add a person by email</label><input id=\"t_"+esc(oid)+"\" type=\"email\" placeholder=\"name@yourbusiness.com.au\" data-enter=\"tadd\" data-o=\""+esc(oid)+"\"></div>"
+    + "<button class=\"btn btn-p\" data-act=\"tadd\" data-o=\""+esc(oid)+"\">Add to team</button></div><div id=\"tn_"+esc(oid)+"\" role=\"status\"></div>";
+  if (note) msg("tn_"+oid,note,bad);
 }
-function acctTeamAdd(oid){
-  var em=val("t_email").toLowerCase(); if (!/.+@.+\..+/.test(em)){ acctMsg("Enter the person's email address.",true); return; }
-  acctBusy(true,"Adding\u2026");
-  acctApi("/account/team/"+encodeURIComponent(oid),"POST",{email:em}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Add to team"); return; }
-    acctTeamShow(oid,x.j.team,x.j.invited?(em+" has been added and emailed a link to set their password."):(em+" already had a Drive login and now has access to this team."));
-  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); acctBusy(false,"Add to team"); });
+
+var ACTS={
+  home:function(){ leaveApp(); },
+  shop:function(el){ leaveApp(el.getAttribute("data-s")); },
+  reload:function(){ acctLoad(); },
+  signout:function(){ acctOut(); },
+  signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot,
+  help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
+  send:function(){
+    var m=val("s_msg"); if (!m){ msg("s_n","Write a line about what you need.",true); return; }
+    busy("s_btn",true,"Sending\u2026");
+    acctApi("/account/request","POST",{order_id:val("s_about"),message:m}).then(function(x){
+      busy("s_btn",false,"Send message");
+      if (!x.ok){ msg("s_n",x.j.error||"That did not send.",true); return; }
+      $("s_msg").value=""; msg("s_n","Sent. We will reply to "+ACCT.email+" the same business day.");
+    }).catch(function(){ busy("s_btn",false,"Send message"); msg("s_n","That did not send. Try again.",true); });
+  },
+  savename:function(){
+    var n=val("p_name"); if (!n){ msg("p_n","Enter your name.",true); return; }
+    busy("p_btn",true,"Saving\u2026");
+    acctApi("/account/profile","POST",{name:n}).then(function(x){
+      busy("p_btn",false,"Save name");
+      if (!x.ok){ msg("p_n",x.j.error||"That did not save.",true); return; }
+      ACCT.name=x.j.name; if (ACCT.data) ACCT.data.name=x.j.name; dashWho(); msg("p_n","Saved.");
+    }).catch(function(){ busy("p_btn",false,"Save name"); msg("p_n","That did not save. Try again.",true); });
+  },
+  savepw:function(){
+    var c=$("w_cur").value, n=$("w_new").value, n2=$("w_new2").value;
+    if (!c){ msg("w_n","Enter your current password.",true); return; }
+    if (n.length<10){ msg("w_n","Choose a new password of at least 10 characters.",true); return; }
+    if (n!==n2){ msg("w_n","The two new passwords do not match.",true); return; }
+    busy("w_btn",true,"Changing\u2026");
+    acctApi("/account/password","POST",{current:c,"new":n}).then(function(x){
+      busy("w_btn",false,"Change password");
+      if (!x.ok){ msg("w_n",x.j.error||"That did not work.",true); return; }
+      $("w_cur").value=$("w_new").value=$("w_new2").value=""; msg("w_n","Your password is changed. Other devices have been signed out.");
+    }).catch(function(){ busy("w_btn",false,"Change password"); msg("w_n","That did not work. Try again.",true); });
+  },
+  tadd:function(el){
+    var oid=el.getAttribute("data-o"), em=val("t_"+oid).toLowerCase();
+    if (!/.+@.+\..+/.test(em)){ msg("tn_"+oid,"Enter the person's email address.",true); return; }
+    msg("tn_"+oid,"Adding "+em+"\u2026");
+    acctApi("/account/team/"+encodeURIComponent(oid),"POST",{email:em}).then(function(x){
+      if (!x.ok){ msg("tn_"+oid,x.j.error||"That did not work.",true); return; }
+      teamShow(oid,x.j.team,x.j.invited?(em+" has been added and emailed a link to set their password."):(em+" already had a Drive login and now has access to this team."));
+    }).catch(function(){ msg("tn_"+oid,"Could not reach us. Try again.",true); });
+  },
+  trm:function(el){
+    var oid=el.getAttribute("data-o"), login=el.getAttribute("data-l"), key=oid+"|"+login;
+    if (APP.confirm!==key){ APP.confirm=key; el.textContent="Confirm remove"; el.classList.add("btn-d"); msg("tn_"+oid,"Remove "+login+"? Their login is switched off and their files stay with the team. Press Confirm remove to go ahead.",true); return; }
+    APP.confirm=null;
+    acctApi("/account/team/"+encodeURIComponent(oid),"DELETE",{login:login}).then(function(x){
+      if (!x.ok){ msg("tn_"+oid,x.j.error||"That did not work.",true); return; }
+      teamShow(oid,x.j,login+" has been removed from the team.");
+    }).catch(function(){ msg("tn_"+oid,"Could not reach us. Try again.",true); });
+  }
+};
+function appClick(ev){
+  var el=ev.target.closest?ev.target.closest("[data-act]"):null; if (!el) return;
+  var fn=ACTS[el.getAttribute("data-act")]; if (!fn) return;
+  if (el.tagName==="A") ev.preventDefault();
+  fn(el);
 }
-function acctTeamRemove(oid,login){
-  if (teamConfirm!==login){ teamConfirm=login; acctMsg("Remove "+login+"? Their login is switched off and their files stay with the team. Press Remove again to confirm.",true); return; }
-  teamConfirm=null;
-  acctApi("/account/team/"+encodeURIComponent(oid),"DELETE",{login:login}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That did not work.",true); return; }
-    acctTeamShow(oid,x.j,login+" has been removed from the team.");
-  }).catch(function(){ acctMsg("Could not reach us. Try again.",true); });
-}
-function acctAsk(i){
-  var s=ACCT.data.services[i];
-  $("drwbody").innerHTML="<p class=\"sm muted\">About <b>"+esc(s.name)+"</b>"+(s.domain?" for "+esc(s.domain):"")+". Tell us what you need: a bigger or smaller plan, a move, a question. We reply the same business day.</p>"
-    + "<div class=\"f\"><label for=\"a_msg\">Your message</label><textarea id=\"a_msg\" rows=\"5\" placeholder=\""+(s.can_change_plan?"Please move me to the Business plan from next month.":"")+"\"></textarea></div><div id=\"amsg\"></div>";
-  $("drwfoot").innerHTML="<button class=\"btn btn-p full\" id=\"abtn\" onclick=\"acctSendReq('"+esc(s.order_id)+"')\">Send</button>"
-    + "<button class=\"btn btn-g full\" style=\"margin-top:8px\" onclick=\"acctShow()\">Back</button>";
-  $("a_msg").focus();
-}
-function acctSendReq(oid){
-  var m=val("a_msg"); if (!m){ acctMsg("Write a line about what you need.",true); return; }
-  acctBusy(true,"Sending\u2026");
-  acctApi("/account/request","POST",{order_id:oid,message:m}).then(function(x){
-    if (!x.ok){ acctMsg(x.j.error||"That did not send.",true); acctBusy(false,"Send"); return; }
-    acctShow(); acctMsg("Sent. We will reply to "+ACCT.email+" the same business day.");
-  }).catch(function(){ acctMsg("That did not send. Try again.",true); acctBusy(false,"Send"); });
-}
-function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); closeDrawer(); toast("You are signed out."); }
+document.addEventListener("keydown",function(ev){
+  if (ev.key!=="Enter" || !ev.target.getAttribute) return;
+  var a=ev.target.getAttribute("data-enter"); if (a && ACTS[a]) ACTS[a](ev.target);
+});
 function orderReturn(){
   var q=new URLSearchParams(location.search), id=q.get("order"), gone=q.get("cancelled");
   if (gone){ toast("Payment cancelled. Nothing was charged."); history.replaceState(null,"",location.pathname); return; }

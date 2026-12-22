@@ -590,7 +590,35 @@ def account_view():
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
     return jsonify(email=email, name=accounts.profile(email)["name"], services=accounts.services(email),
+                   orders=accounts.orders(email),
                    portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+
+
+@app.post("/account/profile")
+def account_profile():
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    try:
+        return jsonify(ok=True, name=accounts.rename(email, body().get("name"))), 200
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.post("/account/password")
+def account_password():
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    if _rate_limited("pw:" + email, limit=8, window=900):
+        return jsonify(error="too many attempts; try again in 15 minutes"), 429
+    try:
+        accounts.change_password(email, _bearer(), body().get("current"), body().get("new"))
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(ok=True), 200
 
 
 @app.post("/account/request")
