@@ -51,7 +51,7 @@ button{font:inherit;cursor:pointer}
 .hide{display:none !important}
 /* On the public site there is no admin or customer switcher: those views
    read from a database that only exists inside Claude. */
-.public .roles,.public #bar{display:none !important}
+.public .roles,.public #bar,.public .toggle{display:none !important}
 #ostat{position:fixed;inset:0;background:rgba(7,13,31,.62);display:flex;align-items:center;justify-content:center;z-index:90;padding:20px}
 #ostat .box{background:#fff;border-radius:18px;max-width:460px;width:100%;padding:30px 30px 26px;box-shadow:0 30px 80px rgba(7,13,31,.35)}
 #ostat h3{margin:0 0 6px;font-family:var(--h);font-size:22px}
@@ -1071,7 +1071,7 @@ function drawer(){
   DATA.businesses.forEach(function(b){ opts+="<option value=\""+esc(b.id)+"\">"+esc(b.name)+"</option>"; });
   var h="";
   lines.forEach(function(l){
-    var note = l.type==="hosting" ? ("provisioned on a node, "+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
+    var note = l.type==="hosting" ? ((PUBLIC?"":"provisioned on a node, ")+plan(l.planId).disk+" GB disk, "+plan(l.planId).sites+" site"+(plan(l.planId).sites>1?"s":"")+", "+plan(l.planId).mail+" mailboxes")
       : l.type==="domain" ? "registered for 12 months, auto-renew on"
       : l.type==="item" ? (l.cycle==="annual" ? "issued and renewed yearly" : "billed monthly, cancel any time")
       : "quota carved from a storage pool";
@@ -1080,7 +1080,7 @@ function drawer(){
   h += "<div class=\"tot\"><span>Total</span><b>"+money(t)+"</b></div>"
     + "<p class=\"xs muted\" style=\"margin-top:10px\">"+(lines[0]&&lines[0].cycle==="annual"?"Billed yearly.":"Billed monthly. Cancel any time.")+"</p>"
     + "<div style=\"margin-top:24px;border-top:1px solid var(--line);padding-top:20px\">"
-    + "<div class=\"f\"><label for=\"o_biz\">Billing to</label><select id=\"o_biz\" onchange=\"toggleNew()\">"+opts+"</select></div>"
+    + "<div class=\"f\""+(PUBLIC?" style=\"display:none\"":"")+"><label for=\"o_biz\">Billing to</label><select id=\"o_biz\" onchange=\"toggleNew()\">"+opts+"</select></div>"
     + (lines.some(function(l){ return l.type==="hosting"; })
         ? fld("o_domain","Website address","text","nwdental.com.au")
           + "<p class=\"hint\">The hosting account is created against this address. If you are registering it in the same order, use the same name.</p>"
@@ -1111,7 +1111,20 @@ function drawer(){
     : "<p class=\"sm muted center\" style=\"margin:0\">You have read-only access, so orders cannot be saved.</p>";
 }
 function toggleNew(){ var n=$("nb"); if (n) n.style.display = $("o_biz").value ? "none" : "block"; }
-function sendContact(){ var n=($("c_name").value||"").trim(); if(!n){ toast("Add your name so we know who to call."); $("c_name").focus(); return; } closeDrawer(); toast("Request sent. In the live build this lands in the ticket queue."); }
+function sendContact(){
+  var n=($("c_name").value||"").trim(); if(!n){ toast("Add your name so we know who to call."); $("c_name").focus(); return; }
+  if (!BACKEND){ closeDrawer(); toast("Request sent. In the live build this lands in the ticket queue."); return; }
+  var em=val("c_email"), ph=val("c_phone");
+  if (!/.+@.+\..+/.test(em) && ph.length<6){ toast("Add an email address or phone number so we can reply."); $("c_email").focus(); return; }
+  var b=$("drwfoot").querySelector("button"); if (b){ b.disabled=true; b.textContent="Sending\u2026"; }
+  fetch(BACKEND+"/contact",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:n,business:val("c_biz"),email:em,phone:ph,message:val("c_msg")})})
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
+    .then(function(x){
+      if (x.ok){ closeDrawer(); toast("Thanks, your message is with us. We reply the same business day."); }
+      else { toast(x.j&&x.j.error?x.j.error:"That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } }
+    }).catch(function(){ toast("That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } });
+}
 
 async function addBusiness(){
   var n=($("nb_name").value||"").trim(); if(!n){ toast("Add the business name."); $("nb_name").focus(); return; }

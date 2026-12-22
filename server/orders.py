@@ -221,7 +221,9 @@ def create_order(email: str, business: str, contact: dict[str, Any],
         checkout = stripe.create_checkout(
             order_id=order_id,
             email=email,
-            items=[LineItem(line["name"], cents(line["price"])) for line in priced],
+            items=[LineItem(line["name"], cents(line["price"]),
+                            interval="month" if line.get("cycle") == "monthly" else None)
+                   for line in priced],
             success_url=success_url,
             cancel_url=cancel_url,
         )

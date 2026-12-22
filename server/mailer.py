@@ -39,10 +39,10 @@ def _settings() -> dict:
 SENT: list[dict] = []   # dry-run outbox, so tests can read what would have gone
 
 
-def send(to: str, subject: str, body: str) -> None:
+def send(to: str, subject: str, body: str, reply_to: str | None = None) -> None:
     cfg = _settings()
     if cfg["dry"]:
-        SENT.append({"to": to, "subject": subject, "body": body})
+        SENT.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to})
         log.info("dry run: mail to %s: %s", to, subject)
         return
     if not (cfg["host"] and cfg["sender"]):
@@ -51,7 +51,7 @@ def send(to: str, subject: str, body: str) -> None:
     msg = EmailMessage()
     msg["From"] = f"Hostral <{cfg['sender']}>"
     msg["To"] = to
-    msg["Reply-To"] = cfg["sender"]
+    msg["Reply-To"] = reply_to or cfg["sender"]
     msg["Subject"] = subject
     msg.set_content(body)
     try:
@@ -102,3 +102,15 @@ def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
                     f"{'' if years == 1 else 's'}, with auto-renew on.",
                     "", "You do not need to do anything. To change where it points,",
                     "reply to this email.", "", "Hostral", sender]))
+
+
+def owner_address() -> str:
+    """Where notices for the business owner go: new orders and enquiries."""
+    return os.environ.get("HOSTRAL_NOTIFY_TO", "").strip() or _settings()["sender"]
+
+
+def owner_notice(subject: str, body: str, reply_to: str | None = None) -> None:
+    to = owner_address()
+    if not to:
+        raise MailError("no address to notify (HOSTRAL_NOTIFY_TO or HOSTRAL_MAIL_FROM)")
+    send(to, subject, body, reply_to=reply_to)

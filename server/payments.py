@@ -42,6 +42,7 @@ class LineItem:
     description: str
     amount_cents: int      # in cents, GST inclusive
     quantity: int = 1
+    interval: str | None = None   # "month" for lines billed monthly; None is charged once
 
 
 @dataclass
@@ -84,6 +85,10 @@ class Stripe:
         if total <= 0:
             raise PaymentError("order total must be above zero")
 
+        # One recurring line makes the whole session a subscription. Stripe
+        # then charges one-off lines (a domain, a certificate) on the first
+        # invoice only and the monthly lines every month after.
+        recurring = recurring or any(i.interval for i in items)
         form: dict[str, Any] = {
             "mode": "subscription" if recurring else "payment",
             "client_reference_id": order_id,
@@ -97,8 +102,8 @@ class Stripe:
             form[f"line_items[{n}][price_data][currency]"] = self.currency
             form[f"line_items[{n}][price_data][unit_amount]"] = item.amount_cents
             form[f"line_items[{n}][price_data][product_data][name]"] = item.description
-            if recurring:
-                form[f"line_items[{n}][price_data][recurring][interval]"] = "month"
+            if item.interval:
+                form[f"line_items[{n}][price_data][recurring][interval]"] = item.interval
 
         if self.dry_run:
             log.info("dry run: checkout for %s, %d cents", order_id, total)

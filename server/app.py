@@ -284,6 +284,7 @@ def terminate():
 # rate limited and takes no authentication; everything else stays signed.
 
 import catalogue
+import mailer
 import orders as order_pipeline
 from orders import OrderError
 from payments import PaymentError, Stripe, paid_order_id
@@ -303,7 +304,7 @@ ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
 @app.after_request
 def cors(reply):
     origin = request.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains")) \
+    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
         reply.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
@@ -384,6 +385,11 @@ def place_order():
     if _rate_limited(_client_ip()):
         return jsonify(error="too many orders from this address; try again shortly"), 429
     d = body()
+    # Never take money for something that cannot be delivered yet.
+    if any(isinstance(l, dict) and str(l.get("type", "")).lower() == "storage" for l in (d.get("lines") or [])) \
+            and not (os.environ.get("DRIVE_URL") or os.environ.get("DRIVE_DRY_RUN")):
+        return jsonify(error="Hostral Drive is not open for orders yet. "
+                             "Use the contact form and we will tell you the day it opens."), 503
     # Never take money for a name that is already registered.
     for line in (d.get("lines") or []):
         if isinstance(line, dict) and str(line.get("type", "")).lower() == "domain" and line.get("domain"):
@@ -441,12 +447,67 @@ def stripe_webhook():
     if order["state"] not in ("paid", "provisioning", "partial"):
         return jsonify(status=order["state"]), 200
 
+    session_ref = session.get("payment_intent") or session.get("subscription")
     try:
         done = order_pipeline.fulfil(order_id, Synergy.from_env(), b2_provision=_b2_for_orders)
     except (SynergyError, OrderError, B2Error) as e:
         log.exception("fulfilment failed for %s", order_id)
+        _tell_owner(order_id, session_ref, crashed=str(e))
         return jsonify(status="failed", error=str(e)), 200
+    _tell_owner(order_id, session_ref)
     return jsonify(status=done["state"]), 200
+
+
+def _tell_owner(order_id: str, payment_ref: str | None, crashed: str | None = None) -> None:
+    """Every paid order reaches a person, with what was built and what was
+    not. Without this a paid order for something made by hand sits unseen."""
+    try:
+        o = order_pipeline.get_order(order_id) or {}
+        done = {r.get("name"): r for r in o.get("results", [])}
+        rows = []
+        for line in o.get("lines", []):
+            r = done.get(line.get("name"), {})
+            state = r.get("state", "not started")
+            rows.append(f"  - {line.get('name')}  ${line.get('price')}  [{state}]"
+                        + (f"\n      {r.get('error')}" if r.get("error") else ""))
+        needs_hands = o.get("state") != "active" or crashed
+        mailer.owner_notice(
+            ("ACTION NEEDED: " if needs_hands else "New order: ") + f"{o.get('business', '')} ({order_id})",
+            f"Order {order_id} has been paid.\n\n"
+            f"Customer: {o.get('business')}\nEmail:    {o.get('email')}\n"
+            f"Total:    ${float(o.get('total') or 0):.2f}\nStripe:   {payment_ref or '-'}\n"
+            f"State:    {o.get('state')}\n\nLines:\n" + "\n".join(rows)
+            + (f"\n\nFulfilment stopped with: {crashed}" if crashed else "")
+            + ("\n\nSomething on this order was not built automatically. Finish it by hand "
+               "and email the customer." if needs_hands else "\n\nEverything was built automatically."),
+            reply_to=o.get("email"))
+    except Exception:
+        log.exception("could not notify the owner about %s", order_id)
+
+
+@app.post("/contact")
+def contact():
+    """The site's contact form. It lands in the owner's inbox."""
+    if _rate_limited("contact:" + _client_ip(), limit=5, window=600):
+        return jsonify(error="too many messages; please try again later"), 429
+    d = body()
+    name = str(d.get("name") or "").strip()[:120]
+    email = str(d.get("email") or "").strip()[:200]
+    phone = str(d.get("phone") or "").strip()[:60]
+    if not name or ("@" not in email and len(phone) < 6):
+        return jsonify(error="add your name and an email address or phone number"), 400
+    if any(c in email for c in "\r\n"):
+        return jsonify(error="that email address is not valid"), 400
+    try:
+        mailer.owner_notice(
+            f"Website enquiry from {name}",
+            f"Name:     {name}\nBusiness: {str(d.get('business') or '').strip()[:200]}\n"
+            f"Email:    {email}\nPhone:    {phone}\n\n{str(d.get('message') or '').strip()[:4000]}",
+            reply_to=email if "@" in email else None)
+    except mailer.MailError:
+        log.exception("contact form could not be delivered")
+        return jsonify(error="we could not send that just now; please email us instead"), 502
+    return jsonify(ok=True), 201
 
 
 @app.get("/orders/<order_id>")
