@@ -515,6 +515,32 @@ raises("a record cannot be put on someone else's name", manage.ManageError, lamb
 raises(".au names explain why privacy is not offered", manage.ManageError, lambda: manage.privacy(ME, dom["order_id"], dom["line"], True, synergy), "does not allow")
 
 
+# ---------------------------------------------------------------- plan changes
+
+print("\n-- plan changes --")
+from payments import PaymentError as _PE
+host = next(x for x in _acc.services(ME) if x["manage"] == "hosting")
+pl = manage.plans_for(ME, host["order_id"], host["line"])
+check("the customer sees every plan and which one they are on", len(pl["plans"]) == 4 and pl["current"] in ("starter", "essential", "business", "pro"), str(pl["current"]))
+target = "business" if pl["current"] != "business" else "pro"
+raises("the same plan is refused", manage.ManageError, lambda: manage.change_plan(ME, host["order_id"], host["line"], pl["current"], synergy, stripe), "already")
+raises("an unknown plan is refused", manage.ManageError, lambda: manage.change_plan(ME, host["order_id"], host["line"], "gigantic", synergy, stripe), "listed")
+raises("nobody else can change the plan", manage.ManageError, lambda: manage.change_plan("eve@example.com", host["order_id"], host["line"], target, synergy, stripe), "not one of your")
+class _Refuses:
+    def change_price(self, *a, **k): raise _PE("card declined")
+before = pipeline.get_order(host["order_id"])
+raises("if the price change fails, nothing changes", manage.ManageError, lambda: manage.change_plan(ME, host["order_id"], host["line"], target, synergy, _Refuses()), "Nothing has changed")
+check("the order is untouched after a failed change", pipeline.get_order(host["order_id"])["lines"] == before["lines"])
+mailer.SENT.clear()
+done = manage.change_plan(ME, host["order_id"], host["line"], target, synergy, stripe)
+after = pipeline.get_order(host["order_id"])
+check("the plan changes", done["plan"] == target and after["lines"][host["line"]]["plan_id"] == target and after["lines"][host["line"]]["price"] == done["price"], str(after["lines"][host["line"]]))
+check("the order total follows the new price", round(after["total"] - before["total"], 2) == round(done["price"] - before["lines"][host["line"]]["price"], 2))
+check("the customer is told", any("hosting plan is now" in m["subject"] for m in mailer.SENT))
+still = next(x for x in _acc.services(ME) if x["order_id"] == host["order_id"] and x["line"] == host["line"])
+check("the account still shows the service, on its new plan", still["manage"] == "hosting" and still["status"] == "Active" and abs(still["price"] - done["price"]) < 0.01, str(still))
+
+
 # ---------------------------------------------------------------- drive teams
 
 print("\n-- drive teams --")

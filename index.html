@@ -522,6 +522,12 @@ body.inapp{overflow:hidden}
 .trbox{display:flex;gap:10px;flex-wrap:wrap;align-items:center;max-width:420px}
 .trbox input{flex:1;min-width:200px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;font-size:15px}
 .trbox #tr_n{flex-basis:100%}
+.plans4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.pl{border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.pl.on{border-color:var(--blue);background:#F5F8FF}
+.pl b{font-family:var(--h);font-size:17px}.pl-p{font-family:var(--h);font-size:22px;font-weight:700}.pl-p span{font-family:var(--b);font-size:13px;font-weight:400;color:var(--muted)}
+.pl .btn,.pl .tag{margin-top:8px}
+@media (max-width:900px){.plans4{grid-template-columns:1fr 1fr}}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
 .kv span{display:block;color:var(--muted);font-size:13px}.kv b{font-size:14.5px;overflow-wrap:anywhere}
 .dnsadd{display:grid;grid-template-columns:110px 1fr 1.4fr 100px auto;gap:12px;align-items:end;margin-top:20px}
@@ -1938,7 +1944,15 @@ function managePage(o,l){
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
     + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://ax.email\">Open webmail</a></section>":"")
     + "<section class=\"pn\"><h3>Password</h3><p class=\"muted\">Lost the password for "+esc(s.domain||"this service")+"? Set a new one. The old one stops working straight away.</p><div id=\"mg_pw\"></div><button class=\"btn btn-o\" id=\"mg_pb\" data-act=\"mgpw\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Set a new password</button></section>"
-    + (s.can_change_plan?"<section class=\"pn row\"><div><h3>Change plan</h3><p class=\"muted\" style=\"margin:6px 0 0\">Need more room, or less? Tell us the plan you want and we switch it without downtime.</p></div><button class=\"btn btn-o\" data-act=\"help\" data-i=\""+svcs().indexOf(s)+"\">Ask to change plan</button></section>":"");
+    + (s.manage==="hosting"?"<section class=\"pn\" id=\"mg_pl\"><h3>Change plan</h3><p class=\"muted\">Loading plans\u2026</p></section>":"");
+  if (s.manage==="hosting") svcApi(o,l,"plan").then(function(x){ planDraw(o,l,x); }).catch(function(){});
+}
+function planDraw(o,l,x){
+  var b=$("mg_pl"); if (!b || !x.ok) { if (b) b.innerHTML="<h3>Change plan</h3><p class=\"muted\">Plans could not be loaded just now.</p>"; return; }
+  var cur=x.j.current;
+  b.innerHTML="<h3>Change plan</h3><p class=\"muted\">Move up or down whenever you need. Your site stays online, and the difference for the rest of this month goes on your next invoice.</p><div class=\"plans4\">"
+    + x.j.plans.map(function(p){ var on=p.id===cur; return "<div class=\"pl"+(on?" on":"")+"\"><b>"+esc(p.name)+"</b><div class=\"pl-p\">"+money(p.price)+"<span> a month</span></div><div class=\"li-s\">"+p.disk_gb+" GB \u00b7 "+p.sites+" site"+(p.sites>1?"s":"")+" \u00b7 "+p.mailboxes+" mailboxes</div>"
+        + (on?"<span class=\"tag ok\">Your plan</span>":"<button class=\"btn btn-o s\" data-act=\"mgplan\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-p=\""+esc(p.id)+"\" data-n=\""+esc(p.name)+"\" data-c=\""+p.price+"\">Change to "+esc(p.name)+"</button>")+"</div>"; }).join("")+"</div><div id=\"pl_n\" role=\"status\"></div>";
 }
 function domDraw(o,l,x){
   var box=$("mg_d"); if (!box) return;
@@ -2022,6 +2036,13 @@ var ACTS={
   tson:function(){ var c=val("ts_code"); if (!/^\d{6}$/.test(c.replace(/\s/g,""))){ msg("ts_n","Type the six-digit code from your app.",true); return; } busy("ts_go",true,"Checking\u2026");
     acctApi("/account/twostep","POST",{code:c}).then(function(x){ if (!x.ok){ busy("ts_go",false,"Switch on"); msg("ts_n",x.j.error||"That did not work.",true); return; } tsDraw(true); msg("ts_n","Two-step sign-in is on."); }).catch(function(){ busy("ts_go",false,"Switch on"); msg("ts_n","Could not reach us. Try again.",true); }); },
   tsoff:function(){ var pw=$("ts_pw").value; if (!pw){ msg("ts_n","Enter your password.",true); return; } acctApi("/account/twostep","DELETE",{password:pw}).then(function(x){ if (!x.ok){ msg("ts_n",x.j.error||"That did not work.",true); return; } tsDraw(false); msg("ts_n","Two-step sign-in is off."); }).catch(function(){ msg("ts_n","Could not reach us. Try again.",true); }); },
+  mgplan:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"), p=el.getAttribute("data-p"), n=el.getAttribute("data-n");
+    if (APP.confirm!=="plan|"+p){ APP.confirm="plan|"+p; Array.prototype.forEach.call(document.querySelectorAll("#mg_pl [data-act=mgplan]"),function(b){ b.textContent="Change to "+b.getAttribute("data-n"); b.classList.remove("btn-p"); }); el.textContent="Confirm: "+money(el.getAttribute("data-c"))+" a month"; el.classList.add("btn-p"); msg("pl_n","You are about to move to "+n+" at "+money(el.getAttribute("data-c"))+" a month. Press the button again to confirm."); return; }
+    APP.confirm=null; el.disabled=true; el.textContent="Changing\u2026";
+    svcApi(o,l,"plan","POST",{plan_id:p}).then(function(x){
+      if (!x.ok){ el.disabled=false; el.textContent="Change to "+n; el.classList.remove("btn-p"); msg("pl_n",x.j.error||"That did not work.",true); return; }
+      ACCT.data=null; APP.note="Your plan is now "+x.j.name+", at "+money(x.j.price)+" a month."; acctLoad();
+    }).catch(function(){ el.disabled=false; el.textContent="Change to "+n; msg("pl_n","Could not reach us. Try again.",true); }); },
   signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot, pay:function(){ checkoutPay(); },
   help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
   send:function(){

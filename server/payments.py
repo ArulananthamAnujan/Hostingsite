@@ -109,6 +109,43 @@ class Stripe:
             log.warning("stripe refused product %s: %s", pid, reply.text[:200])
         return None
 
+    def change_price(self, subscription_id: str, old_cents: int, new_name: str, new_cents: int) -> dict[str, Any]:
+        """Move one line of a subscription to a new monthly price. Stripe
+        charges or credits the difference for the rest of the month on the
+        next invoice. Returns what is needed to put it back."""
+        if self.dry_run:
+            return {"item": "si_dry", "old_cents": old_cents}
+        if not str(subscription_id).startswith("sub_"):
+            raise PaymentError("this service is not on a subscription, so its plan cannot be changed online")
+        try:
+            sub = requests.get(f"{API}/subscriptions/{subscription_id}", auth=(self.secret_key, ""), timeout=TIMEOUT)
+        except requests.RequestException as exc:
+            raise PaymentError(f"could not reach stripe: {exc}") from exc
+        if sub.status_code >= 400:
+            raise PaymentError(f"stripe would not show the subscription: {sub.text[:200]}")
+        data = sub.json()
+        if data.get("status") not in ("active", "trialing"):
+            raise PaymentError("the subscription is not active")
+        items = [i for i in (data.get("items") or {}).get("data", [])
+                 if (i.get("price") or {}).get("unit_amount") == old_cents
+                 and ((i.get("price") or {}).get("recurring") or {}).get("interval") == "month"]
+        if len(items) != 1:
+            raise PaymentError("could not tell which line of the subscription to change")
+        form: dict[str, Any] = {"price_data[currency]": self.currency, "price_data[unit_amount]": new_cents,
+                                "price_data[recurring][interval]": "month", "proration_behavior": "create_prorations"}
+        product = self._product(new_name)
+        if not product:
+            raise PaymentError("stripe would not make the product for the new plan")
+        form["price_data[product]"] = product
+        try:
+            reply = requests.post(f"{API}/subscription_items/{items[0]['id']}", data=form,
+                                  auth=(self.secret_key, ""), timeout=TIMEOUT)
+        except requests.RequestException as exc:
+            raise PaymentError(f"could not reach stripe: {exc}") from exc
+        if reply.status_code >= 400:
+            raise PaymentError(f"stripe refused the price change: {reply.text[:200]}")
+        return {"item": items[0]["id"], "old_cents": old_cents}
+
     def invoices(self, subscription_id: str) -> list[dict[str, Any]]:
         """The invoices raised on one subscription, newest first, each with
         the link to its page and PDF on Stripe."""

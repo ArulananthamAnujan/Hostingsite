@@ -665,6 +665,10 @@ def account_service(order_id: str, line_no: str, what: str):
         if what == "dns" and request.method == "DELETE":
             manage.dns_delete(email, order_id, line_no, body().get("id"), syn)
             return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
+        if what == "plan" and request.method == "GET":
+            return jsonify(manage.plans_for(email, order_id, line_no)), 200
+        if what == "plan" and request.method == "POST":
+            return jsonify(manage.change_plan(email, order_id, line_no, body().get("plan_id"), syn, Stripe.from_env())), 200
         if what == "privacy" and request.method == "POST":
             manage.privacy(email, order_id, line_no, bool(body().get("on")), syn)
             return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200

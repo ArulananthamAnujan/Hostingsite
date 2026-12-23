@@ -185,3 +185,69 @@ def privacy(email: str, order_id: Any, line_no: Any, on: bool, synergy: Any) -> 
         synergy.call("enableIDProtection" if on else "disableIDProtection", domainName=name)
     except SynergyError as exc:
         raise _plain(exc, "change WHOIS privacy") from exc
+
+
+# ---------------------------------------------------------------- plan changes
+
+def plans_for(email: str, order_id: Any, line_no: Any) -> dict[str, Any]:
+    from catalogue import PLANS
+    _, line, _ = _find(email, order_id, line_no)
+    if line.get("type") != "hosting":
+        raise ManageError("That is not available for this service.")
+    return {"current": line.get("plan_id"),
+            "plans": [{"id": p.id, "name": p.name, "price": p.price, "disk_gb": p.disk_gb, "sites": p.sites, "mailboxes": p.mailboxes}
+                      for p in PLANS.values()]}
+
+
+def change_plan(email: str, order_id: Any, line_no: Any, plan_id: Any, synergy: Any, stripe: Any) -> dict[str, Any]:
+    """Move a hosting account to another plan: the hosting first, then the
+    price. If the price change fails, the hosting is put back, so a customer
+    is never on one plan and paying for another."""
+    import json
+    import mailer
+    from catalogue import PLANS, cents
+    from payments import PaymentError
+    order, line, result = _find(email, order_id, line_no)
+    if line.get("type") != "hosting":
+        raise ManageError("That is not available for this service.")
+    new, old = PLANS.get(str(plan_id or "")), PLANS.get(str(line.get("plan_id") or ""))
+    if not new or not old:
+        raise ManageError("Choose one of the plans listed.")
+    if new.id == old.id:
+        raise ManageError("You are already on that plan.")
+    ident = _hosted(line, result, synergy)
+    try:
+        synergy.call("hostingChangePackage", identifier=ident, hoid=ident, newPlanName=new.synergy_plan)
+    except SynergyError as exc:
+        raise _plain(exc, "change your plan") from exc
+    try:
+        stripe.change_price(order.get("payment_ref") or "", cents(line["price"]), f"{new.name} hosting" if "hosting" in str(line.get("name", "")).lower() else new.name, cents(new.price))
+    except PaymentError as exc:
+        try:
+            synergy.call("hostingChangePackage", identifier=ident, hoid=ident, newPlanName=old.synergy_plan)
+        except SynergyError:
+            mailer.owner_notice(f"ACTION NEEDED: plan change half done for {order['business']}",
+                                f"Order {order['id']}: hosting for {line.get('domain')} was moved to {new.name} but the price "
+                                f"change failed ({exc}) and it could not be moved back. Put it back to {old.name} by hand.")
+        raise ManageError("We could not change your plan just now. Nothing has changed and nothing was charged.") from exc
+    lines = order["lines"]
+    index = int(line_no)
+    was = lines[index].get("name")
+    lines[index] = dict(lines[index], plan_id=new.id, name=str(lines[index].get("name", "")).replace(old.name, new.name) or new.name,
+                        price=new.price, cost=round(new.cost, 2))
+    results = order.get("results", [])
+    for r in results:
+        if r.get("name") == was:
+            r["name"] = lines[index]["name"]
+    with pipeline.db() as conn:
+        conn.execute("UPDATE orders SET lines_json = ?, result_json = ?, total_cents = total_cents + ? WHERE id = ?",
+                     (json.dumps(lines), json.dumps(results), cents(new.price) - cents(old.price), order["id"]))
+    try:
+        mailer.send(email, f"Your hosting plan is now {new.name}",
+                    "\n".join([f"Hello {order['business']},", "", f"Your hosting for {line.get('domain')} has moved from {old.name} to {new.name}.", "",
+                               f"New price: ${new.price:.2f} a month. The difference for the rest of this month appears on your next invoice.",
+                               "", "Your website stayed online throughout.", "", "Hostral"]))
+        mailer.owner_notice(f"Plan changed: {order['business']} {old.name} -> {new.name}", f"Order {order['id']}, {line.get('domain')}. Done automatically.")
+    except Exception:
+        pass
+    return {"plan": new.id, "name": new.name, "price": new.price}
