@@ -164,7 +164,91 @@ def verify(token: Any) -> str:
     return _session(email)
 
 
-def sign_in(email: Any, password: Any) -> str:
+# ---------------------------------------------------------------- two-step sign-in
+#
+# An authenticator app on the customer's phone shows a six-digit code that
+# changes every thirty seconds (the standard TOTP scheme). With two-step
+# sign-in on, the password alone no longer opens the account.
+
+class CodeNeeded(AccountError):
+    pass
+
+
+def totp_secret_active(conn: Any, email: str) -> bool:
+    try:
+        return bool(conn.execute("SELECT 1 FROM account_totp WHERE email = ? AND active = 1", (email,)).fetchone())
+    except Exception:
+        return False
+
+
+def _totp_ready() -> None:
+    with _db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS account_totp (email TEXT PRIMARY KEY, secret TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0)")
+
+
+def _totp_at(secret: str, step: int) -> str:
+    import base64, hmac as _hmac, struct
+    digest = _hmac.new(base64.b32decode(secret), struct.pack(">Q", step), "sha1").digest()
+    at = digest[-1] & 15
+    return "%06d" % ((struct.unpack(">I", digest[at:at + 4])[0] & 0x7FFFFFFF) % 1000000)
+
+
+def _totp_ok(secret: str, code: Any) -> bool:
+    import hmac as _hmac
+    code = "".join(ch for ch in str(code or "") if ch.isdigit())
+    now = int(time.time() // 30)
+    return len(code) == 6 and any(_hmac.compare_digest(_totp_at(secret, now + d), code) for d in (-1, 0, 1))
+
+
+def totp_state(email: str) -> bool:
+    _totp_ready()
+    with _db() as conn:
+        row = conn.execute("SELECT active FROM account_totp WHERE email = ?", (email,)).fetchone()
+    return bool(row and row["active"])
+
+
+def totp_begin(email: str) -> dict[str, str]:
+    """Make a new secret for the customer to add to their authenticator app.
+    Nothing is switched on until they prove the app works with a code."""
+    import base64
+    from urllib.parse import quote
+    _totp_ready()
+    if totp_state(email):
+        raise AccountError("Two-step sign-in is already on.")
+    secret = base64.b32encode(secrets.token_bytes(20)).decode()
+    with _db() as conn:
+        conn.execute("INSERT OR REPLACE INTO account_totp (email, secret, active) VALUES (?, ?, 0)", (email, secret))
+    return {"secret": secret, "uri": f"otpauth://totp/Hostral:{quote(email)}?secret={secret}&issuer=Hostral"}
+
+
+def totp_confirm(email: str, code: Any) -> None:
+    _totp_ready()
+    with _db() as conn:
+        row = conn.execute("SELECT secret FROM account_totp WHERE email = ?", (email,)).fetchone()
+    if not row or not _totp_ok(row["secret"], code):
+        raise AccountError("That code is not right. Check the time on your phone and try the newest code.")
+    with _db() as conn:
+        conn.execute("UPDATE account_totp SET active = 1 WHERE email = ?", (email,))
+    mailer.send(email, "Two-step sign-in is now on for your Hostral account",
+                "\n".join(["Hello,", "", "Two-step sign-in was just switched on for your Hostral account.",
+                           "From now on you need a code from your authenticator app as well as your password.", "",
+                           "If this was not you, reply to this email straight away.", "", "Hostral"]))
+
+
+def totp_off(email: str, password: Any) -> None:
+    _totp_ready()
+    with _db() as conn:
+        row = conn.execute("SELECT pw_hash FROM account_users WHERE email = ?", (email,)).fetchone()
+    if not row or not _password_ok(str(password or ""), row["pw_hash"]):
+        raise AccountError("Your password is not right.")
+    with _db() as conn:
+        conn.execute("DELETE FROM account_totp WHERE email = ?", (email,))
+    mailer.send(email, "Two-step sign-in was switched off on your Hostral account",
+                "\n".join(["Hello,", "", "Two-step sign-in was just switched off for your Hostral account.", "",
+                           "If this was not you, change your password now and reply to this email.", "", "Hostral"]))
+
+
+def sign_in(email: Any, password: Any, code: Any = None) -> str:
     email = _clean(email)
     wrong = AccountError("That email address or password is not right.")
     # Decide inside the transaction, raise outside it: raising inside would
@@ -185,7 +269,8 @@ def sign_in(email: Any, password: Any) -> str:
                          (0 if locked else fails, time.time() + LOCK_FOR if locked else 0, email))
             problem = wrong
         else:
-            conn.execute("UPDATE account_users SET fails = 0, locked_until = 0 WHERE email = ?", (email,))
+            if not totp_secret_active(conn, email):
+                conn.execute("UPDATE account_users SET fails = 0, locked_until = 0 WHERE email = ?", (email,))
             if not row["verified"]:
                 resend_to = row["name"] or ""
                 problem = AccountError("Confirm your email address first. We have just sent you a new link.")
@@ -193,6 +278,20 @@ def sign_in(email: Any, password: Any) -> str:
         _send_confirm(email, resend_to)
     if problem:
         raise problem
+    _totp_ready()
+    with _db() as conn:
+        second = conn.execute("SELECT secret FROM account_totp WHERE email = ? AND active = 1", (email,)).fetchone()
+    if second:
+        if not str(code or "").strip():
+            raise CodeNeeded("Enter the code from your authenticator app.")
+        if not _totp_ok(second["secret"], code):
+            with _db() as conn:          # wrong codes count toward the same lock as wrong passwords
+                row = conn.execute("SELECT fails FROM account_users WHERE email = ?", (email,)).fetchone()
+                fails = (row["fails"] if row else 0) + 1
+                locked = fails >= MAX_FAILS
+                conn.execute("UPDATE account_users SET fails = ?, locked_until = ? WHERE email = ?",
+                             (0 if locked else fails, time.time() + LOCK_FOR if locked else 0, email))
+            raise CodeNeeded("That code is not right. Use the newest code from your app.")
     return _session(email)
 
 

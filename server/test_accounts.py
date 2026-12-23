@@ -2,6 +2,7 @@
 
 Run: python3 test_accounts.py   (no network, no real email)
 """
+import time
 import os, re, sqlite3, sys, tempfile
 
 DB = os.path.join(tempfile.mkdtemp(), "accounts.db")
@@ -78,6 +79,32 @@ check("the new password works", bool(accounts.sign_in("set@example.com", "second
 check("the customer is told by email that the password changed",
       any(m["to"] == "set@example.com" and "password was changed" in m["subject"] for m in mailer.SENT))
 check("a customer with no orders has an empty history", accounts.orders("set@example.com") == [])
+
+# two-step sign-in
+accounts.register("two@example.com", "two step password 1", "Two")
+accounts.verify(accounts._link("two@example.com", "verify").split("=")[-1])
+check("two-step is off to begin with", accounts.totp_state("two@example.com") is False)
+setup = accounts.totp_begin("two@example.com")
+check("setting up gives a key for the authenticator app", len(setup["secret"]) == 32 and setup["uri"].startswith("otpauth://totp/Hostral:"))
+check("it is not on until a code proves the app works", bool(accounts.sign_in("two@example.com", "two step password 1")))
+refuses("a wrong code does not switch it on", lambda: accounts.totp_confirm("two@example.com", "000000"), "not right")
+good = lambda: accounts._totp_at(setup["secret"], int(time.time() // 30))
+accounts.totp_confirm("two@example.com", good())
+check("the right code switches it on", accounts.totp_state("two@example.com") is True)
+check("the customer is told by email", any("Two-step sign-in is now on" in m["subject"] for m in mailer.SENT))
+try:
+    accounts.sign_in("two@example.com", "two step password 1"); check("the password alone no longer signs in", False)
+except accounts.CodeNeeded:
+    check("the password alone no longer signs in", True)
+try:
+    accounts.sign_in("two@example.com", "two step password 1", "123456"); check("a wrong code is refused", False)
+except accounts.CodeNeeded:
+    check("a wrong code is refused", True)
+refuses("a wrong password is still just a wrong password", lambda: accounts.sign_in("two@example.com", "nope nope nope", good()), "not right")
+check("password and code together sign in", bool(accounts.sign_in("two@example.com", "two step password 1", good())))
+refuses("switching it off needs the password", lambda: accounts.totp_off("two@example.com", "wrong"), "password")
+accounts.totp_off("two@example.com", "two step password 1")
+check("switched off, the password is enough again", bool(accounts.sign_in("two@example.com", "two step password 1")))
 
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -551,7 +551,9 @@ def account_login():
     if _rate_limited("login:" + _client_ip(), limit=20, window=600):
         return jsonify(error="too many attempts; try again in ten minutes"), 429
     try:
-        token = accounts.sign_in(d.get("email"), d.get("password"))
+        token = accounts.sign_in(d.get("email"), d.get("password"), d.get("code"))
+    except accounts.CodeNeeded as e:
+        return jsonify(error=str(e), need_code=True), 401
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
     except mailer.MailError:
@@ -667,6 +669,28 @@ def account_invoices():
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
     return jsonify(invoices=accounts.invoices(email, Stripe.from_env())), 200
+
+
+@app.route("/account/twostep", methods=["GET", "POST", "DELETE"])
+def account_twostep():
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    if request.method != "GET" and _rate_limited("2fa:" + email, limit=12, window=900):
+        return jsonify(error="too many attempts; try again in 15 minutes"), 429
+    try:
+        if request.method == "GET":
+            return jsonify(on=accounts.totp_state(email)), 200
+        if request.method == "DELETE":
+            accounts.totp_off(email, body().get("password"))
+            return jsonify(on=False), 200
+        if body().get("code"):
+            accounts.totp_confirm(email, body().get("code"))
+            return jsonify(on=True), 200
+        return jsonify(on=False, **accounts.totp_begin(email)), 200
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.post("/account/profile")
