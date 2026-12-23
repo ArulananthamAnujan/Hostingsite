@@ -842,6 +842,12 @@ def desk(what: str):
     try:
         if what == "threads":
             return jsonify(threads=chat.desk_threads()), 200
+        if what == "twostep" and request.method == "POST":
+            try:
+                accounts.totp_staff_off(body().get("email"), body().get("agent"))
+            except accounts.AccountError as e:
+                return jsonify(error=str(e)), 400
+            return jsonify(ok=True), 200
         parts = what.split("/")
         if len(parts) == 2 and parts[0] == "thread":
             if request.method == "POST":

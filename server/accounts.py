@@ -235,6 +235,27 @@ def totp_confirm(email: str, code: Any) -> None:
                            "If this was not you, reply to this email straight away.", "", "Hostral"]))
 
 
+def totp_staff_off(email: Any, agent: Any = "") -> None:
+    """Support switches two-step sign-in off for a customer who has lost their
+    phone, after checking who they are. Every session ends and the customer is
+    told, so a change they did not ask for cannot pass unnoticed."""
+    _totp_ready()
+    email = str(email or "").strip().lower()
+    with _db() as conn:
+        row = conn.execute("SELECT 1 FROM account_totp WHERE email = ? AND active = 1", (email,)).fetchone()
+        if not row:
+            raise AccountError("That account does not have two-step sign-in switched on.")
+        conn.execute("DELETE FROM account_totp WHERE email = ?", (email,))
+        conn.execute("DELETE FROM account_sessions WHERE email = ?", (email,))
+    import logging
+    logging.getLogger("hostral").warning("two-step switched off by support (%s) for %s", str(agent or "staff")[:40], email)
+    mailer.send(email, "Two-step sign-in was switched off on your Hostral account",
+                "Our support team switched off two-step sign-in on your Hostral account because you told us "
+                "you could no longer use your authenticator app.\n\nYou have been signed out everywhere. Sign in "
+                "with your password, then set two-step sign-in up again under Settings.\n\n"
+                "If you did not ask for this, reply to this email straight away and change your password.\n")
+
+
 def totp_off(email: str, password: Any) -> None:
     _totp_ready()
     with _db() as conn:
