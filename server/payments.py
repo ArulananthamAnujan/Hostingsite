@@ -109,6 +109,26 @@ class Stripe:
             log.warning("stripe refused product %s: %s", pid, reply.text[:200])
         return None
 
+    def invoices(self, subscription_id: str) -> list[dict[str, Any]]:
+        """The invoices raised on one subscription, newest first, each with
+        the link to its page and PDF on Stripe."""
+        if self.dry_run or not str(subscription_id).startswith("sub_"):
+            return []
+        try:
+            reply = requests.get(f"{API}/invoices", params={"subscription": subscription_id, "limit": 24},
+                                 auth=(self.secret_key, ""), timeout=TIMEOUT)
+        except requests.RequestException:
+            return []
+        if reply.status_code >= 400:
+            log.warning("stripe would not list invoices for %s: %s", subscription_id, reply.text[:160])
+            return []
+        out = []
+        for inv in reply.json().get("data", []):
+            out.append({"number": inv.get("number") or inv.get("id"), "date": inv.get("created"),
+                        "amount": (inv.get("amount_paid") or inv.get("amount_due") or 0) / 100.0,
+                        "status": inv.get("status"), "url": inv.get("hosted_invoice_url"), "pdf": inv.get("invoice_pdf")})
+        return out
+
     def create_checkout(self, order_id: str, email: str, items: list[LineItem],
                         success_url: str, cancel_url: str,
                         recurring: bool = False) -> dict[str, Any]:

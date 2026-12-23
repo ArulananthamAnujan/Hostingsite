@@ -1854,7 +1854,15 @@ var PAGES={
     else h+="<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Date</th><th>What you ordered</th><th>Billing</th><th class=\"r\">Amount</th><th>Status</th></tr></thead><tbody>"
       + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td class=\"mono\">"+esc(o.date)+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref mono\">"+esc(o.id)+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
       + "</tbody></table></div>";
-    $("ds_b").innerHTML=h+"</section>";
+    $("ds_b").innerHTML=h+"</section><section class=\"pn flush\" id=\"inv\"><div class=\"pn-h pad\"><h3>Invoices</h3></div><p class=\"muted pad\" style=\"margin:0 0 20px\">Loading your invoices\u2026</p></section>";
+    acctApi("/account/invoices").then(function(x){
+      var box=$("inv"); if (!box) return; var iv=(x.j&&x.j.invoices)||[];
+      box.innerHTML="<div class=\"pn-h pad\"><h3>Invoices</h3></div>"+(iv.length
+        ? "<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Date</th><th>Invoice</th><th class=\"r\">Amount</th><th>Status</th><th class=\"r\"></th></tr></thead><tbody>"
+          + iv.map(function(i){ var d=new Date((i.date||0)*1000), ds=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2), paid=i.status==="paid";
+              return "<tr><td class=\"mono\">"+ds+"</td><td class=\"mono\">"+esc(i.number||"")+"</td><td class=\"r mono\">"+money(i.amount)+"</td><td><span class=\"tag "+(paid?"ok":"bad")+"\">"+(paid?"Paid":(i.status==="open"?"Due":esc(i.status||"")))+"</span></td><td class=\"r\">"+(i.pdf?"<a class=\"btn btn-o xs\" target=\"_blank\" rel=\"noopener\" href=\""+esc(i.pdf)+"\">Download PDF</a>":(i.url?"<a class=\"btn btn-o xs\" target=\"_blank\" rel=\"noopener\" href=\""+esc(i.url)+"\">View</a>":""))+"</td></tr>"; }).join("")+"</tbody></table></div>"
+        : "<p class=\"muted pad\" style=\"margin:0 0 20px\">No invoices yet. Each payment appears here with a PDF you can download.</p>");
+    }).catch(function(){ var box=$("inv"); if (box) box.innerHTML="<div class=\"pn-h pad\"><h3>Invoices</h3></div><p class=\"muted pad\" style=\"margin:0 0 20px\">Could not load your invoices just now. They are also in the billing portal.</p>"; });
   },
   support:function(){
     var sv=svcs();

@@ -288,6 +288,20 @@ def orders(email: str) -> list[dict[str, Any]]:
     return out
 
 
+def invoices(email: str, stripe: Any) -> list[dict[str, Any]]:
+    """Every invoice on this customer's subscriptions, newest first."""
+    out, seen = [], set()
+    with order_pipeline.db() as conn:
+        rows = conn.execute("SELECT id, payment_ref FROM orders WHERE lower(email) = ? AND payment_ref LIKE 'sub_%'", (email,)).fetchall()
+    for row in rows:
+        if row["payment_ref"] in seen:
+            continue
+        seen.add(row["payment_ref"])
+        for inv in stripe.invoices(row["payment_ref"]):
+            out.append(dict(inv, order_id=row["id"]))
+    return sorted(out, key=lambda i: i.get("date") or 0, reverse=True)
+
+
 def sign_out(token: Any) -> None:
     with _db() as conn:
         conn.execute("DELETE FROM account_sessions WHERE token_hash = ?", (_hash(str(token or "")),))

@@ -628,6 +628,15 @@ def account_cert(cert_id: str):
         return jsonify(error=str(e)), 400
 
 
+@app.get("/account/invoices")
+def account_invoices():
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    return jsonify(invoices=accounts.invoices(email, Stripe.from_env())), 200
+
+
 @app.post("/account/profile")
 def account_profile():
     try:
