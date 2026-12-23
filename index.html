@@ -389,6 +389,43 @@ body[data-page] #view-site > section.svc-on .shead{display:none}
 .svc-ask h2{font-size:24px;margin-bottom:6px}.svc-ask p{margin:0;color:var(--muted);max-width:52ch}
 .public .nav button.on{color:#fff;font-weight:700}
 @media (max-width:900px){.svc-head{padding:44px 0 36px}.svc-pts{grid-template-columns:1fr}.svc-how{grid-template-columns:1fr}.svc-sec{padding:44px 0}.svc-ask{padding:24px 20px}}
+/* live chat */
+.chatw{position:fixed;right:20px;bottom:20px;z-index:64}
+body.inapp .chatw{z-index:70}
+.chat-fab{display:flex;align-items:center;gap:10px;background:var(--blue);color:#fff;border:0;border-radius:999px;padding:13px 20px 13px 16px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(47,107,255,.35);position:relative}
+.chat-fab.hide{display:none}
+.chat-fab svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round}
+.chat-fab i{position:absolute;top:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:var(--mint);border:2px solid #fff}
+.chat-box{width:370px;max-width:calc(100vw - 24px);height:540px;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px rgba(7,13,31,.28);display:flex;flex-direction:column;overflow:hidden}
+.chat-box[hidden]{display:none}
+.chat-h{background:var(--navy);color:#fff;padding:16px 18px;display:flex;justify-content:space-between;align-items:center}
+.chat-h b{display:block;font-family:var(--h);font-size:16.5px}.chat-h span{font-size:13px;color:rgba(255,255,255,.7)}
+.chat-h button{background:none;border:0;color:#fff;font-size:26px;line-height:1;padding:0 4px}
+.chat-b{flex:1;overflow-y:auto;padding:16px 16px 6px;background:#F6F8FC}
+.chat-hi{margin:0;color:var(--muted);font-size:14.5px}
+.chat-wait{font-size:13.5px;color:var(--muted);text-align:center;margin:10px 12px}
+.chat-m{display:flex;flex-direction:column;margin-bottom:10px;max-width:84%}
+.chat-m.me{margin-left:auto;align-items:flex-end}
+.chat-bub{padding:9px 13px;border-radius:14px;font-size:14.5px;line-height:1.45;background:#fff;border:1px solid var(--line);overflow-wrap:anywhere}
+.chat-m.me .chat-bub{background:var(--blue);border-color:var(--blue);color:#fff}
+.chat-m span{font-size:11.5px;color:var(--faint);margin-top:3px}
+.chat-f{padding:12px 14px 14px;border-top:1px solid var(--line);background:#fff}
+.chat-f .f{margin-bottom:10px}
+.chat-row{display:flex;gap:8px;align-items:flex-end}
+.chat-row textarea{flex:1;resize:none;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:14.5px;min-height:42px;max-height:120px}
+.chat-new{font-size:12.5px;color:var(--muted);margin-top:8px}
+.dk{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 62px);height:calc(100dvh - 62px)}
+.dk-list{border-right:1px solid var(--line);background:#fff;overflow-y:auto}
+.dk-t{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line-2);padding:14px 18px}
+.dk-t.on{background:#EEF3FF}
+.dk-t b{display:flex;justify-content:space-between;font-size:15px}
+.dk-t i{font-style:normal;font-size:11.5px;font-weight:700;color:#9C2F2A;background:#FDECEB;border-radius:999px;padding:2px 8px}
+.dk-t span{display:block;color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.dk-main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.dk-h{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid var(--line);background:#fff}
+.dk-h b{display:block}.dk-h span{font-size:13.5px;color:var(--muted)}
+.dk-b{padding:20px 22px}.dk-f{padding:14px 22px;border-top:1px solid var(--line);background:#fff}
+@media (max-width:900px){.chatw{right:12px;bottom:12px}.chat-fab span{display:none}.chat-fab{padding:14px}.dk{grid-template-columns:1fr;height:auto}.dk-list{max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}.dk-main{min-height:54vh}}
 /* ---------- account: sign-in pages and the dashboard ---------- */
 body.inapp{overflow:hidden}
 .app{position:fixed;inset:0;z-index:66;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
@@ -1446,12 +1483,14 @@ function route(){
     if (!cart || cart.kind!=="order"){ try{ var c=JSON.parse(sessionStorage.getItem("hostral_cart")||"null"); if (c&&c.lines&&c.lines.length) cart={kind:"order",payload:c}; }catch(e){} }
     if (cart && cart.kind==="order" && (cart.payload.lines||[]).length) checkoutPage(); else leaveApp("plans");
   }
+  else if (p[0]==="desk") deskPage();
   else if (SVC[p[0]]) servicePage(p[0]);
   else if (LEGAL[p[0]]) legalPage(p[0]);
   else if (p[0]!=="link") appHide();
 }
 function accountLink(){ authBar(); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
 function accountStart(){
+  chatMount();
   fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){ CFG.servers=!!c.servers; }).catch(function(){});
   $("app").addEventListener("click",appClick);
   window.addEventListener("hashchange",route); window.addEventListener("popstate",route);
@@ -1547,6 +1586,96 @@ function acctReset(token){
   $("abtn").onclick=save; onEnter(["a_pw","a_pw2"],save); $("a_pw").focus();
 }
 function acctOut(){ acctApi("/account/logout","POST",{}).catch(function(){}); ACCT.token=""; ACCT.data=null; acctKeep(); authBar(); leaveApp(); toast("You are signed out."); }
+
+/* ------------------------------------------------------------ live chat
+   A visitor talks to a person on the support desk. The desk is the page at
+   #/desk, opened by staff with the desk password. */
+var CHAT={token:"",last:0,open:false,timer:null,name:""};
+try{ var cs=JSON.parse(localStorage.getItem("hostral_chat")||"null"); if (cs&&cs.token){ CHAT.token=cs.token; CHAT.name=cs.name||""; } }catch(e){}
+function chatApi(path,method,b){ return fetch(BACKEND+path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Chat-Token":CHAT.token},body:b?JSON.stringify(b):undefined}).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); }); }
+function chatMount(){
+  if (!BACKEND || $("chatw")) return;
+  var w=document.createElement("div"); w.id="chatw"; w.className="chatw";
+  w.innerHTML="<button class=\"chat-fab\" id=\"chatfab\" onclick=\"chatToggle()\" aria-label=\"Chat with us\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 5h16v11H9l-5 4V5z\"/></svg><span>Chat with us</span><i id=\"chatdot\" hidden></i></button>"
+    + "<div class=\"chat-box\" id=\"chatbox\" hidden><div class=\"chat-h\"><div><b>Hostral support</b><span>A person answers, day or night</span></div><button onclick=\"chatToggle()\" aria-label=\"Close chat\">\u00d7</button></div><div class=\"chat-b\" id=\"chatb\"></div><div class=\"chat-f\" id=\"chatf\"></div></div>";
+  document.body.appendChild(w);
+  if (CHAT.token) chatPoll();
+}
+function chatToggle(){ CHAT.open=!CHAT.open; $("chatbox").hidden=!CHAT.open; $("chatfab").classList.toggle("hide",CHAT.open); if (CHAT.open){ $("chatdot").hidden=true; chatDraw(); } chatPoll(); }
+function chatDraw(){
+  if (!CHAT.token){
+    $("chatb").innerHTML="<p class=\"chat-hi\">Hello. Tell us what you need and one of our team will answer here.</p>";
+    $("chatf").innerHTML="<div class=\"f\"><label for=\"c_name\">Your name</label><input id=\"c_name\" type=\"text\" autocomplete=\"name\"></div><div class=\"f\"><label for=\"c_email\">Email, so we can follow up (optional)</label><input id=\"c_email\" type=\"email\" autocomplete=\"email\"></div><div class=\"f\"><label for=\"c_text\">Your question</label><textarea id=\"c_text\" rows=\"3\"></textarea></div><div id=\"c_n\" role=\"status\"></div><button class=\"btn btn-p full\" id=\"c_go\" onclick=\"chatStart()\">Start chat</button>";
+    if (ACCT.token){ $("c_name").value=ACCT.name||""; $("c_email").value=ACCT.email||""; }
+    return;
+  }
+  if (!$("c_in")) { $("chatb").innerHTML=""; CHAT.last=0;
+    $("chatf").innerHTML="<div class=\"chat-row\"><textarea id=\"c_in\" rows=\"1\" placeholder=\"Type a message\" aria-label=\"Message\"></textarea><button class=\"btn btn-p\" onclick=\"chatSend()\">Send</button></div><button class=\"link chat-new\" onclick=\"chatEnd()\">End this chat</button>";
+    $("c_in").addEventListener("keydown",function(e){ if (e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); chatSend(); } }); }
+}
+function chatLine(m,mine){ var d=new Date(m.at*1000), t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); return "<div class=\"chat-m "+(mine?"me":"them")+"\"><div class=\"chat-bub\">"+esc(m.text).replace(/\n/g,"<br>")+"</div><span>"+(mine?"":esc(m.name)+" \u00b7 ")+t+"</span></div>"; }
+function chatStart(){
+  var n=val("c_name"), t=val("c_text"); if (!n){ msg("c_n","Tell us your name.",true); return; } if (!t){ msg("c_n","Type your question.",true); return; }
+  busy("c_go",true,"Starting\u2026");
+  chatApi("/chat/start","POST",{name:n,email:val("c_email"),text:t}).then(function(x){
+    if (!x.ok){ msg("c_n",x.j.error||"Could not start the chat.",true); busy("c_go",false,"Start chat"); return; }
+    CHAT.token=x.j.token; CHAT.name=n; try{ localStorage.setItem("hostral_chat",JSON.stringify({token:CHAT.token,name:n})); }catch(e){}
+    chatDraw(); chatPoll(true);
+  }).catch(function(){ msg("c_n","Could not reach us. Try again.",true); busy("c_go",false,"Start chat"); });
+}
+function chatSend(){ var i=$("c_in"), t=i.value.trim(); if (!t) return; i.value=""; chatApi("/chat/send","POST",{text:t}).then(function(){ chatPoll(true); }).catch(function(){ i.value=t; }); }
+function chatEnd(){ CHAT.token=""; CHAT.last=0; try{ localStorage.removeItem("hostral_chat"); }catch(e){} $("chatf").innerHTML=""; chatDraw(); }
+function chatPoll(now){
+  clearTimeout(CHAT.timer); if (!CHAT.token) return;
+  var again=function(){ CHAT.timer=setTimeout(chatPoll, CHAT.open?3000:12000); };
+  if (document.hidden && !now){ again(); return; }
+  chatApi("/chat/poll?after="+CHAT.last).then(function(x){
+    if (x.status===404){ chatEnd(); return; }
+    var ms=(x.j&&x.j.messages)||[], b=$("chatb");
+    if (ms.length && $("c_in")){ var agent=false; ms.forEach(function(m){ b.insertAdjacentHTML("beforeend",chatLine(m,m.who==="visitor")); CHAT.last=m.id; if (m.who==="agent") agent=true; });
+      if (!b.querySelector(".them") && !b.querySelector(".chat-wait")) b.insertAdjacentHTML("beforeend","<p class=\"chat-wait\">We have let the team know. Someone will be with you shortly; you can keep browsing and the reply will appear here.</p>");
+      if (agent){ var w=b.querySelector(".chat-wait"); if (w) w.remove(); if (!CHAT.open) $("chatdot").hidden=false; }
+      b.scrollTop=b.scrollHeight; }
+    else if (ms.length && !CHAT.open){ if (ms.some(function(m){ return m.who==="agent"; })) $("chatdot").hidden=false; }
+    again();
+  }).catch(again);
+}
+
+/* the desk, for support staff */
+var DESK={key:"",open:0,last:0,timer:null,agent:""};
+try{ DESK.key=sessionStorage.getItem("hostral_desk")||""; DESK.agent=localStorage.getItem("hostral_agent")||""; }catch(e){}
+function deskApi(path,method,b){ return fetch(BACKEND+"/desk/"+path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Desk-Key":DESK.key},body:b?JSON.stringify(b):undefined}).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); }); }
+function deskPage(){
+  clearTimeout(DESK.timer);
+  if (!DESK.key){
+    authPage("Support desk","For Hostral staff.",fld("k_name","Your first name, shown to customers","text")+pwField("k_key","Desk password","current-password"),"<button class=\"btn btn-p full\" id=\"abtn\" data-act=\"deskin\">Open the desk</button>");
+    $("k_name").value=DESK.agent; onEnter(["k_name","k_key"],ACTS.deskin); return;
+  }
+  appShow("<div class=\"ck\"><header class=\"ck-top\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><span class=\"ck-safe\" style=\"padding:0\">Support desk \u00b7 "+esc(DESK.agent||"staff")+" \u00b7 <button class=\"link lg-back\" data-act=\"deskout\">Leave</button></span></header>"
+    + "<div class=\"dk\"><aside class=\"dk-list\" id=\"dk_list\"><p class=\"muted pad\">Loading\u2026</p></aside><section class=\"dk-main\" id=\"dk_main\"><p class=\"muted\" style=\"padding:40px\">Choose a conversation.</p></section></div></div>");
+  DESK.open=0; deskTick();
+}
+function deskTick(){
+  clearTimeout(DESK.timer); if (!$("dk_list")) return;
+  deskApi("threads").then(function(x){
+    if (x.status===401){ DESK.key=""; try{ sessionStorage.removeItem("hostral_desk"); }catch(e){} deskPage(); acctMsg(x.j.error,true); return; }
+    var ts=x.j.threads||[], waiting=ts.filter(function(t){ return t.waiting; }).length;
+    document.title=(waiting?"("+waiting+") ":"")+"Support desk | Hostral";
+    $("dk_list").innerHTML = ts.length ? ts.map(function(t){ return "<button class=\"dk-t"+(t.id===DESK.open?" on":"")+"\" data-act=\"deskopen\" data-t=\""+t.id+"\"><b>"+esc(t.name)+(t.waiting?"<i>waiting</i>":"")+"</b><span>"+esc(t.last)+"</span></button>"; }).join("") : "<p class=\"muted pad\" style=\"padding-top:20px\">No conversations yet. New ones appear here.</p>";
+    if (DESK.open) deskRead();
+    DESK.timer=setTimeout(deskTick,4000);
+  }).catch(function(){ DESK.timer=setTimeout(deskTick,6000); });
+}
+function deskRead(first){
+  deskApi("thread/"+DESK.open+"?after="+(first?0:DESK.last)).then(function(x){
+    if (!x.ok || !$("dk_main")) return;
+    if (first){ $("dk_main").innerHTML="<div class=\"dk-h\"><div><b>"+esc(x.j.name)+"</b><span>"+esc(x.j.email||"no email given")+"</span></div><button class=\"btn btn-o s\" data-act=\"deskclose\">Mark as done</button></div><div class=\"chat-b dk-b\" id=\"dk_b\"></div><div class=\"chat-row dk-f\"><textarea id=\"dk_in\" rows=\"2\" placeholder=\"Type your reply. Enter sends.\" aria-label=\"Reply\"></textarea><button class=\"btn btn-p\" data-act=\"deskreply\">Send</button></div>";
+      $("dk_in").addEventListener("keydown",function(e){ if (e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); ACTS.deskreply(); } }); $("dk_in").focus(); DESK.last=0; }
+    var b=$("dk_b"); if (!b) return;
+    (x.j.messages||[]).forEach(function(m){ b.insertAdjacentHTML("beforeend",chatLine(m,m.who==="agent")); DESK.last=m.id; });
+    if ((x.j.messages||[]).length) b.scrollTop=b.scrollHeight;
+  });
+}
 
 /* ------------------------------------------------------------ a page for each service
    The shopfront is one document. On the live site each service is shown as
@@ -1786,6 +1915,14 @@ var ACTS={
       msg("ds_n","Downloaded. The file holds the certificate, its chain and the private key.");
     }).catch(function(){ el.disabled=false; el.textContent="Download certificate"; msg("ds_n","Could not reach us. Try again.",true); });
   },
+  deskin:function(){ var k=$("k_key").value, n=val("k_name"); if (!n){ acctMsg("Enter your first name.",true); return; } if (!k){ acctMsg("Enter the desk password.",true); return; }
+    DESK.key=k; DESK.agent=n; acctBusy(true,"Opening\u2026");
+    deskApi("threads").then(function(x){ if (!x.ok){ DESK.key=""; acctMsg(x.j.error||"That did not work.",true); acctBusy(false,"Open the desk"); return; }
+      try{ sessionStorage.setItem("hostral_desk",k); localStorage.setItem("hostral_agent",n); }catch(e){} deskPage(); }).catch(function(){ DESK.key=""; acctMsg("Could not reach the server.",true); acctBusy(false,"Open the desk"); }); },
+  deskout:function(){ DESK.key=""; try{ sessionStorage.removeItem("hostral_desk"); }catch(e){} clearTimeout(DESK.timer); leaveApp(); },
+  deskopen:function(el){ DESK.open=+el.getAttribute("data-t"); Array.prototype.forEach.call(document.querySelectorAll(".dk-t"),function(b){ b.classList.toggle("on",b===el); }); deskRead(true); },
+  deskreply:function(){ var i=$("dk_in"), t=i.value.trim(); if (!t||!DESK.open) return; i.value=""; deskApi("thread/"+DESK.open,"POST",{text:t,agent:DESK.agent}).then(function(){ deskRead(); }).catch(function(){ i.value=t; }); },
+  deskclose:function(){ if (!DESK.open) return; deskApi("thread/"+DESK.open,"POST",{close:true}).then(function(){ DESK.open=0; $("dk_main").innerHTML="<p class=\"muted\" style=\"padding:40px\">Marked as done. Choose another conversation.</p>"; deskTick(); }); },
   signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot, pay:function(){ checkoutPay(); },
   help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
   send:function(){

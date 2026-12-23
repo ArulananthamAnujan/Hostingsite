@@ -307,11 +307,11 @@ ALLOWED_ORIGINS = {SITE_URL, SITE_URL.replace("https://", "https://www.")} | {
 @app.after_request
 def cors(reply):
     origin = request.headers.get("Origin", "")
-    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config", "/account")) \
+    if origin in ALLOWED_ORIGINS and request.path.startswith(("/orders", "/domains", "/contact", "/config", "/account", "/chat", "/desk")) \
             and not request.path.endswith("/fulfil"):
         reply.headers["Access-Control-Allow-Origin"] = origin
         reply.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
-        reply.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization"
+        reply.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Chat-Token, X-Desk-Key"
         reply.headers["Vary"] = "Origin"
     return reply
 
@@ -694,6 +694,79 @@ def account_team(order_id: str):
 def account_logout():
     accounts.sign_out(_bearer())
     return jsonify(ok=True), 200
+
+
+# ---------------------------------------------------------------- live chat
+
+def _chat_token() -> str:
+    return request.headers.get("X-Chat-Token", "")
+
+
+@app.post("/chat/start")
+def chat_start():
+    import chat
+    if _rate_limited("chatstart:" + _client_ip(), limit=6, window=3600):
+        return jsonify(error="Too many new chats from here. Try again later."), 429
+    b = body()
+    try:
+        made = chat.start(b.get("name"), b.get("email"), b.get("text"))
+    except chat.ChatError as e:
+        return jsonify(error=str(e)), 400
+    try:
+        mailer.owner_notice(f"New chat from {str(b.get('name'))[:60]}",
+                            "\n".join(["A visitor has started a chat on hostral.com.au and is waiting.", "",
+                                       f"Name:  {str(b.get('name'))[:60]}", f"Email: {str(b.get('email') or '-')[:120]}", "",
+                                       str(b.get("text"))[:600], "", "Answer at https://hostral.com.au/#/desk"]))
+    except Exception as exc:
+        log.warning("chat notice not sent: %s", exc)
+    return jsonify(made), 201
+
+
+@app.post("/chat/send")
+def chat_send():
+    import chat
+    if _rate_limited("chatsend:" + _client_ip(), limit=40, window=300):
+        return jsonify(error="Slow down a little."), 429
+    try:
+        return jsonify(chat.say(_chat_token(), body().get("text"))), 201
+    except chat.ChatError as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.get("/chat/poll")
+def chat_poll():
+    import chat
+    try:
+        return jsonify(messages=chat.poll(_chat_token(), request.args.get("after"))), 200
+    except chat.ChatError as e:
+        return jsonify(error=str(e)), 404
+
+
+@app.route("/desk/<path:what>", methods=["GET", "POST"])
+def desk(what: str):
+    """The support desk. Staff sign in with the desk password."""
+    import chat
+    if _rate_limited("desk:" + _client_ip(), limit=600, window=300):
+        return jsonify(error="slow down"), 429
+    if not chat.desk_ok(request.headers.get("X-Desk-Key")):
+        if _rate_limited("deskbad:" + _client_ip(), limit=10, window=900):
+            return jsonify(error="Too many wrong attempts. Try again in 15 minutes."), 429
+        return jsonify(error="That desk password is not right."), 401
+    try:
+        if what == "threads":
+            return jsonify(threads=chat.desk_threads()), 200
+        parts = what.split("/")
+        if len(parts) == 2 and parts[0] == "thread":
+            if request.method == "POST":
+                b = body()
+                if b.get("close"):
+                    chat.desk_close(parts[1])
+                    return jsonify(ok=True), 200
+                return jsonify(chat.desk_reply(parts[1], b.get("agent"), b.get("text"))), 201
+            return jsonify(chat.desk_read(parts[1], request.args.get("after"))), 200
+    except (chat.ChatError, ValueError) as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(error="not found"), 404
 
 
 @app.get("/config")
