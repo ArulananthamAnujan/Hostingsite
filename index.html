@@ -528,6 +528,45 @@ body.inapp{overflow:hidden}
 .pl b{font-family:var(--h);font-size:17px}.pl-p{font-family:var(--h);font-size:22px;font-weight:700}.pl-p span{font-family:var(--b);font-size:13px;font-weight:400;color:var(--muted)}
 .pl .btn,.pl .tag{margin-top:8px}
 @media (max-width:900px){.plans4{grid-template-columns:1fr 1fr}}
+.bd{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff;z-index:60}
+.bd-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bd-t{flex:1 1 180px;min-width:120px;max-width:320px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:500 14px var(--b);color:var(--text)}
+.bd-dev{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.bd-dev button{border:0;background:#fff;padding:8px 12px;font:500 13px var(--b);color:var(--muted);cursor:pointer}
+.bd-dev button.on{background:var(--text);color:#fff}
+.bd-s{flex:1 1 160px;font:13px var(--b);color:var(--muted);text-align:right;min-width:0}
+.bd-s.bad{color:#B42318}.bd-s a{color:var(--blue-dk);font-weight:600}
+.bd-main{flex:1;min-height:0;position:relative}
+.bd-work{display:flex;height:100%}
+#bd_ed{flex:1;min-width:0;height:100%}
+.bd-side{width:290px;flex:none;border-left:1px solid var(--line);display:flex;flex-direction:column;background:#fff;min-height:0}
+.bd-tabs{display:flex;border-bottom:1px solid var(--line)}
+.bd-tabs button{flex:1;border:0;background:none;padding:12px 4px;font:600 13px var(--b);color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.bd-tabs button.on{color:var(--text);border-bottom-color:var(--blue)}
+.bd-pane{flex:1;overflow:auto;min-height:0}
+.bd-hint{font:13px/1.5 var(--b);color:var(--muted);margin:0;padding:12px 14px}
+.bd .gjs-cv-canvas{width:100%;height:100%;top:0}
+.bd .gjs-clm-tags,#bd_sel{display:none}
+.bd .gjs-sm-sector-title,.bd .gjs-layer-title,.bd .gjs-block-category .gjs-title{background:#F6F8FC;color:var(--text);border-color:var(--line);font:600 13px var(--b);letter-spacing:0}
+.bd .gjs-sm-sector,.bd .gjs-block-category{border-color:var(--line)}
+.bd .gjs-field,.bd .gjs-sm-field,.bd .gjs-trt-trait .gjs-field{background:#fff;border:1px solid var(--line);color:var(--text);border-radius:6px}
+.bd .gjs-field input,.bd .gjs-field select,.bd .gjs-field textarea{color:var(--text)}
+.bd .gjs-sm-label,.bd .gjs-trt-trait .gjs-label,.bd .gjs-sm-properties{color:#33415c;font-family:var(--b)}
+.bd .gjs-radio-item input:checked+.gjs-radio-item-label{background:var(--text);color:#fff}
+@media (max-width:760px){.bd-side{width:190px}}
+.bd-pick{max-width:860px;margin:0 auto;padding:56px 24px}
+.bd-pick h2{font-family:var(--h);font-size:28px;margin:0 0 8px}
+.bd-tpl{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}
+.bd-card{text-align:left;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:20px;cursor:pointer;display:flex;flex-direction:column;gap:6px;font:14px/1.5 var(--b);color:var(--muted)}
+.bd-card b{font:700 17px var(--h);color:var(--text)}
+.bd-card:hover,.bd-card:focus-visible{border-color:var(--blue);outline:none}
+body.inbuilder .chatw{display:none}
+.bd .gjs-one-bg{background-color:#fff}.bd .gjs-two-color{color:#33415c}.bd .gjs-three-bg{background-color:var(--blue);color:#fff}.bd .gjs-four-color,.bd .gjs-four-color-h:hover{color:var(--blue)}
+.bd .gjs-pn-panel{border-color:var(--line)}.bd .gjs-pn-views-container,.bd .gjs-pn-views{border-left:1px solid var(--line);box-shadow:none}
+.bd .gjs-block{border:1px solid var(--line);box-shadow:none;border-radius:8px;min-height:54px;width:100%;margin:0 0 8px;font:500 13px var(--b);justify-content:center}
+.bd .gjs-blocks-c{padding:10px}.bd .gjs-block-label{font:500 13px var(--b)}
+.bd .gjs-cv-canvas{background:#EEF1F6}
+@media (max-width:760px){.bd-tpl{grid-template-columns:1fr}.bd-s{text-align:left;flex-basis:100%}}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
 .kv span{display:block;color:var(--muted);font-size:13px}.kv b{font-size:14.5px;overflow-wrap:anywhere}
 .dnsadd{display:grid;grid-template-columns:110px 1fr 1.4fr 100px auto;gap:12px;align-items:end;margin-top:20px}
@@ -1497,10 +1536,12 @@ function onEnter(ids,fn){ ids.forEach(function(id){ var e=$(id); if (e) e.addEve
 
 function route(){
   var h=location.hash||"";
-  if (h.indexOf("#/")!==0){ if ($("app") && !$("app").hidden) appHide(); homePage(); document.title="Hostral \u2014 Australian web hosting"; Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.remove("on"); }); return; }
+  if (h.indexOf("#/")!==0){ bdClose(); if ($("app") && !$("app").hidden) appHide(); homePage(); document.title="Hostral \u2014 Australian web hosting"; Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.remove("on"); }); return; }
   if (!BACKEND) return;
   var p=h.slice(2).split("/");
-  if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } APP.manage=(p[1]==="manage")?[p[2],p[3]]:null; dash(p[1]==="manage"?"services":(p[1]||"overview")); }
+  if (p[0]!=="account" || p[1]!=="builder") bdClose();
+  if (p[0]==="account" && p[1]==="builder"){ if (!ACCT.token){ location.replace("#/signin"); return; } builderPage(p[2],p[3]); }
+  else if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } APP.manage=(p[1]==="manage")?[p[2],p[3]]:null; dash(p[1]==="manage"?"services":(p[1]||"overview")); }
   else if (p[0]==="signin"||p[0]==="signup"||p[0]==="forgot"){ if (ACCT.token){ location.replace("#/account"); return; } ({signin:acctIn,signup:acctUp,forgot:acctForgot})[p[0]](); }
   else if (p[0]==="checkout"){
     if (!cart || cart.kind!=="order"){ try{ var c=JSON.parse(sessionStorage.getItem("hostral_cart")||"null"); if (c&&c.lines&&c.lines.length) cart={kind:"order",payload:c}; }catch(e){} }
@@ -1944,6 +1985,7 @@ function managePage(o,l){
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
     + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://ax.email\">Open webmail</a></section>":"")
     + "<section class=\"pn\"><h3>Password</h3><p class=\"muted\">Lost the password for "+esc(s.domain||"this service")+"? Set a new one. The old one stops working straight away.</p><div id=\"mg_pw\"></div><button class=\"btn btn-o\" id=\"mg_pb\" data-act=\"mgpw\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Set a new password</button></section>"
+    + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Website builder</h3><p class=\"muted\" style=\"margin:6px 0 0\">Design your home page by dragging sections into place, then publish it to "+esc(s.domain)+". No code needed.</p></div><a class=\"btn btn-p\" href=\"#/account/builder/"+esc(o)+"/"+esc(l)+"\">Open the builder</a></section>":"")
     + (s.manage==="hosting"?"<section class=\"pn\" id=\"mg_pl\"><h3>Change plan</h3><p class=\"muted\">Loading plans\u2026</p></section>":"");
   if (s.manage==="hosting") svcApi(o,l,"plan").then(function(x){ planDraw(o,l,x); }).catch(function(){});
 }
@@ -1953,6 +1995,83 @@ function planDraw(o,l,x){
   b.innerHTML="<h3>Change plan</h3><p class=\"muted\">Move up or down whenever you need. Your site stays online, and the difference for the rest of this month goes on your next invoice.</p><div class=\"plans4\">"
     + x.j.plans.map(function(p){ var on=p.id===cur; return "<div class=\"pl"+(on?" on":"")+"\"><b>"+esc(p.name)+"</b><div class=\"pl-p\">"+money(p.price)+"<span> a month</span></div><div class=\"li-s\">"+p.disk_gb+" GB \u00b7 "+p.sites+" site"+(p.sites>1?"s":"")+" \u00b7 "+p.mailboxes+" mailboxes</div>"
         + (on?"<span class=\"tag ok\">Your plan</span>":"<button class=\"btn btn-o s\" data-act=\"mgplan\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-p=\""+esc(p.id)+"\" data-n=\""+esc(p.name)+"\" data-c=\""+p.price+"\">Change to "+esc(p.name)+"</button>")+"</div>"; }).join("")+"</div><div id=\"pl_n\" role=\"status\"></div>";
+}
+var BD={ed:null,o:null,l:null,dirty:false,domain:"",confirm:false};
+var BD_BASE="*{box-sizing:border-box}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#1d2433;line-height:1.6;font-size:17px}h1,h2,h3{font-family:'Helvetica Neue',Arial,sans-serif;line-height:1.15;margin:0 0 .5em}h1{font-size:46px}h2{font-size:30px}h3{font-size:20px}p{margin:0 0 1em}img{max-width:100%;height:auto;display:block}a{color:inherit}.wrap{max-width:1040px;margin:0 auto;padding:0 24px}.band{padding:72px 0}.band-tint{background:#f3f5f1}.band-dark{background:#16302b;color:#f4f1e8}.bar{padding:18px 0;border-bottom:1px solid #e2e5df}.bar-in{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.brand{font-family:'Helvetica Neue',Arial,sans-serif;font-weight:700;font-size:20px;text-decoration:none}.links{display:flex;gap:22px;flex-wrap:wrap}.links a{text-decoration:none;font-family:'Helvetica Neue',Arial,sans-serif;font-size:15px}.btn{display:inline-block;padding:13px 24px;background:#16302b;color:#fff;text-decoration:none;border-radius:6px;font-family:'Helvetica Neue',Arial,sans-serif;font-weight:600;font-size:16px}.band-dark .btn{background:#f4f1e8;color:#16302b}.lead{font-size:20px;max-width:34em}.cols{display:flex;gap:32px;flex-wrap:wrap}.col{flex:1 1 240px;min-width:0}.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}.pic{background:#d9ded6;min-height:260px;border-radius:8px}.rule{border:0;border-top:1px solid #e2e5df;margin:0}.foot{padding:28px 0;font-size:14px;font-family:'Helvetica Neue',Arial,sans-serif;color:#5d6660}.list{padding:0;margin:0;list-style:none}.list li{padding:12px 0;border-bottom:1px solid #e2e5df;display:flex;justify-content:space-between;gap:16px}.quote{font-size:24px;font-style:italic;max-width:28em}.field{display:block;width:100%;padding:12px;margin:0 0 12px;border:1px solid #c9cfc6;border-radius:6px;font:inherit}@media (max-width:640px){h1{font-size:34px}h2{font-size:25px}.band{padding:48px 0}}";
+function bdBar(name){ return "<header class=\"bar\"><div class=\"wrap bar-in\"><a class=\"brand\" href=\"#\">"+name+"</a><nav class=\"links\"><a href=\"#about\">About</a><a href=\"#services\">Services</a><a href=\"#contact\">Contact</a></nav></div></header>"; }
+function bdFoot(name){ return "<footer class=\"foot\"><div class=\"wrap\">\u00a9 "+new Date().getFullYear()+" "+name+". All rights reserved.</div></footer>"; }
+var BD_TPL=[
+ {id:"business", name:"Local business", say:"A home page for a trade, clinic, shop or office: what you do, why you, how to reach you.",
+  html:function(n){ return bdBar(n)+"<section class=\"band\"><div class=\"wrap\"><h1>Say what you do, and where.</h1><p class=\"lead\">One or two plain sentences about who you help and how. Replace this with your own words.</p><a class=\"btn\" href=\"#contact\">Get in touch</a></div></section><section class=\"band band-tint\" id=\"services\"><div class=\"wrap\"><h2>What we do</h2><div class=\"cols\"><div class=\"col\"><h3>First service</h3><p>Describe it in a sentence or two.</p></div><div class=\"col\"><h3>Second service</h3><p>Describe it in a sentence or two.</p></div><div class=\"col\"><h3>Third service</h3><p>Describe it in a sentence or two.</p></div></div></div></section><section class=\"band\" id=\"about\"><div class=\"wrap cols\"><div class=\"col\"><h2>About us</h2><p>Who you are, how long you have been doing this, and what people can expect when they call.</p></div><div class=\"col\"><div class=\"pic\"></div></div></div></section><section class=\"band band-dark\" id=\"contact\"><div class=\"wrap\"><h2>Contact</h2><p class=\"lead\">Phone: your number<br>Email: your address<br>Open: your hours</p></div></section>"+bdFoot(n); }},
+ {id:"food", name:"Caf\u00e9 or restaurant", say:"Opening hours, a short menu and where to find you, on one page.",
+  html:function(n){ return bdBar(n)+"<section class=\"band band-dark center\"><div class=\"wrap\"><h1>"+n+"</h1><p class=\"lead\">A line about your food and your place. Replace this with your own words.</p><a class=\"btn\" href=\"#contact\">Find us</a></div></section><section class=\"band\" id=\"services\"><div class=\"wrap cols\"><div class=\"col\"><h2>Menu</h2><ul class=\"list\"><li><span>First dish</span><span>$00</span></li><li><span>Second dish</span><span>$00</span></li><li><span>Third dish</span><span>$00</span></li><li><span>Fourth dish</span><span>$00</span></li></ul></div><div class=\"col\"><h2>Hours</h2><ul class=\"list\"><li><span>Monday to Friday</span><span>your hours</span></li><li><span>Saturday</span><span>your hours</span></li><li><span>Sunday</span><span>your hours</span></li></ul></div></div></section><section class=\"band band-tint\" id=\"about\"><div class=\"wrap cols\"><div class=\"col\"><div class=\"pic\"></div></div><div class=\"col\"><h2>Our story</h2><p>How the place started and what you care about in the kitchen.</p></div></div></section><section class=\"band center\" id=\"contact\"><div class=\"wrap\"><h2>Find us</h2><p class=\"lead\">Your street address<br>Your phone number</p></div></section>"+bdFoot(n); }},
+ {id:"person", name:"Personal or portfolio", say:"Who you are, a few pieces of work, and how to contact you.",
+  html:function(n){ return bdBar(n)+"<section class=\"band\"><div class=\"wrap cols\"><div class=\"col\"><h1>Hello, I am your name.</h1><p class=\"lead\">What you do, in a sentence. Replace this with your own words.</p><a class=\"btn\" href=\"#contact\">Say hello</a></div><div class=\"col\"><div class=\"pic\"></div></div></div></section><hr class=\"rule\"><section class=\"band\" id=\"services\"><div class=\"wrap\"><h2>Selected work</h2><div class=\"cols\"><div class=\"col\"><div class=\"pic\"></div><h3>Project one</h3><p>What it was and what you did.</p></div><div class=\"col\"><div class=\"pic\"></div><h3>Project two</h3><p>What it was and what you did.</p></div></div></div></section><section class=\"band band-tint\" id=\"about\"><div class=\"wrap\"><h2>About</h2><p class=\"lead\">A short paragraph about your background.</p></div></section><section class=\"band\" id=\"contact\"><div class=\"wrap\"><h2>Contact</h2><p class=\"lead\">Email: your address</p></div></section>"+bdFoot(n); }},
+ {id:"blank", name:"Blank page", say:"Start with nothing and drag in the sections you want.", html:function(n){ return "<section class=\"band\"><div class=\"wrap\"><h1>"+n+"</h1><p class=\"lead\">Drag sections in from the right to build your page.</p></div></section>"; }}
+];
+var BD_BLOCKS=[
+ ["Top bar with menu","Sections",function(){ return bdBar("Your name"); }],
+ ["Headline with button","Sections","<section class=\"band\"><div class=\"wrap\"><h1>A clear headline</h1><p class=\"lead\">A sentence that explains it.</p><a class=\"btn\" href=\"#\">Button</a></div></section>"],
+ ["Dark headline band","Sections","<section class=\"band band-dark center\"><div class=\"wrap\"><h2>A strong statement</h2><p class=\"lead\">A sentence that supports it.</p><a class=\"btn\" href=\"#\">Button</a></div></section>"],
+ ["Three columns","Sections","<section class=\"band\"><div class=\"wrap\"><h2>Heading</h2><div class=\"cols\"><div class=\"col\"><h3>One</h3><p>Text.</p></div><div class=\"col\"><h3>Two</h3><p>Text.</p></div><div class=\"col\"><h3>Three</h3><p>Text.</p></div></div></div></section>"],
+ ["Text beside a picture","Sections","<section class=\"band band-tint\"><div class=\"wrap cols\"><div class=\"col\"><h2>Heading</h2><p>A paragraph of text.</p></div><div class=\"col\"><div class=\"pic\"></div></div></div></section>"],
+ ["Price or hours list","Sections","<section class=\"band\"><div class=\"wrap\"><h2>Heading</h2><ul class=\"list\"><li><span>Item</span><span>$00</span></li><li><span>Item</span><span>$00</span></li><li><span>Item</span><span>$00</span></li></ul></div></section>"],
+ ["Customer quote","Sections","<section class=\"band band-tint\"><div class=\"wrap\"><p class=\"quote\">Paste a real quote from a real customer here.</p><p>Their name</p></div></section>"],
+ ["Contact details","Sections","<section class=\"band band-dark\"><div class=\"wrap\"><h2>Contact</h2><p class=\"lead\">Phone: your number<br>Email: your address<br>Address: your street</p></div></section>"],
+ ["Map","Sections",{type:"map",style:{height:"360px",width:"100%"}}],
+ ["Footer","Sections",function(){ return bdFoot("Your name"); }],
+ ["Heading","Pieces","<h2>Heading</h2>"],
+ ["Paragraph","Pieces","<p>Write your text here.</p>"],
+ ["Button","Pieces","<a class=\"btn\" href=\"#\">Button</a>"],
+ ["Picture","Pieces",{type:"image"}],
+ ["Video","Pieces",{type:"video",style:{width:"100%",height:"360px"}}],
+ ["Link","Pieces",{type:"link",content:"Link text"}],
+ ["Divider","Pieces","<hr class=\"rule\">"]
+];
+function bdLoadLib(done,fail){
+  if (window.grapesjs) return done();
+  var c=document.createElement("link"); c.rel="stylesheet"; c.href="/vendor/grapes.min.css"; document.head.appendChild(c);
+  var s=document.createElement("script"); s.src="/vendor/grapes.min.js"; s.onload=done; s.onerror=fail; document.head.appendChild(s);
+}
+function bdClose(){ if (BD.ed){ try{ BD.ed.destroy(); }catch(e){} BD.ed=null; } BD.dirty=false; document.body.classList.remove("inbuilder"); window.removeEventListener("beforeunload",bdWarn); }
+function bdWarn(e){ if (BD.dirty){ e.preventDefault(); e.returnValue=""; } }
+function bdSay(t,bad){ var e=$("bd_s"); if (e){ e.textContent=t||""; e.className="bd-s"+(bad?" bad":""); } }
+function builderPage(o,l){
+  bdClose(); BD.o=o; BD.l=l; BD.confirm=false;
+  appShow("<div class=\"bd\"><header class=\"bd-top\"><button class=\"btn btn-o s\" data-act=\"bdback\">Back</button><input id=\"bd_t\" class=\"bd-t\" maxlength=\"80\" aria-label=\"Page title, shown in the browser tab\" placeholder=\"Page title\"><div class=\"bd-dev\" role=\"group\" aria-label=\"Screen size\"><button class=\"on\" data-act=\"bddev\" data-d=\"Desktop\">Computer</button><button data-act=\"bddev\" data-d=\"Tablet\">Tablet</button><button data-act=\"bddev\" data-d=\"Mobile portrait\">Phone</button></div><div class=\"bd-dev\" role=\"group\" aria-label=\"History\"><button data-act=\"bdundo\">Undo</button><button data-act=\"bdredo\">Redo</button></div><span id=\"bd_s\" class=\"bd-s\" role=\"status\"></span><button class=\"btn btn-o s\" data-act=\"bdprev\">Preview</button><button class=\"btn btn-o s\" id=\"bd_sv\" data-act=\"bdsave\">Save</button><button class=\"btn btn-p s\" id=\"bd_pb\" data-act=\"bdpub\">Publish</button></header><div class=\"bd-main\" id=\"bd_m\"><p class=\"muted\" style=\"padding:40px\">Opening the builder\u2026</p></div></div>");
+  document.body.classList.add("inbuilder"); document.title="Website builder \u2014 Hostral";
+  svcApi(o,l,"site").then(function(x){
+    if (BD.o!==o || !$("bd_m")) return;
+    if (!x.ok){ $("bd_m").innerHTML="<div class=\"bd-pick\"><p class=\"note bad\">"+esc(x.j.error||"The builder could not open.")+"</p><a class=\"btn btn-o\" href=\"#/account/services\">Back to services</a></div>"; return; }
+    BD.domain=x.j.domain; $("bd_t").value=x.j.title||x.j.domain;
+    if (x.j.project){ bdSay(x.j.published?(x.j.unpublished_changes?"Saved changes not yet published":"Published "+x.j.published):"Draft saved "+x.j.saved); bdOpen(x.j.project,null); }
+    else $("bd_m").innerHTML="<div class=\"bd-pick\"><h2>Start your site for "+esc(x.j.domain)+"</h2><p class=\"muted\">Pick a starting point. Everything on it can be changed, and nothing goes live until you press Publish.</p><div class=\"bd-tpl\">"+BD_TPL.map(function(t){ return "<button class=\"bd-card\" data-act=\"bdtpl\" data-t=\""+t.id+"\"><b>"+esc(t.name)+"</b><span>"+esc(t.say)+"</span></button>"; }).join("")+"</div></div>";
+  }).catch(function(){ if ($("bd_m")) $("bd_m").innerHTML="<div class=\"bd-pick\"><p class=\"note bad\">Could not reach us. Check your connection and reload.</p></div>"; });
+}
+function bdOpen(project,tpl){
+  $("bd_m").innerHTML="<p class=\"muted\" style=\"padding:40px\">Loading the editor\u2026</p>";
+  bdLoadLib(function(){
+    if (!$("bd_m")) return;
+    $("bd_m").innerHTML="<div class=\"bd-work\"><div id=\"bd_ed\"></div><aside class=\"bd-side\"><div class=\"bd-tabs\" role=\"tablist\"><button role=\"tab\" class=\"on\" data-act=\"bdtab\" data-p=\"add\">Add</button><button role=\"tab\" data-act=\"bdtab\" data-p=\"style\">Style</button><button role=\"tab\" data-act=\"bdtab\" data-p=\"set\">Settings</button><button role=\"tab\" data-act=\"bdtab\" data-p=\"lay\">Layers</button></div><div class=\"bd-pane\" id=\"bd_p_add\"><p class=\"bd-hint\">Drag a section onto the page. Click any text on the page to edit it.</p><div id=\"bd_blocks\"></div></div><div class=\"bd-pane\" id=\"bd_p_style\" hidden><p class=\"bd-hint\">Click something on the page, then change its colours, size and spacing here.</p><div id=\"bd_sel\"></div><div id=\"bd_sm\"></div></div><div class=\"bd-pane\" id=\"bd_p_set\" hidden><p class=\"bd-hint\">Click a link, button, picture, map or video on the page to set where it points.</p><div id=\"bd_tm\"></div></div><div class=\"bd-pane\" id=\"bd_p_lay\" hidden><p class=\"bd-hint\">Everything on the page, in order. Drag to reorder.</p><div id=\"bd_lm\"></div></div></aside></div>";
+    var cfg={container:"#bd_ed", height:"100%", width:"auto", storageManager:false, noticeOnUnload:false, telemetry:false, cssIcons:null, assetManager:{embedAsBase64:true, upload:false}, panels:{defaults:[]}, selectorManager:{componentFirst:true, appendTo:"#bd_sel"}, styleManager:{appendTo:"#bd_sm"}, traitManager:{appendTo:"#bd_tm"}, layerManager:{appendTo:"#bd_lm"},
+      blockManager:{appendTo:"#bd_blocks", blocks:BD_BLOCKS.map(function(b,i){ return {id:"b"+i, label:b[0], category:b[1], content:(typeof b[2]==="function"?b[2]():b[2]), select:true}; })}};
+    if (project){ try{ cfg.projectData=JSON.parse(project); }catch(e){} }
+    if (!cfg.projectData){ cfg.components=tpl.html(esc(BD.domain||"Your name")); cfg.style=BD_BASE; }
+    var ed=BD.ed=grapesjs.init(cfg);
+    ed.on("load",function(){ BD.dirty=!project; });
+    ed.on("update",function(){ BD.dirty=true; BD.confirm=false; var p=$("bd_pb"); if (p){ p.textContent="Publish"; } bdSay("Unsaved changes"); });
+    window.addEventListener("beforeunload",bdWarn);
+  },function(){ if ($("bd_m")) $("bd_m").innerHTML="<div class=\"bd-pick\"><p class=\"note bad\">The editor could not load. Check your connection and reload.</p></div>"; });
+}
+function bdDoc(){ var ed=BD.ed, t=($("bd_t").value||BD.domain||"Home"); return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>"+esc(t)+"</title><style>"+ed.getCss()+"</style></head>"+ed.getHtml()+"</html>"; }
+function bdSave(then){
+  if (!BD.ed) return;
+  var ed=BD.ed; busy("bd_sv",true,"Saving\u2026");
+  svcApi(BD.o,BD.l,"site","POST",{title:$("bd_t").value, project:JSON.stringify(ed.getProjectData()), html:ed.getHtml(), css:ed.getCss()}).then(function(x){
+    busy("bd_sv",false,"Save");
+    if (!x.ok){ bdSay(x.j.error||"Could not save.",true); var pb=$("bd_pb"); if (pb){ pb.disabled=false; pb.textContent="Publish"; } return; }
+    BD.dirty=false; bdSay("Draft saved"); if (then) then();
+  }).catch(function(){ busy("bd_sv",false,"Save"); var pb=$("bd_pb"); if (pb){ pb.disabled=false; pb.textContent="Publish"; } bdSay("Could not reach us. Your work is still here; try Save again.",true); });
 }
 function domDraw(o,l,x){
   var box=$("mg_d"); if (!box) return;
@@ -2043,6 +2162,21 @@ var ACTS={
       if (!x.ok){ el.disabled=false; el.textContent="Change to "+n; el.classList.remove("btn-p"); msg("pl_n",x.j.error||"That did not work.",true); return; }
       ACCT.data=null; APP.note="Your plan is now "+x.j.name+", at "+money(x.j.price)+" a month."; acctLoad();
     }).catch(function(){ el.disabled=false; el.textContent="Change to "+n; msg("pl_n","Could not reach us. Try again.",true); }); },
+  bdtpl:function(el){ var t=BD_TPL.filter(function(x){ return x.id===el.getAttribute("data-t"); })[0]; if (t) bdOpen("",t); },
+  bddev:function(el){ if (!BD.ed) return; BD.ed.setDevice(el.getAttribute("data-d")); Array.prototype.forEach.call(document.querySelectorAll(".bd-dev button[data-d]"),function(b){ b.classList.toggle("on",b===el); }); },
+  bdsave:function(){ bdSave(); },
+  bdundo:function(){ if (BD.ed) BD.ed.UndoManager.undo(); }, bdredo:function(){ if (BD.ed) BD.ed.UndoManager.redo(); },
+  bdtab:function(el){ var p=el.getAttribute("data-p"); Array.prototype.forEach.call(document.querySelectorAll(".bd-tabs button"),function(b){ b.classList.toggle("on",b===el); }); ["add","style","set","lay"].forEach(function(k){ $("bd_p_"+k).hidden=(k!==p); }); },
+  bdprev:function(){ if (!BD.ed) return; var w=window.open(URL.createObjectURL(new Blob([bdDoc()],{type:"text/html"})),"_blank"); if (!w) bdSay("Allow pop-ups for this site to see the preview.",true); },
+  bdback:function(el){ if (BD.dirty && !BD.leave){ BD.leave=true; el.textContent="Leave without saving"; bdSay("You have unsaved changes. Save, or press again to leave.",true); return; } BD.leave=false; BD.dirty=false; location.hash="#/account/manage/"+BD.o+"/"+BD.l; },
+  bdpub:function(el){ if (!BD.ed) return;
+    if (!BD.confirm){ BD.confirm=true; el.textContent="Confirm: publish to "+BD.domain; bdSay("This replaces the home page of "+BD.domain+". A home page that is already there is kept as a copy."); return; }
+    BD.confirm=false; el.disabled=true; el.textContent="Publishing\u2026";
+    bdSave(function(){ svcApi(BD.o,BD.l,"publish","POST",{}).then(function(x){ el.disabled=false; el.textContent="Publish";
+      if (!x.ok){ bdSay(x.j.error||"Could not publish.",true); return; }
+      var s=$("bd_s"); s.className="bd-s"; s.innerHTML="Published. <a target=\"_blank\" rel=\"noopener\" href=\"https://"+esc(x.j.domain)+"\">Open "+esc(x.j.domain)+"</a>"+(x.j.kept?" \u00b7 your old home page was kept as "+esc(x.j.kept):"");
+    }).catch(function(){ el.disabled=false; el.textContent="Publish"; bdSay("Could not reach us. Try Publish again.",true); }); });
+  },
   signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot, pay:function(){ checkoutPay(); },
   help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
   send:function(){

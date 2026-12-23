@@ -1,0 +1,182 @@
+"""The website builder: a customer designs their site in the dashboard and
+publishes it to their own hosting.
+
+  draft     kept here, one per hosting service, saved as often as they like
+  publish   written to the hosting account as index.html, through the same
+            one-time control panel sign-in the dashboard already uses
+
+Nothing on the customer's hosting is ever deleted. If a home page is already
+there and the builder did not make it, it is first copied to a dated file
+beside it, so it can always be put back.
+"""
+from __future__ import annotations
+
+import html as htmllib
+import http.cookiejar
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from typing import Any
+
+import manage
+import orders as pipeline
+
+MAX_PROJECT = 3_000_000      # the editor's own record of the design
+MAX_HTML = 1_000_000
+MAX_CSS = 400_000
+MARK = '<meta name="generator" content="Hostral Site Builder">'
+_PRETEND: dict[str, dict[str, str]] = {}      # dry run: what "hosting" holds
+
+
+class SiteError(manage.ManageError):
+    pass
+
+
+def _table() -> None:
+    with pipeline.db() as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS site_drafts (
+            order_id TEXT NOT NULL, line_no INTEGER NOT NULL, email TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '',
+            html TEXT NOT NULL DEFAULT '', css TEXT NOT NULL DEFAULT '',
+            updated_at INTEGER NOT NULL DEFAULT 0, published_at INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (order_id, line_no))""")
+
+
+def _hosting(email: str, order_id: Any, line_no: Any) -> tuple[dict[str, Any], dict[str, Any]]:
+    order, line, _ = manage._find(email, order_id, line_no)
+    if line.get("type") != "hosting":
+        raise SiteError("The website builder comes with hosting plans.")
+    return order, line
+
+
+def _row(order_id: str, line_no: int) -> dict[str, Any] | None:
+    _table()
+    with pipeline.db() as con:
+        cur = con.execute("SELECT title, project, html, css, updated_at, published_at FROM site_drafts "
+                          "WHERE order_id=? AND line_no=?", (order_id, line_no))
+        r = cur.fetchone()
+    if not r:
+        return None
+    return dict(zip(("title", "project", "html", "css", "updated_at", "published_at"), tuple(r)))
+
+
+def _when(ts: int) -> str:
+    return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(ts)) if ts else ""
+
+
+def load(email: str, order_id: Any, line_no: Any) -> dict[str, Any]:
+    order, line = _hosting(email, order_id, line_no)
+    row = _row(order["id"], int(line_no)) or {}
+    return {"domain": line.get("domain", ""), "title": row.get("title", ""),
+            "project": row.get("project", ""), "saved": _when(row.get("updated_at", 0)),
+            "published": _when(row.get("published_at", 0)),
+            "unpublished_changes": bool(row and row.get("updated_at", 0) > row.get("published_at", 0))}
+
+
+def save(email: str, order_id: Any, line_no: Any, data: dict[str, Any]) -> dict[str, Any]:
+    order, _ = _hosting(email, order_id, line_no)
+    title = re.sub(r"\s+", " ", str(data.get("title") or "")).strip()[:80]
+    project, page, css = str(data.get("project") or ""), str(data.get("html") or ""), str(data.get("css") or "")
+    if not page.strip():
+        raise SiteError("There is nothing on the page yet. Add something, then save.")
+    if len(project) > MAX_PROJECT or len(page) > MAX_HTML or len(css) > MAX_CSS:
+        raise SiteError("This page is too large to save. Large pictures are the usual cause: "
+                        "use smaller ones, or link to pictures already on your hosting.")
+    try:
+        json.loads(project)
+    except ValueError:
+        raise SiteError("The design could not be read. Reload the builder and try again.") from None
+    _table()
+    now = int(time.time())
+    with pipeline.db() as con:
+        con.execute("""INSERT INTO site_drafts (order_id, line_no, email, title, project, html, css, updated_at)
+            VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(order_id, line_no) DO UPDATE SET
+            title=excluded.title, project=excluded.project, html=excluded.html, css=excluded.css,
+            updated_at=excluded.updated_at""", (order["id"], int(line_no), email, title, project, page, css, now))
+    return {"saved": _when(now)}
+
+
+def document(title: str, body: str, css: str) -> str:
+    """The finished page, as it is written to hosting."""
+    body = re.sub(r"^\s*<body[^>]*>|</body>\s*$", "", body.strip(), flags=re.I)
+    return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            f"{MARK}\n<title>{htmllib.escape(title or 'Home')}</title>\n"
+            f"<style>\n{css.replace('</style', '<\\/style')}\n</style>\n</head>\n<body>\n{body}\n</body>\n</html>\n")
+
+
+class Panel:
+    """A signed-in session on one hosting account's control panel, opened with
+    the one-time link the supplier hands out. It can read and write files in
+    the account's web folder, and nothing else is asked of it."""
+
+    def __init__(self, login_url: str) -> None:
+        if not login_url.startswith("https://"):
+            raise SiteError("We could not reach your hosting just now. Try again in a moment.")
+        jar = http.cookiejar.CookieJar()
+        self._open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar)).open
+        try:
+            with self._open(login_url, timeout=30) as r:
+                landed = r.geturl()
+        except (urllib.error.URLError, OSError) as exc:
+            raise SiteError("We could not reach your hosting just now. Try again in a moment.") from exc
+        m = re.search(r"/cpsess\d+", landed) or re.search(r"/cpsess\d+", login_url)
+        if not m:
+            raise SiteError("Your hosting did not let the builder in. Send us a message from Support and we will publish it for you.")
+        u = urllib.parse.urlsplit(landed)
+        self._base = f"https://{u.netloc}{m.group(0)}/execute/Fileman/"
+
+    def _do(self, function: str, **fields: str) -> dict[str, Any]:
+        data = urllib.parse.urlencode(fields).encode()
+        try:
+            with self._open(urllib.request.Request(self._base + function, data=data), timeout=60) as r:
+                reply = json.loads(r.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
+        return reply if isinstance(reply, dict) else {}
+
+    def read(self, name: str) -> str | None:
+        reply = self._do("get_file_content", dir="public_html", file=name)
+        if not reply.get("status"):
+            return None
+        return str((reply.get("data") or {}).get("content") or "")
+
+    def write(self, name: str, content: str) -> None:
+        reply = self._do("save_file_content", dir="public_html", file=name, content=content,
+                         from_charset="UTF-8", to_charset="UTF-8")
+        if not reply.get("status"):
+            raise SiteError("Your hosting would not save the page. Send us a message from Support and we will publish it for you.")
+
+
+class _PretendPanel:
+    def __init__(self, key: str) -> None:
+        self.files = _PRETEND.setdefault(key, {})
+
+    def read(self, name: str) -> str | None:
+        return self.files.get(name)
+
+    def write(self, name: str, content: str) -> None:
+        self.files[name] = content
+
+
+def publish(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    order, line = _hosting(email, order_id, line_no)
+    row = _row(order["id"], int(line_no))
+    if not row or not row["html"].strip():
+        raise SiteError("Save your page first, then publish it.")
+    page = document(row["title"] or line.get("domain", ""), row["html"], row["css"])
+    url = manage.panel_link(email, order_id, line_no, synergy)
+    panel: Any = _PretendPanel(order["id"] + "/" + str(line_no)) if getattr(synergy, "dry_run", False) else Panel(url)
+    kept = ""
+    before = panel.read("index.html")
+    if before and before.strip() and MARK not in before:
+        kept = "index-before-builder-" + time.strftime("%Y%m%d-%H%M%S", time.gmtime()) + ".html"
+        panel.write(kept, before)            # the old home page is kept, never removed
+    panel.write("index.html", page)
+    now = int(time.time())
+    with pipeline.db() as con:
+        con.execute("UPDATE site_drafts SET published_at=? WHERE order_id=? AND line_no=?", (now, order["id"], int(line_no)))
+    return {"published": _when(now), "domain": line.get("domain", ""), "kept": kept}

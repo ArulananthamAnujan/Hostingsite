@@ -572,6 +572,37 @@ check("paying restores the whole team",
       pipeline.restore_after_payment(order3["order_id"], synergy) == ["Drive team Springvale CC"])
 
 
+# ---------------------------------------------------------------- website builder
+
+print("\n-- website builder --")
+import sites
+host = next(x for x in _acc.services(ME) if x["manage"] == "hosting")
+HO, HL = host["order_id"], host["line"]
+first = sites.load(ME, HO, HL)
+check("a new builder starts empty, for the right domain", first["project"] == "" and first["domain"] == host["domain"] and not first["published"], str(first)[:120])
+raises("nothing to publish before a save", sites.SiteError, lambda: sites.publish(ME, HO, HL, synergy), "Save your page")
+raises("an empty page is not saved", sites.SiteError, lambda: sites.save(ME, HO, HL, {"project": "{}", "html": " ", "css": ""}), "nothing on the page")
+raises("an oversized page is refused in plain words", sites.SiteError, lambda: sites.save(ME, HO, HL, {"project": "{}", "html": "x" * (sites.MAX_HTML + 1), "css": ""}), "too large")
+raises("a broken design record is refused", sites.SiteError, lambda: sites.save(ME, HO, HL, {"project": "{not json", "html": "<h1>Hi</h1>", "css": ""}), "could not be read")
+raises("nobody else can save to it", manage.ManageError, lambda: sites.save("eve@example.com", HO, HL, {"project": "{}", "html": "<h1>Hi</h1>", "css": ""}), "not one of your")
+dom = next(x for x in _acc.services(ME) if x["manage"] == "domain")
+raises("the builder is for hosting only", sites.SiteError, lambda: sites.load(ME, dom["order_id"], dom["line"]), "comes with hosting")
+sites.save(ME, HO, HL, {"title": "Anna <Dental>", "project": '{"pages":[]}', "html": "<body><h1>Welcome</h1></body>", "css": "h1{color:#123}</style><script>x</script>"})
+again = sites.load(ME, HO, HL)
+check("the draft comes back as saved", again["project"] == '{"pages":[]}' and again["title"] == "Anna <Dental>" and again["unpublished_changes"], str(again)[:160])
+sites._PRETEND[HO + "/" + str(HL)] = {"index.html": "<html>the old home page</html>"}
+out = sites.publish(ME, HO, HL, synergy)
+files = sites._PRETEND[HO + "/" + str(HL)]
+check("publishing writes the home page", "<h1>Welcome</h1>" in files["index.html"] and sites.MARK in files["index.html"] and "<body><body>" not in files["index.html"])
+check("the title is escaped and the styles cannot break out", "Anna &lt;Dental&gt;" in files["index.html"] and "</style><script>" not in files["index.html"])
+check("the old home page is kept beside it, not removed", out["kept"].startswith("index-before-builder-") and files[out["kept"]] == "<html>the old home page</html>", str(sorted(files)))
+out2 = sites.publish(ME, HO, HL, synergy)
+check("publishing again does not pile up copies of our own page", out2["kept"] == "" and len(files) == 2, str(sorted(files)))
+check("after publishing there are no unpublished changes", not sites.load(ME, HO, HL)["unpublished_changes"] and bool(sites.load(ME, HO, HL)["published"]))
+raises("nobody else can publish it", manage.ManageError, lambda: sites.publish("eve@example.com", HO, HL, synergy), "not one of your")
+raises("the builder refuses a sign-in link that is not https", sites.SiteError, lambda: sites.Panel("http://cp.example.net/x"), "could not reach")
+
+
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
 if FAIL:
     for name in FAIL:

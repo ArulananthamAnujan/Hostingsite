@@ -645,6 +645,7 @@ def account_cert(cert_id: str):
 def account_service(order_id: str, line_no: str, what: str):
     """Self-service on one of the customer's own services."""
     import manage
+    import sites
     try:
         email = accounts.who(_bearer())
     except accounts.AccountError as e:
@@ -669,6 +670,12 @@ def account_service(order_id: str, line_no: str, what: str):
             return jsonify(manage.plans_for(email, order_id, line_no)), 200
         if what == "plan" and request.method == "POST":
             return jsonify(manage.change_plan(email, order_id, line_no, body().get("plan_id"), syn, Stripe.from_env())), 200
+        if what == "site" and request.method == "GET":
+            return jsonify(sites.load(email, order_id, line_no)), 200
+        if what == "site" and request.method == "POST":
+            return jsonify(sites.save(email, order_id, line_no, body())), 200
+        if what == "publish" and request.method == "POST":
+            return jsonify(sites.publish(email, order_id, line_no, syn)), 200
         if what == "privacy" and request.method == "POST":
             manage.privacy(email, order_id, line_no, bool(body().get("on")), syn)
             return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
