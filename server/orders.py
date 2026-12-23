@@ -29,6 +29,7 @@ import sqlite3
 import time
 from typing import Any
 
+import certs
 from binarylane import BinaryLane, ServerError, hostname_ok, IMAGES as SERVER_IMAGES
 from catalogue import ITEMS, MAIL_PLANS, MAIL_SERVER, PLANS, cents, storage_cost, storage_price, tld_of
 from drive import Drive, DriveError
@@ -162,7 +163,13 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
                 raise OrderError("quantity must be between 1 and 100")
             address = None
             server_opts = {}
-            if item.id == "vps-self":
+            if item.id in certs.PRODUCTS:
+                try:
+                    server_opts = {"names": certs.names_for(item.id, raw.get("domain"))}
+                except certs.CertError as exc:
+                    raise OrderError(str(exc)) from exc
+                server_opts["domain"] = server_opts["names"][0]
+            elif item.id == "vps-self":
                 host = str(raw.get("hostname") or "").strip().lower()
                 os_name = str(raw.get("os") or "").strip().lower()
                 if BinaryLane.configured():
@@ -536,6 +543,11 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         # and the admin area shows it as waiting.
         if line.get("item_id") in MAIL_PLANS:
             return _build_mailbox(line, contact, order, synergy)
+        if line.get("item_id") in certs.PRODUCTS and line.get("names"):
+            try:
+                return certs.order(line, contact, order, synergy)
+            except certs.CertError as exc:
+                raise OrderError(str(exc)) from exc
         if line.get("item_id") == "vps-self" and line.get("hostname") and BinaryLane.configured():
             return _build_server(line, order)
         raise OrderError(f"{line['name']} is provisioned by hand in the Synergy panel")

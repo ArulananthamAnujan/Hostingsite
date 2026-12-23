@@ -131,6 +131,37 @@ def server_welcome(to: str, business: str, hostname: str, ip: str | None, os_nam
              "", "Hostral", _settings()["sender"] or ""]))
 
 
+def cert_validation(to: str, business: str, name: str, proofs: list[dict]) -> None:
+    lines = [f"Hello {business},", "", f"Your SSL certificate for {name} is ordered.", "",
+             "Before it can be issued, the certificate authority needs proof that you control the domain.",
+             "Do ONE of these for each name:", ""]
+    for p in proofs:
+        lines += [f"  {p.get('domain')}"]
+        if p.get("dns"):
+            lines += ["    Add this DNS record:", f"      {p['dns']}"]
+        if p.get("filename") and p.get("beacon"):
+            lines += ["    Or put a file on the website:",
+                      f"      http://{p.get('domain')}/.well-known/pki-validation/{p['filename']}",
+                      "      containing exactly:", f"      {p['beacon']}"]
+        lines += [""]
+    if not proofs:
+        lines += ["  We will email the details of the check separately.", ""]
+    lines += ["If your domain or hosting is with us, reply to this email and we will do this step for you.", "",
+              "As soon as the check passes, the certificate is issued and we email you.",
+              "You then download it from My account at hostral.com.au.", "", "Hostral", _settings()["sender"] or ""]
+    send(to, f"One step to finish your SSL certificate for {name}", "\n".join(lines))
+
+
+def cert_issued(to: str, business: str, name: str) -> None:
+    send(to, f"Your SSL certificate for {name} is issued",
+         "\n".join([f"Hello {business},", "", f"The SSL certificate for {name} has been issued.", "",
+                    "Sign in at hostral.com.au, open My account, then Services, and choose Download certificate.",
+                    "The download holds the certificate, the chain and the private key.",
+                    "Keep the private key to yourself.", "",
+                    "If your website is hosted with us, reply to this email and we will install it for you.",
+                    "", "Hostral", _settings()["sender"] or ""]))
+
+
 def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
     sender = _settings()["sender"] or "us"
     send(to, f"{domain} is registered",

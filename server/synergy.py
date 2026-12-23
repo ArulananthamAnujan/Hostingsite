@@ -534,12 +534,25 @@ def _redact(fields: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+_PRETEND_ISSUED: list[bool] = []      # tests append True to make the pretend certificate issue
+
+
 def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
     """Answers shaped like Synergy's, for running the pipeline end to end
     before the account exists. Never used when credentials are set."""
     domain = fields.get("domainName") or fields.get("domain") or "example.com.au"
     if command == "balanceQuery":
         return {"status": "OK", "balance": "500.00"}
+    if command == "SSL_generateCSR":
+        return {"status": "OK", "privKey": "-----BEGIN PRIVATE KEY-----\ndry\n-----END PRIVATE KEY-----", "csr": "-----BEGIN CERTIFICATE REQUEST-----\ndry\n-----END CERTIFICATE REQUEST-----"}
+    if command == "SSL_purchaseSSLCertificate":
+        return {"status": "OK", "certID": "9001", "certStatus": "PENDING", "commonName": "dry"}
+    if command == "SSL_getDomainBeacon":
+        return {"status": "OK", "filename": "ABC123.txt", "beacon": "beacon-text comodoca.com", "dns": "_abc.%s CNAME xyz.comodoca.com" % domain}
+    if command == "SSL_getSSLCertificate":
+        if not _PRETEND_ISSUED:
+            raise SynergyError(command, "ERR_CERT_NOT_ISSUED", "Certificate has not been issued")
+        return {"status": "OK", "cer": "-----BEGIN CERTIFICATE-----\ndry\n-----END CERTIFICATE-----", "caBundle": "chain", "expireDate": "2027-12-23"}
     if command == "checkDomain":
         taken = str(domain).lower().startswith(("google.", "www."))
         return {"status": "UNAVAILABLE" if taken else "AVAILABLE",

@@ -16,6 +16,8 @@ import hmac
 import json
 import logging
 import os
+import time
+import threading
 import sqlite3
 from functools import wraps
 
@@ -592,6 +594,38 @@ def account_view():
     return jsonify(email=email, name=accounts.profile(email)["name"], services=accounts.services(email),
                    orders=accounts.orders(email),
                    portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
+
+
+def _watch_certificates() -> None:
+    """Every quarter of an hour, see whether any waiting certificate has been
+    issued, and tell its owner. Safe with several workers: only the one that
+    marks a certificate issued sends the email."""
+    import certs
+    while True:
+        time.sleep(900)
+        try:
+            certs.check(Synergy.from_env())
+        except Exception as exc:                      # never let the watcher die
+            log.warning("certificate check failed: %s", exc)
+
+
+if os.environ.get("HOSTRAL_NO_WATCHERS") != "1":
+    threading.Thread(target=_watch_certificates, daemon=True, name="certs").start()
+
+
+@app.get("/account/cert/<cert_id>")
+def account_cert(cert_id: str):
+    """The issued certificate with its key, for the customer who bought it."""
+    import certs
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    try:
+        certs.check(Synergy.from_env(), email)
+        return jsonify(certs.bundle(email, cert_id, Synergy.from_env())), 200
+    except certs.CertError as e:
+        return jsonify(error=str(e)), 400
 
 
 @app.post("/account/profile")

@@ -316,12 +316,21 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open webmail", "url": f"https://{domain}/webmail"})
             if kind == "item" and str(line.get("item_id", "")).startswith("mail-") and result.get("state") == "done":
                 links.append({"label": "Open webmail", "url": "https://ax.email"})
+            cert = None
+            if (result.get("detail") or {}).get("cert_id") and result.get("state") == "done":
+                import certs
+                d = result["detail"]
+                cert = {"id": d["cert_id"], "issued": certs.state_of(d["cert_id"]) == "issued"}
+                domain = d.get("common_name") or domain
+                if not cert["issued"] and order["state"] == "active":
+                    status = "Waiting for your domain check"
             if (result.get("detail") or {}).get("server_id"):
                 domain = (result["detail"].get("hostname") or "") + (" \u00b7 " + result["detail"]["ip"] if result["detail"].get("ip") else "")
             team = (result.get("detail") or {}) if kind == "storage" else {}
             if kind == "storage" and result.get("state") == "done" and order["state"] not in ("suspended", "cancelled"):
                 links.append({"label": "Open Drive", "url": team.get("url") or ""})
             out.append({
+                "cert": cert,
                 "team": bool(team.get("group")) and order["state"] == "active",
                 "order_id": order["id"], "name": line.get("name"), "type": kind, "domain": domain,
                 "status": status, "price": line.get("price"),

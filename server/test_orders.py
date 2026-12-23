@@ -434,6 +434,40 @@ check("the fully managed server still goes to a person", pipeline.fulfil(managed
 del os.environ["BINARYLANE_DRY_RUN"]
 
 
+# ---------------------------------------------------------------- certificates
+
+print("\n-- certificates --")
+import certs, synergy as synergy_mod
+SSLO = dict(VPS, email="owner@nwdental.com.au", business="NW Dental")
+raises("a certificate order needs its domain", pipeline.OrderError,
+       lambda: pipeline.create_order(**dict(SSLO, lines=[{"type": "item", "item_id": "ssl-dv"}])), "domain name")
+raises("a single certificate covers one name", pipeline.OrderError,
+       lambda: pipeline.create_order(**dict(SSLO, lines=[{"type": "item", "item_id": "ssl-dv", "domain": "a.com.au b.com.au"}])), "covers 1")
+co = pipeline.create_order(**dict(SSLO, lines=[{"type": "item", "item_id": "ssl-dv", "domain": "https://NWDental.com.au/"}]))
+pipeline.mark_paid(co["order_id"], payment_ref="sub_ssl")
+mailer.SENT.clear()
+cr = pipeline.fulfil(co["order_id"], synergy)["results"][0]
+check("a paid certificate is ordered straight away", cr["state"] == "done" and cr["detail"].get("cert_id") == "9001", str(cr))
+check("the customer is told how to prove the domain",
+      any("One step to finish" in m["subject"] and "pki-validation/ABC123.txt" in m["body"] and "CNAME" in m["body"] for m in mailer.SENT))
+check("the private key is not on the order", "PRIVATE KEY" not in json.dumps(pipeline.get_order(co["order_id"])))
+check("nothing is issued before the domain check passes", certs.check(synergy) == [])
+raises("it cannot be downloaded before it is issued", certs.CertError, lambda: certs.bundle("owner@nwdental.com.au", "9001", synergy), "not been issued")
+synergy_mod._PRETEND_ISSUED.append(True)
+mailer.SENT.clear()
+check("once issued it is noticed", certs.check(synergy) == ["nwdental.com.au"])
+check("and the customer is emailed once", len([m for m in mailer.SENT if "is issued" in m["subject"]]) == 1 and certs.check(synergy) == [])
+b = certs.bundle("owner@nwdental.com.au", "9001", synergy)
+check("the buyer downloads certificate, chain and key", "BEGIN CERTIFICATE" in b["certificate"] and "PRIVATE KEY" in b["private_key"] and b["chain"])
+raises("nobody else can download it", certs.CertError, lambda: certs.bundle("eve@example.com", "9001", synergy), "not one of your")
+import accounts as _acc
+sv = [x for x in _acc.services("owner@nwdental.com.au") if x.get("cert")]
+check("the account shows the certificate as ready", sv and sv[0]["cert"] == {"id": "9001", "issued": True}, str(sv))
+ev = pipeline.create_order(**dict(SSLO, lines=[{"type": "item", "item_id": "ssl-ev"}]))
+pipeline.mark_paid(ev["order_id"], payment_ref="sub_ev")
+check("extended validation still goes to a person", pipeline.fulfil(ev["order_id"], synergy)["results"][0]["state"] == "failed")
+
+
 # ---------------------------------------------------------------- drive teams
 
 print("\n-- drive teams --")
