@@ -369,6 +369,22 @@ class Synergy:
 
         return {"domain": domain, "years": years, "cost": float(result.get("costPrice") or 0)}
 
+    def can_transfer(self, domain: str, auth_code: str) -> dict[str, Any]:
+        """Ask the registry whether this name can move to us with this code.
+        Raises SynergyError with the registry's reason when it cannot."""
+        return self.call("isDomainTransferrable", domainName=domain, authInfo=auth_code)
+
+    def transfer_domain(self, domain: str, auth_code: str, contact: dict[str, Any], renew: bool = True) -> dict[str, Any]:
+        """Start moving a domain the customer already owns to us. The registry
+        then asks the current registrar to release it, which can take days."""
+        fields = {"domainName": domain, "authInfo": auth_code, "doRenewal": 1 if renew else 0, "renewYears": 1,
+                  "autoRenew": 1, "firstname": contact.get("first_name"), "lastname": contact.get("last_name"),
+                  "organisation": contact.get("organisation"), "address": contact.get("address"),
+                  "suburb": contact.get("city"), "state": contact.get("state"), "postcode": contact.get("postcode"),
+                  "country": "AU", "phone": contact.get("phone"), "email": contact.get("email")}
+        result = self.call("transferDomain", **{k: v for k, v in fields.items() if v not in (None, "")})
+        return {"domain": domain, "cost": float(result.get("costPrice") or 0), "transfer": "started"}
+
     def renew_domain(self, domain: str, years: int = 1) -> float:
         return float(self.call("renewDomain", domainName=domain, years=years).get("costPrice") or 0)
 
@@ -544,6 +560,12 @@ def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
     domain = fields.get("domainName") or fields.get("domain") or "example.com.au"
     if command == "balanceQuery":
         return {"status": "OK", "balance": "500.00"}
+    if command == "isDomainTransferrable":
+        if str(fields.get("authInfo")) == "WRONGCODE":
+            raise SynergyError(command, "ERR_DOMAIN_NOT_TRANSFERRABLE", "Invalid authorisation code")
+        return {"status": "OK", "internalTransfer": "false", "expiry": "2027-06-01"}
+    if command == "transferDomain":
+        return {"status": "OK", "costPrice": "12.75"}
     if command == "hostingGetLogin":
         return {"status": "OK", "url": "https://cp.example.net/login?session=dry"}
     if command == "hostingChangePassword":

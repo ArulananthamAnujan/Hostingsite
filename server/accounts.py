@@ -429,6 +429,8 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open webmail", "url": f"https://{domain}/webmail"})
             if kind == "item" and str(line.get("item_id", "")).startswith("mail-") and result.get("state") == "done":
                 links.append({"label": "Open webmail", "url": "https://ax.email"})
+            if kind == "transfer" and result.get("state") == "done" and order["state"] == "active":
+                status = "Transfer under way"
             cert = None
             if (result.get("detail") or {}).get("cert_id") and result.get("state") == "done":
                 import certs

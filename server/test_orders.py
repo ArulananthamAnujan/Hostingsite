@@ -468,6 +468,25 @@ pipeline.mark_paid(ev["order_id"], payment_ref="sub_ev")
 check("extended validation still goes to a person", pipeline.fulfil(ev["order_id"], synergy)["results"][0]["state"] == "failed")
 
 
+# ---------------------------------------------------------------- transfers
+
+print("\n-- transfers --")
+TR = dict(VPS, email="owner@nwdental.com.au", business="NW Dental")
+raises("a transfer needs its code", pipeline.OrderError, lambda: pipeline.create_order(**dict(TR, lines=[{"type": "transfer", "domain": "nwsmiles.com.au"}])), "transfer code")
+raises("only extensions we sell can be transferred", pipeline.OrderError, lambda: pipeline.create_order(**dict(TR, lines=[{"type": "transfer", "domain": "nwsmiles.xyz", "auth": "ABC123xyz"}])), "extension")
+tr = pipeline.create_order(**dict(TR, lines=[{"type": "transfer", "domain": "NWSmiles.com.au", "auth": "Epp-Code-99"}]))
+stored = pipeline.get_order(tr["order_id"])
+check("a transfer costs one year of the domain", stored["lines"][0]["price"] == 24.95 and stored["lines"][0]["renews"] == "year", str(stored["lines"][0]))
+check("the transfer code is not written into the order", "Epp-Code-99" not in json.dumps(stored))
+pipeline.mark_paid(tr["order_id"], payment_ref="sub_tr")
+mailer.SENT.clear()
+trr = pipeline.fulfil(tr["order_id"], synergy)["results"][0]
+check("a paid transfer is started with the registry", trr["state"] == "done" and trr["detail"].get("transfer") == "started", str(trr))
+check("the customer is told what happens next", any("transfer of nwsmiles.com.au has started" in m["subject"] for m in mailer.SENT))
+check("the code is removed once used", pipeline._take_transfer_code(tr["order_id"], "nwsmiles.com.au") is None)
+raises("the registry's refusal is passed on", SynergyError, lambda: synergy.can_transfer("nwsmiles.com.au", "WRONGCODE"), "")
+
+
 # ---------------------------------------------------------------- self-service
 
 print("\n-- self-service --")

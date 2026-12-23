@@ -146,6 +146,20 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
                            "cost": round(tld.cost * years, 2),
                            "cycle": "annual", "state": "pending"})
 
+        elif kind == "transfer":
+            # A domain the customer already owns, moved to us. One year is
+            # added to it, at the same price as a year's registration.
+            domain = _clean_domain(raw.get("domain"))
+            tld = tld_of(domain)
+            if not tld:
+                raise OrderError(f"{domain} is not an extension we can transfer")
+            auth = str(raw.get("auth") or "").strip()
+            if not 4 <= len(auth) <= 64 or any(c.isspace() for c in auth):
+                raise OrderError("Enter the transfer code (also called an EPP or auth code) from your current provider")
+            priced.append({"type": "transfer", "name": f"{domain} transfer", "domain": domain, "years": 1,
+                           "price": round(tld.price, 2), "cost": round(tld.cost, 2),
+                           "cycle": "annual", "state": "pending", "_auth": auth})
+
         elif kind == "storage":
             gb = int(raw.get("gb") or 0)
             if not 10 <= gb <= 100_000:
@@ -240,6 +254,10 @@ def create_order(email: str, business: str, contact: dict[str, Any],
     _set_renewals(priced)
 
     order_id = "ord_" + secrets.token_hex(8)
+    for line in priced:                      # the code never goes into the order itself
+        code = line.pop("_auth", None)
+        if code:
+            _keep_transfer_code(order_id, line["domain"], code)
     with db() as conn:
         conn.execute(
             """INSERT INTO orders (id, email, business, contact_json, lines_json,
@@ -342,6 +360,32 @@ def _servers(order: dict[str, Any]) -> list[dict[str, Any]]:
     """The virtual servers built on this order."""
     return [r["detail"] for r in order.get("results", [])
             if r.get("state") == "done" and (r.get("detail") or {}).get("server_id")]
+
+
+# Transfer codes are the key to someone's domain. They are needed once, after
+# payment, so they are kept apart from the order and removed once used.
+
+def _transfer_table(conn: Any) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS transfer_codes (order_id TEXT, domain TEXT, code TEXT, PRIMARY KEY (order_id, domain))")
+
+
+def _keep_transfer_code(order_id: str, domain: str, code: str) -> None:
+    with db() as conn:
+        _transfer_table(conn)
+        conn.execute("INSERT OR REPLACE INTO transfer_codes VALUES (?,?,?)", (order_id, domain, code))
+
+
+def _take_transfer_code(order_id: str, domain: str) -> str | None:
+    with db() as conn:
+        _transfer_table(conn)
+        row = conn.execute("SELECT code FROM transfer_codes WHERE order_id = ? AND domain = ?", (order_id, domain)).fetchone()
+    return row["code"] if row else None
+
+
+def _forget_transfer_code(order_id: str, domain: str) -> None:
+    with db() as conn:
+        _transfer_table(conn)
+        conn.execute("DELETE FROM transfer_codes WHERE order_id = ? AND domain = ?", (order_id, domain))
 
 
 def _switchable(order: dict[str, Any]) -> list[dict[str, Any]]:
@@ -523,6 +567,19 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         except mailer.MailError as exc:
             log.error("domain email for order %s not sent: %s", order["id"], exc)
         return registered
+
+    if kind == "transfer":
+        auth = _take_transfer_code(order["id"], line["domain"])
+        if not auth:
+            raise OrderError("the transfer code for this order is no longer held; ask the customer for it again")
+        contact_plus = dict(contact, email=order["email"], organisation=order["business"])
+        started = synergy.transfer_domain(line["domain"], auth, contact_plus)
+        _forget_transfer_code(order["id"], line["domain"])
+        try:
+            mailer.transfer_started(order["email"], order["business"], line["domain"])
+        except mailer.MailError as exc:
+            log.error("transfer email for order %s not sent: %s", order["id"], exc)
+        return started
 
     if kind == "storage":
         # What the customer bought is a drive they sign into, not a bucket.

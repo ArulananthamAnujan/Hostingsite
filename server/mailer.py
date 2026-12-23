@@ -162,6 +162,18 @@ def cert_issued(to: str, business: str, name: str) -> None:
                     "", "Hostral", _settings()["sender"] or ""]))
 
 
+def transfer_started(to: str, business: str, domain: str) -> None:
+    send(to, f"Your transfer of {domain} has started",
+         "\n".join([f"Hello {business},", "", f"We have asked the registry to move {domain} to Hostral.", "",
+                    "What happens next:",
+                    "  1. Your current provider may email you to approve the transfer. Approve it to speed things up.",
+                    "  2. The move usually completes within five days. Your website and email keep working throughout.",
+                    "  3. We email you when it is done, and the domain appears in My account.", "",
+                    "One year is added to the domain's registration as part of the transfer.", "",
+                    "If the transfer is refused, reply to this email and we will sort it out with you.",
+                    "", "Hostral", _settings()["sender"] or ""]))
+
+
 def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
     sender = _settings()["sender"] or "us"
     send(to, f"{domain} is registered",

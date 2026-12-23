@@ -393,6 +393,17 @@ def place_order():
             and not (os.environ.get("DRIVE_URL") or os.environ.get("DRIVE_DRY_RUN")):
         return jsonify(error="Hostral Drive is not open for orders yet. "
                              "Use the contact form and we will tell you the day it opens."), 503
+    # Never take money for a transfer the registry will refuse.
+    for line in (d.get("lines") or []):
+        if isinstance(line, dict) and line.get("type") == "transfer":
+            name = str(line.get("domain") or "").strip().lower()
+            try:
+                Synergy.from_env().can_transfer(name, str(line.get("auth") or "").strip())
+            except SynergyError as exc:
+                if exc.status in ("NETWORK", "ERR_LOGIN", "ERR_AUTH") or str(exc.status).startswith("HTTP_"):
+                    return jsonify(error="We could not check that transfer just now. Try again in a minute."), 503
+                return jsonify(error=f"{name} cannot be transferred yet. Check the transfer code, and that the "
+                                     "domain is unlocked at your current provider."), 409
     # Never take money for a name that is already registered.
     for line in (d.get("lines") or []):
         if isinstance(line, dict) and str(line.get("type", "")).lower() == "domain" and line.get("domain"):
