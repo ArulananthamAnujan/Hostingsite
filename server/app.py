@@ -628,6 +628,38 @@ def account_cert(cert_id: str):
         return jsonify(error=str(e)), 400
 
 
+@app.route("/account/service/<order_id>/<line_no>/<what>", methods=["GET", "POST", "DELETE"])
+def account_service(order_id: str, line_no: str, what: str):
+    """Self-service on one of the customer's own services."""
+    import manage
+    try:
+        email = accounts.who(_bearer())
+    except accounts.AccountError as e:
+        return jsonify(error=str(e)), 401
+    if request.method != "GET" and _rate_limited("svc:" + email, limit=60, window=3600):
+        return jsonify(error="That is a lot of changes; try again in an hour."), 429
+    syn = Synergy.from_env()
+    try:
+        if what == "panel" and request.method == "POST":
+            return jsonify(url=manage.panel_link(email, order_id, line_no, syn)), 200
+        if what == "password" and request.method == "POST":
+            return jsonify(manage.new_password(email, order_id, line_no, syn)), 200
+        if what == "domain" and request.method == "GET":
+            return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
+        if what == "dns" and request.method == "POST":
+            manage.dns_save(email, order_id, line_no, body(), syn)
+            return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
+        if what == "dns" and request.method == "DELETE":
+            manage.dns_delete(email, order_id, line_no, body().get("id"), syn)
+            return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
+        if what == "privacy" and request.method == "POST":
+            manage.privacy(email, order_id, line_no, bool(body().get("on")), syn)
+            return jsonify(manage.domain_view(email, order_id, line_no, syn)), 200
+    except manage.ManageError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(error="not found"), 404
+
+
 @app.get("/account/invoices")
 def account_invoices():
     try:

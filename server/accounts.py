@@ -316,7 +316,7 @@ def services(email: str) -> list[dict[str, Any]]:
     out = []
     for order in _orders_for(email):
         built = {r.get("name"): r for r in order.get("results", [])}
-        for line in order["lines"]:
+        for line_no, line in enumerate(order["lines"]):
             result = built.get(line.get("name"), {})
             status = WORDS.get(result.get("state", "pending"), "Being set up")
             if order["state"] == "suspended":
@@ -344,6 +344,9 @@ def services(email: str) -> list[dict[str, Any]]:
             if kind == "storage" and result.get("state") == "done" and order["state"] not in ("suspended", "cancelled"):
                 links.append({"label": "Open Drive", "url": team.get("url") or ""})
             out.append({
+                "line": line_no,
+                "manage": ("hosting" if kind == "hosting" else "mailbox" if (kind == "item" and line.get("address")) else "domain" if kind == "domain" else None)
+                          if (result.get("state") == "done" and order["state"] == "active") else None,
                 "cert": cert,
                 "team": bool(team.get("group")) and order["state"] == "active",
                 "order_id": order["id"], "name": line.get("name"), "type": kind, "domain": domain,

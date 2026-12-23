@@ -519,6 +519,12 @@ body.inapp{overflow:hidden}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
 
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
+.kv span{display:block;color:var(--muted);font-size:13px}.kv b{font-size:14.5px;overflow-wrap:anywhere}
+.dnsadd{display:grid;grid-template-columns:110px 1fr 1.4fr 100px auto;gap:12px;align-items:end;margin-top:20px}
+.dnsadd .f{margin:0}
+.pwshow{font-size:18px;background:#fff;border:1px dashed #9BD9C4;border-radius:10px;padding:10px 14px;margin:8px 0;user-select:all}
+@media (max-width:900px){.kv,.dnsadd{grid-template-columns:1fr}}
 .lg{max-width:720px;margin:0 auto;padding:40px 24px 80px;font-size:16px;line-height:1.7}
 .lg h1{font-size:34px;margin:22px 0 4px}
 .lg p{margin:0 0 16px}.lg ul{margin:0 0 16px;padding-left:22px}.lg li{margin-bottom:6px}
@@ -600,13 +606,13 @@ body.inapp{overflow:hidden}
       <div>
         <span class="chip"><span class="pulse"></span> Australian hosting · Melbourne support</span>
         <h1>Hosting that someone<br><em>actually answers for.</em></h1>
-        <p class="lede">Managed WordPress hosting, .au domains and backup storage for small business. We move your site across free, then look after it like it's ours.</p>
+        <p class="lede">Web hosting, .au domains, business email and team file storage for small business. Set up within minutes of ordering, with a person to ask when you need one.</p>
         <div class="hcta">
           <button class="btn btn-m" onclick="go('site','plans')">See plans and pricing</button>
           <button class="btn btn-g" onclick="openDrawer('contact')">Talk to a human</button>
         </div>
         <div class="hnote">
-          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Free migration</span>
+          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Set up in minutes</span>
           <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> No lock-in contract</span>
           <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> 30-day refund</span>
         </div>
@@ -632,7 +638,7 @@ body.inapp{overflow:hidden}
     <div class="wrap">
       <div class="shead">
         <div class="kick">Hosting plans</div>
-        <h2>Pick a plan, we do the move</h2>
+        <h2>Pick a plan and be online today</h2>
         <p>Prices include GST. Every plan is provisioned the moment you order, with its own disk, sites and mailboxes.</p>
       </div>
       <div class="toggle">
@@ -733,9 +739,9 @@ body.inapp{overflow:hidden}
 
   <section>
     <div class="wrap"><div class="cta">
-      <h2>Move your site this week</h2>
-      <p>Send us the logins. We copy the site, test it on a private link, and switch the DNS at a time that suits you. Nothing goes down while you watch.</p>
-      <button class="btn btn-m" onclick="openDrawer('contact')">Book a free migration</button>
+      <h2>Not sure where to start?</h2>
+      <p>Tell us what you run today and what you need. A person replies, and you can chat with us any time from the button at the bottom of the page.</p>
+      <button class="btn btn-m" onclick="openDrawer('contact')">Ask us a question</button>
     </div></div>
   </section>
 </div>
@@ -868,7 +874,7 @@ var WHY = [
   ["lock","Free SSL, renewed forever","Certificates issued and renewed automatically. You will never get the expiry email at 2am."],
   ["pin","Australian hosting","Websites and mailboxes run in Australian data centres, so your customers get local speed. Drive files are stored encrypted in the United States."],
   ["chat","A person, not a queue","Weekdays 8am–6pm, answered in Melbourne. Out of hours is for outages, and we say so rather than promising 24/7 we cannot staff."],
-  ["move","We do the migration","Send the logins. We copy, test on a private link, and cut over at a time that suits you."]
+  ["move","Online in minutes","Pay, and your hosting, mailbox or Drive is created straight away. No waiting for someone to set it up."]
 ];
 var ICONS = {
   shield:"<path d='M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z'/><path d='M9 12l2 2 4-4'/>",
@@ -888,9 +894,9 @@ var QUOTES = [
   ["Our committee is volunteers. Having backups that someone else tests is worth the whole fee.","Lin Tran","Springvale Community Hall"]
 ];
 var FAQS = [
-  ["Will my site go down while you move it?","No. We copy the site to our server, test it on a private link, and only then change the DNS, at a time you choose. The old site stays live the whole way through."],
+  ["How quickly is my service ready?","Hosting, mailboxes, domains and Drive are created automatically within a minute or two of paying. Servers and extended-validation certificates are set up by our team within one business day."],
   ["What do I need for a .com.au domain?","An ABN or ACN connected to the name. We check eligibility on the order form, before payment, so a registration cannot fail afterwards."],
-  ["Can I leave if it does not suit?","Any time. No lock-in, no exit fee, and we hand over a full backup. The first 30 days are refundable."],
+  ["Can I leave if it does not suit?","Any time. No lock-in and no exit fee. The first 30 days are refundable."],
   ["What counts against my disk space?","Your site files, databases and mailboxes. Backups are kept on separate storage and do not use your plan's disk."],
   ["Do you support 24/7?","Support is weekdays 8am–6pm AEST. Outages are monitored around the clock and acted on out of hours. We would rather say that plainly than promise 24/7 we cannot staff."]
 ];
@@ -1274,7 +1280,7 @@ function fld(id,l,t,ph){ return "<div class=\"f\"><label for=\""+id+"\">"+l+"</l
 
 function drawer(){
   if (cart.kind==="contact"){
-    $("drwtitle").textContent="Book a free migration";
+    $("drwtitle").textContent="Contact us";
     $("drwbody").innerHTML="<p class=\"sm muted\">Tell us where the site lives now. We quote the move and the plan that fits it, usually the same day.</p>"
       + fld("c_name","Your name","text") + fld("c_biz","Business name","text")
       + fld("c_email","Email","email") + fld("c_phone","Phone","tel")
@@ -1477,7 +1483,7 @@ function route(){
   if (h.indexOf("#/")!==0){ if ($("app") && !$("app").hidden) appHide(); homePage(); document.title="Hostral \u2014 Australian web hosting"; Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.remove("on"); }); return; }
   if (!BACKEND) return;
   var p=h.slice(2).split("/");
-  if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } dash(p[1]||"overview"); }
+  if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } APP.manage=(p[1]==="manage")?[p[2],p[3]]:null; dash(p[1]==="manage"?"services":(p[1]||"overview")); }
   else if (p[0]==="signin"||p[0]==="signup"||p[0]==="forgot"){ if (ACCT.token){ location.replace("#/account"); return; } ({signin:acctIn,signup:acctUp,forgot:acctForgot})[p[0]](); }
   else if (p[0]==="checkout"){
     if (!cart || cart.kind!=="order"){ try{ var c=JSON.parse(sessionStorage.getItem("hostral_cart")||"null"); if (c&&c.lines&&c.lines.length) cart={kind:"order",payload:c}; }catch(e){} }
@@ -1681,7 +1687,7 @@ function deskRead(first){
    The shopfront is one document. On the live site each service is shown as
    its own page: the header for that service, its plans, how it works and its
    questions, with the rest of the document hidden. */
-var SVC={"hosting": {"sec": "plans", "t": "Managed web hosting", "l": "Your website on fast Australian servers, looked after by people you can reach. Pick a size, and we move your existing site across for you.", "pts": ["Set up within minutes of paying", "Free SSL certificate on every site, renewed automatically", "Control panel and webmail included", "Move up or down a plan whenever you need"], "how": [["Choose a plan", "Pick the size that fits your site. You can change it later from your account."], ["Pay securely", "You pay on Stripe's page. Your hosting account is created straight away."], ["Get your sign-in", "A welcome email arrives with your control panel address and password."], ["We move your site", "Send us the old host's logins and we copy the site across, then switch over at a time you choose."]], "faq": [["Can I host a site I already have?", "Yes. We copy it across from your current host and test it before anything changes for your visitors."], ["What if I outgrow my plan?", "Ask for a bigger plan from your account. We move you up and your site stays online."], ["Do I get email with hosting?", "Yes. Each plan includes mailboxes you create yourself in the control panel."], ["Where is my site hosted?", "In Australian data centres."]]}, "domains": {"sec": "domains", "t": "Domain names", "l": "Search and register your business name. The check is live against the registry, so what you see available really is.", "pts": ["Live availability check", "Registered in your name, not ours", "Renews each year until you cancel", "We point it at your hosting and email for you"], "how": [["Search for a name", "Type the name you want. We check the common endings at once."], ["Give your details", "An .au name needs your ABN and the exact name it is registered to."], ["Pay securely", "The name is registered to you the moment payment clears."], ["We connect it", "Tell us where it should point and we set the records."]], "faq": [["Why do you need my ABN?", "The .au registry only lets Australian businesses hold .au names, and checks the details you give against the ABN register."], ["Who owns the domain?", "You do. It is registered in your name and you can move it to another provider at any time."], ["What happens if I forget to renew?", "It renews automatically each year. If a payment fails we email you before the name is at risk."], ["Can I move a domain I already own to you?", "Yes. Send us a message and we will walk you through the transfer."]]}, "email": {"sec": "email", "t": "Business email and SSL", "l": "Mailboxes at your own domain, and certificates for sites that need more than the free one.", "pts": ["Mailboxes created the moment you pay", "Works in Outlook, Apple Mail and on your phone", "Webmail from any browser", "Paid SSL certificates with a warranty, ordered automatically"], "how": [["Choose a mailbox size", "Small for light use, large for people who keep everything."], ["Tell us the address", "Such as info@yourbusiness.com.au. The domain must be one you own."], ["Pay securely", "The mailbox is created straight away."], ["Start using it", "A welcome email gives you the password and the settings for your phone and computer."]], "faq": [["Do I need hosting to have a mailbox?", "No. You only need a domain name."], ["Can I have several mailboxes?", "Yes. Order one for each address you need."], ["Is there a free SSL certificate?", "Yes, every hosting plan includes one. The paid certificates are for businesses that want a warranty or need to cover several domains."], ["How does a paid certificate get issued?", "We order it when you pay and email you one small step to prove the domain is yours. It is issued as soon as that check passes, and you download it from your account."]]}, "storage": {"sec": "storage", "t": "Hostral Drive", "l": "One shared place for your business files. You buy the space, then give each of your people their own login.", "pts": ["A login for every staff member, at no extra cost", "Use it from any browser or phone", "Add and remove people yourself from your account", "Files are encrypted where they are stored"], "how": [["Choose how much space", "Everyone in your team shares the space you buy."], ["Pay securely", "Your team space is created straight away and you are its admin."], ["Add your people", "In your account, type each person's email. They get a link to set their own password."], ["Work from the same folders", "When someone leaves, remove them. Their files stay with the team."]], "faq": [["Do I pay per person?", "No. You pay for the space. Add as many people as you need to share it."], ["Where are the files kept?", "Encrypted, in data centres in the United States."], ["What happens if we fill the space?", "Ask for a bigger plan from your account and we raise the limit."], ["What if I stop paying?", "The team is switched off, not deleted. It is switched back on when the account is paid."]]}, "servers": {"sec": "vps", "t": "Virtual servers", "l": "A server of your own for software that will not run on ordinary hosting.", "pts": ["Your own memory, processor and disk", "Run it yourself, or have us manage it", "Set up within one business day", "Australian data centres"], "how": [["Choose managed or self-managed", "Self-managed gives you root access. Fully managed adds a control panel, backups and monitoring."], ["Pay securely", "We are told the moment your order is paid."], ["We build it", "Your server is set up within one business day."], ["Get your sign-in", "We email you the address and sign-in details."]], "faq": [["How fast is it ready?", "Within one business day. A person sets each server up and checks it before handing it over."], ["Which should I choose?", "Self-managed if you have someone technical. Fully managed if you want us to keep it updated, backed up and monitored."], ["Can I change later?", "Yes. Send us a message from your account."]]}, "support": {"sec": "faq", "t": "Support", "l": "Answers to the common questions, and a person to ask when yours is not here.", "pts": ["Replies the same business day, Monday to Friday", "Customers: send a message from your account", "Not a customer yet: use the contact form"], "how": [], "faq": []}}, PAGEOF={"plans": "hosting", "domains": "domains", "email": "email", "storage": "storage", "vps": "servers", "faq": "support"};
+var SVC={"hosting": {"sec": "plans", "t": "Managed web hosting", "l": "Your website on fast Australian servers, looked after by people you can reach. Pick a size and your account is ready within minutes.", "pts": ["Set up within minutes of paying", "Free SSL certificate on every site, renewed automatically", "Control panel and webmail included", "Move up or down a plan whenever you need"], "how": [["Choose a plan", "Pick the size that fits your site. You can change it later from your account."], ["Pay securely", "You pay on Stripe's page. Your hosting account is created straight away."], ["Get your sign-in", "A welcome email arrives with your control panel address and password."], ["Put your site on it", "Upload your site in the control panel, which opens from your account with one click. Stuck? Chat with us."]], "faq": [["Can I host a site I already have?", "Yes. Upload it through the control panel, then point your domain at us. Our team can guide you through it in chat."], ["What if I outgrow my plan?", "Ask for a bigger plan from your account. We move you up and your site stays online."], ["Do I get email with hosting?", "Yes. Each plan includes mailboxes you create yourself in the control panel."], ["Where is my site hosted?", "In Australian data centres."]]}, "domains": {"sec": "domains", "t": "Domain names", "l": "Search and register your business name. The check is live against the registry, so what you see available really is.", "pts": ["Live availability check", "Registered in your name, not ours", "Renews each year until you cancel", "We point it at your hosting and email for you"], "how": [["Search for a name", "Type the name you want. We check the common endings at once."], ["Give your details", "An .au name needs your ABN and the exact name it is registered to."], ["Pay securely", "The name is registered to you the moment payment clears."], ["We connect it", "Tell us where it should point and we set the records."]], "faq": [["Why do you need my ABN?", "The .au registry only lets Australian businesses hold .au names, and checks the details you give against the ABN register."], ["Who owns the domain?", "You do. It is registered in your name and you can move it to another provider at any time."], ["What happens if I forget to renew?", "It renews automatically each year. If a payment fails we email you before the name is at risk."], ["Can I move a domain I already own to you?", "Yes. Send us a message and we will walk you through the transfer."]]}, "email": {"sec": "email", "t": "Business email and SSL", "l": "Mailboxes at your own domain, and certificates for sites that need more than the free one.", "pts": ["Mailboxes created the moment you pay", "Works in Outlook, Apple Mail and on your phone", "Webmail from any browser", "Paid SSL certificates with a warranty, ordered automatically"], "how": [["Choose a mailbox size", "Small for light use, large for people who keep everything."], ["Tell us the address", "Such as info@yourbusiness.com.au. The domain must be one you own."], ["Pay securely", "The mailbox is created straight away."], ["Start using it", "A welcome email gives you the password and the settings for your phone and computer."]], "faq": [["Do I need hosting to have a mailbox?", "No. You only need a domain name."], ["Can I have several mailboxes?", "Yes. Order one for each address you need."], ["Is there a free SSL certificate?", "Yes, every hosting plan includes one. The paid certificates are for businesses that want a warranty or need to cover several domains."], ["How does a paid certificate get issued?", "We order it when you pay and email you one small step to prove the domain is yours. It is issued as soon as that check passes, and you download it from your account."]]}, "storage": {"sec": "storage", "t": "Hostral Drive", "l": "One shared place for your business files. You buy the space, then give each of your people their own login.", "pts": ["A login for every staff member, at no extra cost", "Use it from any browser or phone", "Add and remove people yourself from your account", "Files are encrypted where they are stored"], "how": [["Choose how much space", "Everyone in your team shares the space you buy."], ["Pay securely", "Your team space is created straight away and you are its admin."], ["Add your people", "In your account, type each person's email. They get a link to set their own password."], ["Work from the same folders", "When someone leaves, remove them. Their files stay with the team."]], "faq": [["Do I pay per person?", "No. You pay for the space. Add as many people as you need to share it."], ["Where are the files kept?", "Encrypted, in data centres in the United States."], ["What happens if we fill the space?", "Ask for a bigger plan from your account and we raise the limit."], ["What if I stop paying?", "The team is switched off, not deleted. It is switched back on when the account is paid."]]}, "servers": {"sec": "vps", "t": "Virtual servers", "l": "A server of your own for software that will not run on ordinary hosting.", "pts": ["Your own memory, processor and disk", "Run it yourself, or have us manage it", "Set up within one business day", "Australian data centres"], "how": [["Choose managed or self-managed", "Self-managed gives you root access. Fully managed adds a control panel, backups and monitoring."], ["Pay securely", "We are told the moment your order is paid."], ["We build it", "Your server is set up within one business day."], ["Get your sign-in", "We email you the address and sign-in details."]], "faq": [["How fast is it ready?", "Within one business day. A person sets each server up and checks it before handing it over."], ["Which should I choose?", "Self-managed if you have someone technical. Fully managed if you want us to keep it updated, backed up and monitored."], ["Can I change later?", "Yes. Send us a message from your account."]]}, "support": {"sec": "faq", "t": "Support", "l": "Answers to the common questions, and a person to ask when yours is not here.", "pts": ["Replies the same business day, Monday to Friday", "Customers: send a message from your account", "Not a customer yet: use the contact form"], "how": [], "faq": []}}, PAGEOF={"plans": "hosting", "domains": "domains", "email": "email", "storage": "storage", "vps": "servers", "faq": "support"};
 function homePage(){ document.body.removeAttribute("data-page"); var a=$("svc-head"), b=$("svc-more"); if (a) a.remove(); if (b) b.remove(); }
 function servicePage(k){
   var S=SVC[k], sec=$("sec-"+S.sec); if (!sec) return;
@@ -1806,6 +1812,7 @@ function svcCard(s,i){
     + "<div class=\"sv-side\"><span class=\"tag "+(k==="wait"?"":k)+"\">"+esc(s.status)+"</span><div class=\"sv-acts\">"
     + (s.links||[]).filter(function(l){ return l.url; }).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
     + (s.cert&&s.cert.issued?"<button class=\"btn btn-p s\" data-act=\"cert\" data-c=\""+esc(s.cert.id)+"\">Download certificate</button>":"")
+    + (s.manage?"<a class=\"btn btn-p s\" href=\"#/account/manage/"+esc(s.order_id)+"/"+s.line+"\">Manage</a>":"")
     + (s.team?"<a class=\"btn btn-p s\" href=\"#/account/drive\">Manage team</a>":"")
     + "<button class=\"btn btn-o s\" data-act=\"help\" data-i=\""+i+"\">"+(s.can_change_plan?"Change plan":"Get help")+"</button></div></div></div>";
 }
@@ -1833,6 +1840,7 @@ var PAGES={
   },
   services:function(){
     var sv=svcs();
+    if (APP.manage){ managePage(APP.manage[0],APP.manage[1]); return; }
     $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Order a service</button>";
     $("ds_b").innerHTML = sv.length ? "<div class=\"pn flush\">"+sv.map(svcCard).join("")+"</div>"
       : emptyState("You have no services yet","Hosting, domains, mailboxes and Drive you buy with "+esc(ACCT.email)+" are listed here.","See plans and pricing","plans");
@@ -1885,6 +1893,41 @@ var PAGES={
   }
 };
 
+/* Manage one service: control panel, passwords, DNS */
+function svcApi(o,l,what,method,b){ return acctApi("/account/service/"+encodeURIComponent(o)+"/"+encodeURIComponent(l)+"/"+what,method,b); }
+function managePage(o,l){
+  var s=svcs().filter(function(x){ return x.order_id===o && String(x.line)===String(l); })[0];
+  $("ds_a").innerHTML="<a class=\"btn btn-o s\" href=\"#/account/services\">Back to services</a>";
+  if (!s || !s.manage){ $("ds_t").textContent="Services"; $("ds_b").innerHTML="<div class=\"pn\"><p class=\"note bad\">That service cannot be managed here.</p></div>"; return; }
+  $("ds_t").textContent=s.domain||s.name;
+  var head="<section class=\"pn row\"><div><h3>"+esc(s.name)+"</h3><p class=\"muted\" style=\"margin:6px 0 0\">"+svcBill(s)+" \u00b7 since "+esc(s.since)+"</p></div><span class=\"tag ok\">"+esc(s.status)+"</span></section><div id=\"mg_n\" role=\"status\"></div>";
+  if (s.manage==="domain"){ $("ds_b").innerHTML=head+"<section class=\"pn\" id=\"mg_d\"><p class=\"muted\">Loading your domain\u2026</p></section>"; svcApi(o,l,"domain").then(function(x){ domDraw(o,l,x); }).catch(function(){ msg("mg_n","Could not load your domain. Try again.",true); }); return; }
+  $("ds_b").innerHTML=head
+    + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
+    + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://ax.email\">Open webmail</a></section>":"")
+    + "<section class=\"pn\"><h3>Password</h3><p class=\"muted\">Lost the password for "+esc(s.domain||"this service")+"? Set a new one. The old one stops working straight away.</p><div id=\"mg_pw\"></div><button class=\"btn btn-o\" id=\"mg_pb\" data-act=\"mgpw\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Set a new password</button></section>"
+    + (s.can_change_plan?"<section class=\"pn row\"><div><h3>Change plan</h3><p class=\"muted\" style=\"margin:6px 0 0\">Need more room, or less? Tell us the plan you want and we switch it without downtime.</p></div><button class=\"btn btn-o\" data-act=\"help\" data-i=\""+svcs().indexOf(s)+"\">Ask to change plan</button></section>":"");
+}
+function domDraw(o,l,x){
+  var box=$("mg_d"); if (!box) return;
+  if (!x.ok){ box.innerHTML="<p class=\"note bad\">"+esc(x.j.error||"Could not load your domain.")+"</p>"; return; }
+  var d=x.j, au=/\.au$/.test(d.domain), ns=(d.nameservers||[]).join(", ");
+  var h="<h3>Domain details</h3><div class=\"kv\"><div><span>Renews</span><b>"+esc(d.expires||"\u2014")+"</b></div><div><span>Name servers</span><b class=\"mono\">"+esc(ns||"\u2014")+"</b></div><div><span>WHOIS privacy</span><b>"+(au?"Not offered on .au names":(d.privacy?"On":"Off"))+(au?"":" <button class=\"btn btn-o xs\" data-act=\"mgpriv\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-on=\""+(d.privacy?"0":"1")+"\">Turn "+(d.privacy?"off":"on")+"</button>")+"</b></div></div>";
+  h+="<h3 style=\"margin-top:26px\">DNS records</h3>";
+  if (!d.dns) h+="<p class=\"muted\">DNS for this domain is not managed here yet. Send us a message from Support and we will switch it on.</p>";
+  else {
+    h+="<p class=\"muted\">These decide where your website and email go. Changes can take up to an hour to reach everyone.</p>"
+      + ((d.records||[]).length?"<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Name</th><th>Type</th><th>Points to</th><th>TTL</th><th class=\"r\"></th></tr></thead><tbody>"
+        + d.records.map(function(r){ return "<tr><td class=\"mono\">"+esc(r.name)+"</td><td>"+esc(r.type)+"</td><td class=\"mono\" style=\"overflow-wrap:anywhere\">"+(r.type==="MX"||r.type==="SRV"?esc(String(r.prio))+" ":"")+esc(r.content)+"</td><td class=\"mono\">"+esc(String(r.ttl))+"</td><td class=\"r\"><button class=\"btn btn-o xs\" data-act=\"mgdel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-r=\""+esc(r.id)+"\">"+(APP.confirm==="dns|"+r.id?"Confirm remove":"Remove")+"</button></td></tr>"; }).join("")+"</tbody></table></div>"
+        : "<p class=\"muted\">No records yet.</p>")
+      + "<div class=\"dnsadd\"><div class=\"f\"><label for=\"d_type\">Type</label><select id=\"d_type\">"+(d.types||[]).map(function(t){ return "<option>"+t+"</option>"; }).join("")+"</select></div>"
+      + "<div class=\"f\"><label for=\"d_name\">Name</label><input id=\"d_name\" type=\"text\" placeholder=\"www, or @ for the domain itself\"></div>"
+      + "<div class=\"f\"><label for=\"d_content\">Points to</label><input id=\"d_content\" type=\"text\" placeholder=\"203.0.113.10\"></div>"
+      + "<div class=\"f\"><label for=\"d_prio\">Priority</label><input id=\"d_prio\" type=\"text\" placeholder=\"MX only\"></div>"
+      + "<button class=\"btn btn-p\" id=\"d_add\" data-act=\"mgadd\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Add record</button></div>";
+  }
+  box.innerHTML=h;
+}
 /* Drive team: the buyer adds and removes their own people. Each person gets
    their own login; everyone shares the space that was bought. */
 function teamLoad(oid,note,bad){
@@ -1931,6 +1974,18 @@ var ACTS={
   deskopen:function(el){ DESK.open=+el.getAttribute("data-t"); Array.prototype.forEach.call(document.querySelectorAll(".dk-t"),function(b){ b.classList.toggle("on",b===el); }); deskRead(true); },
   deskreply:function(){ var i=$("dk_in"), t=i.value.trim(); if (!t||!DESK.open) return; i.value=""; deskApi("thread/"+DESK.open,"POST",{text:t,agent:DESK.agent}).then(function(){ deskRead(); }).catch(function(){ i.value=t; }); },
   deskclose:function(){ if (!DESK.open) return; deskApi("thread/"+DESK.open,"POST",{close:true}).then(function(){ DESK.open=0; $("dk_main").innerHTML="<p class=\"muted\" style=\"padding:40px\">Marked as done. Choose another conversation.</p>"; deskTick(); }); },
+  mgpanel:function(el){ busy("mg_cp",true,"Opening\u2026"); var w=window.open("about:blank","_blank");
+    svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"panel","POST",{}).then(function(x){ busy("mg_cp",false,"Open control panel");
+      if (!x.ok){ if (w) w.close(); msg("mg_n",x.j.error||"Could not open the control panel.",true); return; } if (w) w.location=x.j.url; else location.href=x.j.url; }).catch(function(){ if (w) w.close(); busy("mg_cp",false,"Open control panel"); msg("mg_n","Could not reach us. Try again.",true); }); },
+  mgpw:function(el){ if (APP.confirm!=="pw"){ APP.confirm="pw"; el.textContent="Confirm: set a new password"; return; } APP.confirm=null; busy("mg_pb",true,"Setting\u2026");
+    svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"password","POST",{}).then(function(x){ busy("mg_pb",false,"Set a new password");
+      if (!x.ok){ msg("mg_pw",x.j.error||"That did not work.",true); return; }
+      $("mg_pw").innerHTML="<div class=\"note good\">New password for <b>"+esc(x.j["for"])+"</b>:<div class=\"mono pwshow\">"+esc(x.j.password)+"</div>Copy it now. It is shown once and we do not keep it.</div>"; }).catch(function(){ busy("mg_pb",false,"Set a new password"); msg("mg_pw","Could not reach us. Try again.",true); }); },
+  mgadd:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"); if (!val("d_content")){ msg("mg_n","Enter what the record points to.",true); return; } busy("d_add",true,"Adding\u2026");
+    svcApi(o,l,"dns","POST",{type:val("d_type"),name:val("d_name"),content:val("d_content"),prio:val("d_prio")}).then(function(x){ if (!x.ok){ busy("d_add",false,"Add record"); msg("mg_n",x.j.error||"That did not save.",true); return; } msg("mg_n","Record added."); domDraw(o,l,x); }).catch(function(){ busy("d_add",false,"Add record"); msg("mg_n","Could not reach us. Try again.",true); }); },
+  mgdel:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"), r=el.getAttribute("data-r"); if (APP.confirm!=="dns|"+r){ APP.confirm="dns|"+r; el.textContent="Confirm remove"; el.classList.add("btn-d"); return; } APP.confirm=null;
+    svcApi(o,l,"dns","DELETE",{id:r}).then(function(x){ if (!x.ok){ msg("mg_n",x.j.error||"That did not work.",true); return; } msg("mg_n","Record removed."); domDraw(o,l,x); }); },
+  mgpriv:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"); svcApi(o,l,"privacy","POST",{on:el.getAttribute("data-on")==="1"}).then(function(x){ if (!x.ok){ msg("mg_n",x.j.error||"That did not work.",true); return; } msg("mg_n","WHOIS privacy updated."); domDraw(o,l,x); }); },
   signin:acctDoIn, signup:acctDoUp, forgot:acctDoForgot, pay:function(){ checkoutPay(); },
   help:function(el){ var s=svcs()[+el.getAttribute("data-i")]; APP.about=s?s.order_id:""; location.hash="#/account/support"; },
   send:function(){

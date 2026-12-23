@@ -468,6 +468,34 @@ pipeline.mark_paid(ev["order_id"], payment_ref="sub_ev")
 check("extended validation still goes to a person", pipeline.fulfil(ev["order_id"], synergy)["results"][0]["state"] == "failed")
 
 
+# ---------------------------------------------------------------- self-service
+
+print("\n-- self-service --")
+import manage
+ME = "owner@nwdental.com.au"
+mine = _acc.services(ME)
+host = next(x for x in mine if x["manage"] == "hosting"); dom = next(x for x in mine if x["manage"] == "domain")
+check("hosting opens the control panel with a one-time link", manage.panel_link(ME, host["order_id"], host["line"], synergy).startswith("https://"))
+np = manage.new_password(ME, host["order_id"], host["line"], synergy)
+check("a new hosting password is made and shown once", len(np["password"]) >= 16 and np["for"])
+raises("nobody else can touch the service", manage.ManageError, lambda: manage.panel_link("eve@example.com", host["order_id"], host["line"], synergy), "not one of your")
+raises("a domain has no control panel", manage.ManageError, lambda: manage.panel_link(ME, dom["order_id"], dom["line"], synergy), "not available")
+v = manage.domain_view(ME, dom["order_id"], dom["line"], synergy)
+check("a domain shows its expiry and name servers", v["expires"] == "2027-12-23" and len(v["nameservers"]) == 2 and v["records"] == [], str(v))
+manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "a", "name": "www", "content": "203.0.113.10"}, synergy)
+manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "MX", "name": "@", "content": "mx1.example.net", "prio": "10"}, synergy)
+recs = manage.domain_view(ME, dom["order_id"], dom["line"], synergy)["records"]
+check("DNS records are added under the customer's own domain", [r["name"] for r in recs] == ["www." + v["domain"], v["domain"]] and recs[1]["type"] == "MX", str(recs))
+manage.dns_save(ME, dom["order_id"], dom["line"], {"id": recs[0]["id"], "type": "A", "name": "www", "content": "203.0.113.99"}, synergy)
+check("a record can be changed", manage.domain_view(ME, dom["order_id"], dom["line"], synergy)["records"][-1]["content"] == "203.0.113.99")
+manage.dns_delete(ME, dom["order_id"], dom["line"], recs[1]["id"], synergy)
+check("a record can be removed", len(manage.domain_view(ME, dom["order_id"], dom["line"], synergy)["records"]) == 1)
+raises("a bad address is refused", manage.ManageError, lambda: manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "A", "name": "x", "content": "not-an-ip"}, synergy), "IP address")
+raises("an unknown record type is refused", manage.ManageError, lambda: manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "PTR", "name": "x", "content": "y"}, synergy), "record type")
+raises("a record cannot be put on someone else's name", manage.ManageError, lambda: manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "A", "name": "evil.com/", "content": "1.2.3.4"}, synergy), "not valid")
+raises(".au names explain why privacy is not offered", manage.ManageError, lambda: manage.privacy(ME, dom["order_id"], dom["line"], True, synergy), "does not allow")
+
+
 # ---------------------------------------------------------------- drive teams
 
 print("\n-- drive teams --")

@@ -534,6 +534,7 @@ def _redact(fields: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+_PRETEND_DNS: dict[str, list] = {}
 _PRETEND_ISSUED: list[bool] = []      # tests append True to make the pretend certificate issue
 
 
@@ -543,6 +544,22 @@ def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
     domain = fields.get("domainName") or fields.get("domain") or "example.com.au"
     if command == "balanceQuery":
         return {"status": "OK", "balance": "500.00"}
+    if command == "hostingGetLogin":
+        return {"status": "OK", "url": "https://cp.example.net/login?session=dry"}
+    if command == "hostingChangePassword":
+        return {"status": "OK", "password": fields.get("newPassword")}
+    if command == "domainInfo":
+        return {"status": "OK", "domain_status": "ok", "domain_expiry": "2027-12-23 00:00:00", "nameServers": ["ns1.example.net", "ns2.example.net"], "idProtect": "Disabled"}
+    if command == "listDNSZone":
+        return {"status": "OK", "records": list(_PRETEND_DNS.get(domain, []))}
+    if command in ("addDNSRecord", "updateDNSRecord"):
+        zone = _PRETEND_DNS.setdefault(domain, [])
+        rid = str(fields.get("recordID") or len(zone) + 1)
+        zone[:] = [r for r in zone if r["id"] != rid] + [{"id": rid, "hostName": fields.get("recordName"), "type": fields.get("recordType"), "content": fields.get("recordContent"), "ttl": fields.get("recordTTL"), "prio": fields.get("recordPrio")}]
+        return {"status": "OK", "id": rid}
+    if command == "deleteDNSRecord":
+        _PRETEND_DNS[domain] = [r for r in _PRETEND_DNS.get(domain, []) if r["id"] != str(fields.get("recordID"))]
+        return {"status": "OK"}
     if command == "SSL_generateCSR":
         return {"status": "OK", "privKey": "-----BEGIN PRIVATE KEY-----\ndry\n-----END PRIVATE KEY-----", "csr": "-----BEGIN CERTIFICATE REQUEST-----\ndry\n-----END CERTIFICATE REQUEST-----"}
     if command == "SSL_purchaseSSLCertificate":
