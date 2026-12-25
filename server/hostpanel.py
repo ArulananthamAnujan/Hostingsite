@@ -31,6 +31,7 @@ TOOLS = {  # a tool name the page may ask for -> where it lives in the panel
 }
 
 _PRETEND: dict[str, dict[str, Any]] = {}
+_SESSIONS: dict[str, tuple[float, Any]] = {}
 
 
 class _Pretend:
@@ -121,7 +122,17 @@ def _open(email: str, order_id: Any, line_no: Any, synergy: Any) -> tuple[Any, s
     domain = str(line.get("domain") or "")
     if getattr(synergy, "dry_run", False):
         return _Pretend(f"{order['id']}/{line_no}"), domain
-    return sites.Panel(manage.panel_link(email, order_id, line_no, synergy)), domain
+    # Opening a session takes two round trips to the supplier, so one is kept
+    # for a few minutes and reused; each tab of the page would otherwise wait.
+    key = f"{order['id']}/{line_no}"
+    kept = _SESSIONS.get(key)
+    if kept and kept[0] > time.time():
+        return kept[1], domain
+    panel = sites.Panel(manage.panel_link(email, order_id, line_no, synergy))
+    if len(_SESSIONS) > 200:
+        _SESSIONS.clear()
+    _SESSIONS[key] = (time.time() + 300, panel)
+    return panel, domain
 
 
 def _said(reply: dict[str, Any], doing: str) -> None:
