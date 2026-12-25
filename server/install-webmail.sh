@@ -14,9 +14,6 @@ if [ -n "$(docker ps -q -f name=^hostral-mailrelay$ 2>/dev/null)" ] && [ "${WEBM
   IMAP_HOST="hostral-mailrelay"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"; NET="--network hostral-mail"
 else
   IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""; NET=""
-fig 0).Gateway}}')"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"
-else
-  IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""
 fi
 DIR=/opt/hostral-webmail
 mkdir -p "$DIR/config" "$DIR/db"
