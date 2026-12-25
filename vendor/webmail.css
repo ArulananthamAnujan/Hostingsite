@@ -1,15 +1,62 @@
-/* Hostral Mail sign-in page: loaded into the webmail by the web server. */
-body.task-login{background:#0B0D12;background-image:radial-gradient(900px 520px at 50% -10%,rgba(47,107,255,.30),transparent 60%);min-height:100vh}
+/* Hostral Mail: loaded into the webmail by the web server.
+   A light, familiar mail look in Hostral's own colours. */
+body{font-family:"Segoe UI",Roboto,system-ui,-apple-system,Arial,sans-serif}
+
+/* ---------- sign-in page ---------- */
+body.task-login{background:#F0F4F9;min-height:100vh}
 body.task-login #layout,body.task-login #layout-content{background:transparent!important}
 body.task-login #layout-content{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 12px}
-body.task-login #logo{width:170px;height:auto;margin:0 0 22px}
-body.task-login #login-form{background:#fff;border-radius:18px;padding:28px 26px 22px;box-shadow:0 40px 100px rgba(0,0,0,.45);width:min(390px,94vw);max-width:none}
-body.task-login #login-form::before{content:"Hostral Mail";display:block;font:700 23px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14171F;letter-spacing:-.02em}
-body.task-login #login-form table{margin-top:16px;width:100%}
-body.task-login #login-form table::before{content:"Sign in with your email address and mailbox password.";display:block;font:400 14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#5E6472;margin:-10px 0 14px}
-body.task-login #login-form input.form-control{border-radius:0 10px 10px 0;height:46px}
-body.task-login #login-form .input-group-text{border-radius:10px 0 0 10px}
-body.task-login #rcmloginsubmit{background:#14171F;border-color:#14171F;border-radius:999px;text-transform:none!important;font-weight:600;height:46px;margin-top:6px}
-body.task-login #rcmloginsubmit:hover{background:#000}
-body.task-login #login-footer{color:#5E6472;margin-top:14px}
-body.task-login #login-footer a{color:#2F6BFF}
+body.task-login #logo{display:none}
+body.task-login #login-form{position:relative;background:#fff;border-radius:28px;padding:118px 40px 30px;width:min(450px,94vw);max-width:none;box-shadow:0 1px 2px rgba(20,23,31,.06),0 8px 30px rgba(20,23,31,.08);text-align:left}
+body.task-login #login-form::before{content:"";position:absolute;left:40px;top:36px;width:150px;height:40px;background:url(https://hostral.com.au/vendor/hostral-mail-logo-dark.svg) left center/contain no-repeat}
+body.task-login #login-form::after{content:"Sign in";position:absolute;left:40px;top:84px;font:400 26px/1.2 "Segoe UI",Roboto,system-ui,sans-serif;color:#1F2430}
+body.task-login #login-form table{width:100%;margin:0;display:block}
+body.task-login #login-form table::before{content:"to continue to Hostral Mail";display:block;font-size:15px;color:#5E6472;margin:6px 0 24px}
+body.task-login #login-form tbody,body.task-login #login-form tr,body.task-login #login-form td.input{display:block;width:100%}
+body.task-login #login-form tr{margin:0 0 14px}
+body.task-login #login-form .input-group-prepend,body.task-login #login-form td.title{display:none!important}
+body.task-login #login-form input.form-control{width:100%;height:54px;border:1px solid #C7CDD8;border-radius:10px!important;padding:0 16px;font-size:16px;color:#1F2430;background:#fff;box-shadow:none}
+body.task-login #login-form input.form-control:focus{border-color:#2F6BFF;box-shadow:0 0 0 3px rgba(47,107,255,.16)}
+body.task-login #login-form .formbuttons{display:flex;justify-content:flex-end;margin:22px 0 0}
+body.task-login #rcmloginsubmit{width:auto!important;min-width:112px;height:44px;padding:0 26px;background:#2F6BFF;border-color:#2F6BFF;border-radius:999px;font-size:15px;font-weight:600;text-transform:none!important;letter-spacing:0}
+body.task-login #rcmloginsubmit:hover{background:#1F56E0;border-color:#1F56E0}
+body.task-login #login-footer{position:absolute;left:40px;bottom:40px;margin:0;font-size:14px;color:transparent}
+body.task-login #login-footer a{color:#2F6BFF;font-weight:600}
+@media (max-width:480px){body.task-login #login-form{padding:108px 24px 26px;border-radius:20px}body.task-login #login-form::before,body.task-login #login-form::after{left:24px}body.task-login #login-footer{left:24px;bottom:36px}}
+
+/* ---------- inside the mailbox ---------- */
+body:not(.task-login) #layout{background:#F0F4F9}
+/* left rail: light, with a round Compose button */
+body:not(.task-login) #layout-menu{background:#F0F4F9;border-right:0}
+body:not(.task-login) #layout-menu .popover-header{background:transparent;border:0}
+body:not(.task-login) #taskmenu a{color:#444B59;border-radius:14px;margin:2px 8px}
+body:not(.task-login) #taskmenu a:hover{background:#E4E9F2;color:#1F2430}
+body:not(.task-login) #taskmenu a.selected{background:#DCE6FF;color:#1F56E0}
+body:not(.task-login) #taskmenu a.compose{background:#fff;color:#1F2430;box-shadow:0 1px 3px rgba(20,23,31,.18),0 4px 10px rgba(20,23,31,.08);margin:12px 8px 14px}
+body:not(.task-login) #taskmenu a.compose:hover{background:#F7F9FD;box-shadow:0 2px 6px rgba(20,23,31,.22),0 6px 16px rgba(20,23,31,.10)}
+body:not(.task-login) #taskmenu .special-buttons a{color:#5E6472}
+/* panes as white rounded sheets on the grey page */
+body:not(.task-login) #layout-sidebar,body:not(.task-login) #layout-list,body:not(.task-login) #layout-content{background:#fff}
+body:not(.task-login) #layout-sidebar{background:#F0F4F9;border-right:0}
+body:not(.task-login) #layout-sidebar .header,body:not(.task-login) #layout-sidebar .scroller{background:transparent}
+body:not(.task-login) #layout-list{border-radius:16px 0 0 16px;border-right:1px solid #E6EAF1}
+body:not(.task-login) .header{background:#fff;border-bottom:1px solid #EEF1F6;color:#1F2430}
+/* folders */
+body:not(.task-login) .listing li a,body:not(.task-login) .treelist li a{border-radius:0 999px 999px 0;color:#2B3140}
+body:not(.task-login) .listing li.selected>a,body:not(.task-login) .treelist li.selected>a,body:not(.task-login) .listing li.selected>div>a{background:#DCE6FF;color:#1F2430;font-weight:600}
+body:not(.task-login) .treelist li a:hover{background:#E4E9F2}
+body:not(.task-login) .unreadcount{background:#2F6BFF;color:#fff}
+/* search */
+body:not(.task-login) .searchbar{background:#EEF2F8;border-radius:999px;margin:8px 10px;border:0}
+body:not(.task-login) .searchbar input{background:transparent}
+/* message list */
+body:not(.task-login) .messagelist tr td{border-bottom:1px solid #F0F2F6}
+body:not(.task-login) .messagelist tr:hover td{background:#F5F8FF}
+body:not(.task-login) .messagelist tr.selected td{background:#E3ECFF}
+body:not(.task-login) .messagelist tr.unread td.subject .subject a,body:not(.task-login) .messagelist tr.unread td.subject .fromto{font-weight:700;color:#14171F}
+body:not(.task-login) .messagelist tr.focused td.subject{border-left:2px solid #2F6BFF}
+/* buttons and links in Hostral blue */
+body:not(.task-login) .btn-primary,body:not(.task-login) button.mainaction{background:#2F6BFF;border-color:#2F6BFF;border-radius:999px}
+body:not(.task-login) .btn-primary:hover,body:not(.task-login) button.mainaction:hover{background:#1F56E0;border-color:#1F56E0}
+body:not(.task-login) .toolbar a.selected,body:not(.task-login) .toolbar a:hover{color:#1F56E0}
+body:not(.task-login) .message-part a,body:not(.task-login) .message-htmlpart a{color:#1F56E0}

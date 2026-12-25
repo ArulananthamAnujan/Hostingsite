@@ -17,7 +17,7 @@ install -m 644 "$(dirname "$0")/drive-logo.svg" /var/www/hostral/vendor/hostral-
 cat > "$DIR/config/hostral.inc.php" <<'PHP'
 <?php
 $config['product_name'] = 'Hostral Mail';
-$config['skin_logo'] = 'https://hostral.com.au/vendor/hostral-mail-logo.svg';
+$config['skin_logo'] = 'https://hostral.com.au/vendor/hostral-mail-logo-dark.svg';
 $config['display_product_info'] = 0;
 $config['support_url'] = 'https://hostral.com.au/#/support';
 $config['username_domain'] = '';
