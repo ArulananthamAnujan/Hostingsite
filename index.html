@@ -587,6 +587,15 @@ body:not(.public) #sec-more{display:none}
 .app .addg a{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:12px;color:var(--text)}
 .app .addg a:hover{border-color:var(--blue)}
 .addg b{font-size:15px}.addg span{color:var(--muted);font-size:13.5px;line-height:1.45}
+.ov-h{font-family:var(--h);font-size:19px;letter-spacing:-.02em;margin:0 0 12px}
+.ov-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:30px}
+.ov-top .muted{font-size:14px}
+.ov-more{color:var(--muted);font-size:14px;margin:12px 2px 0}
+.app .addg a{background:#fff;padding:18px;gap:3px;border-radius:14px;transition:.12s}
+.app .addg a:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.07)}
+.addg svg{width:26px;height:26px;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
+.addg b{font-size:16px}.addg em{font-style:normal;font-weight:600;font-size:13.5px;color:var(--blue-dk)}
+.addg span{margin-top:4px}
 .cols{margin-bottom:18px}
 @media (max-width:900px){
   .more3{grid-template-columns:1fr}.addg{grid-template-columns:1fr 1fr}
@@ -1933,21 +1942,20 @@ var PAGES={
     var sum=function(r){ return live.filter(function(s){ return s.renews===r||s.renews===r+"ly"; }).reduce(function(a,s){ return a+num(s.price); },0); };
     var first=(ACCT.name||"").split(" ")[0];
     $("ds_t").textContent=first?"Hello, "+first:"Overview";
-    $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Order a service</button>";
-    if (!sv.length){ $("ds_b").innerHTML=emptyState("You have no services yet","Anything you order with "+esc(ACCT.email)+" shows up here as soon as it is paid for.","See plans and pricing","plans"); return; }
+    $("ds_a").innerHTML="";
     var h="";
     if (bad.length) h+="<div class=\"pn alert\"><div><b>Payment is overdue on "+bad.length+(bad.length===1?" service":" services")+".</b> "+esc(bad.map(function(s){ return s.name; }).join(", "))+" "+(bad.length===1?"is":"are")+" suspended until the account is paid. Nothing has been deleted.</div><a class=\"btn btn-o s\" href=\"#/account/billing\">Go to billing</a></div>";
-    h+="<div class=\"sum\"><div><span>Services running</span><b>"+live.length+"</b></div><div><span>Billed each month</span><b>"+money(sum("month"))+"</b></div><div><span>Billed each year</span><b>"+money(sum("year"))+"</b></div></div>";
-    h+="<div class=\"cols\"><section class=\"pn\"><div class=\"pn-h\"><h3>Your services</h3><a class=\"link\" href=\"#/account/services\">View all</a></div>"
-      + sv.slice(0,4).map(function(s){ var k=svcKind(s); return "<div class=\"li\"><div><div class=\"li-t\">"+esc(s.name)+"</div><div class=\"li-s\">"+(s.domain&&s.domain!==s.name?esc(s.domain)+" \u00b7 ":"")+svcBill(s)+"</div></div><span class=\"tag "+(k==="wait"?"":k)+"\">"+esc(s.status)+"</span></div>"; }).join("")
-      + "</section><section class=\"pn\"><div class=\"pn-h\"><h3>Quick actions</h3></div><div class=\"todo\">"
-      + (sv.some(function(s){ return s.team; })?"<a href=\"#/account/drive\"><b>Add people to your Drive</b><span>Give each staff member their own login</span></a>":"")
-      + "<a href=\"#/account/billing\"><b>Update your card or get an invoice</b><span>Payment details and receipts</span></a>"
-      + "<a href=\"#/account/support\"><b>Ask us for help</b><span>Questions, moves and anything that is not working</span></a>"
-      + "<a href=\"#/account/settings\"><b>Change your password</b><span>And the name on your account</span></a></div></section></div>"
-      + "<section class=\"pn\"><div class=\"pn-h\"><h3>Add to your account</h3></div><div class=\"addg\">"
-      + [["hosting","Web hosting","A site with its own control panel and website builder"],["domains","Domain name","Register a new name or move one you own"],["email","Mailbox or SSL","Email at your domain, or a paid certificate"],["storage","Hostral Drive","Shared file storage for your team"]].map(function(x){ return "<a href=\"#/"+x[0]+"\"><b>"+x[1]+"</b><span>"+x[2]+"</span></a>"; }).join("")
-      + "</div></section>";
+    h+="<h2 class=\"ov-h\">"+(sv.length?"Add a service":"What would you like to set up?")+"</h2><div class=\"addg\">"
+      + [["hosting","Web hosting","from $14.95 a month","Your website, with a control panel and website builder","M4 6h16v5H4zM4 13h16v5H4zM7 8.5h.01M7 15.5h.01"],
+         ["domains","Domain name","from $24.95 a year","Register a new name, or move one you already own","M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"],
+         ["email","Business email","from $4 a month","A mailbox at your own domain","M4 6h16v12H4zM4 7l8 6 8-6"],
+         ["storage","Hostral Drive","from $9 a month","Shared file storage, with a login for each of your people","M3 7h7l2 2h9v10H3z"]]
+        .map(function(x){ return "<a href=\"#/"+x[0]+"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+x[4]+"\"/></svg><b>"+x[1]+"</b><em>"+x[2]+"</em><span>"+x[3]+"</span></a>"; }).join("")
+      + "</div><p class=\"ov-more\">Also available: <a class=\"link\" href=\"#/servers\">virtual servers</a> and <a class=\"link\" href=\"#/email\">SSL certificates</a>.</p>";
+    h+="<div class=\"ov-top\"><h2 class=\"ov-h\">Your services</h2>"+(live.length?"<span class=\"muted\">"+live.length+" running"+(sum("month")?" \u00b7 "+money(sum("month"))+" a month":"")+(sum("year")?" \u00b7 "+money(sum("year"))+" a year":"")+"</span>":"")+"</div>";
+    h+= sv.length ? "<section class=\"pn flush\">"+sv.map(svcCard).join("")+"</section>"
+                  : "<section class=\"pn\"><p class=\"muted\" style=\"margin:0\">Nothing here yet. Whatever you order with "+esc(ACCT.email)+" appears here as soon as it is paid for, ready to manage.</p></section>";
+    h+="<p class=\"ov-more\">Need a hand? Use the chat button, or <a class=\"link\" href=\"#/account/support\">send us a message</a>.</p>";
     $("ds_b").innerHTML=h;
   },
   services:function(){
