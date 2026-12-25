@@ -221,3 +221,4 @@ html.hm .messagelist tr.message .listing-hover-menu{border-radius:8px;background
 html.hm .messagelist tr.message .listing-hover-menu a:hover{color:#1F56E0}
 html.hm .messagelist tr.message:hover td.subject .date{visibility:hidden}
 html.hm .messagelist td.subject .size{display:none!important}
+body.action-compose #composebodycontainer:not(.html-editor) #composebody{padding-top:40px}

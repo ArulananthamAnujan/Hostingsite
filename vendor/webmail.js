@@ -69,9 +69,15 @@
     };
     /* Switching tabs is not a search, so skip the "N messages found" pop-up. */
     rc.display_message = function (msg, type) {
-      if (tab.quiet && type === 'confirmation') return null;
+      if (type === 'confirmation' && tab.applied && tab.applied !== 'ALL') {
+        var box = rc.gui_objects && rc.gui_objects.qsearchbox, found = '';
+        try { found = rc.get_label('searchsuccessful') || ''; } catch (e) { /* label not loaded */ }
+        var shape = found && new RegExp('^' + found.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\$nr/g, '\\d+') + '$');
+        if (tab.quiet || ((shape ? shape.test(String(msg)) : /^\d+ messages? found\.?$/i.test(String(msg))) && !(box && box.value))) return null;
+      }
       return say.apply(rc, arguments);
     };
+
   }
 
   function go() {
