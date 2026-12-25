@@ -193,13 +193,16 @@ def _since(order: dict[str, Any]) -> str:
     return str(order.get("created") or "")[:10]
 
 
-def _gather(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+def _gather(email: str, order_id: Any, line_no: Any, synergy: Any, quick: bool) -> dict[str, Any]:
     panel, domain = _open(email, order_id, line_no, synergy)
-    got = _together({
+    ask: dict[str, Callable[[], Any]] = {
         "use": lambda: _usage(panel), "ssl": lambda: hostpanel._ssl(panel), "names": lambda: _domains(panel),
-        "made": lambda: _made_of(panel), "php": lambda: php_view(email, order_id, line_no, {}, synergy)["current"],
-        "kept": lambda: _backups(panel),
-    })
+        "made": lambda: _made_of(panel), "kept": lambda: _backups(panel),
+    }
+    if not quick:                                               # PHP takes several seconds to answer; the first look goes without
+        ask["php"] = lambda: php_view(email, order_id, line_no, {}, synergy)["current"]
+    got = _together(ask)
+    got.setdefault("php", None)
     if got["use"] is None and got["names"] is None:
         raise ManageError("Your hosting did not answer. Try again in a moment.")
     names, use = got["names"] or {}, got["use"] or {}
@@ -246,12 +249,12 @@ def overview(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     with _store() as con:
         row = con.execute("SELECT data, at FROM tool_overviews WHERE site=?", (f"{order['id']}/{int(line_no)}",)).fetchone()
     age = int(time.time()) - row["at"] if row else None
-    if row and str(b.get("fresh") or "") != "1":
+    if row and str(b.get("fresh") or "") != "1":                # shown at once; the page then asks for a fresh one
         data = dict(json.loads(row["data"]), age=age)
     elif row and age is not None and age < 8:                 # two tabs asking at the same moment
         data = dict(json.loads(row["data"]), age=age)
     else:
-        data = _gather(email, order["id"], int(line_no), synergy)
+        data = _gather(email, order["id"], int(line_no), synergy, quick=not row)
         _write_down(order["id"], int(line_no), data)
         data = dict(data, age=0)
     data.update(plan=line.get("name"), plan_id=line.get("plan_id"), price=line.get("price"), since=_since(order), job=_job(order["id"], int(line_no)))
@@ -382,6 +385,10 @@ PHP_OPTIONS = [
     ("max_input_vars", "Most fields one form may send", "list"),
     ("display_errors", "Show errors on the page", "bool"),
 ]
+PHP_FREE = {"max_execution_time": ["30", "60", "120", "300", "600"], "max_input_vars": ["1000", "3000", "5000", "10000"]}      # any number is allowed; these are the useful ones
+# What nearly every site and WordPress needs. Used to repair a set someone has emptied.
+PHP_STANDARD = ["bcmath", "dom", "fileinfo", "gd", "imap", "intl", "mbstring", "mysqlnd", "nd_mysqli", "nd_pdo_mysql", "opcache", "pdo", "pdo_sqlite",
+                "phar", "posix", "soap", "sockets", "tidy", "xmlreader", "xmlwriter", "xsl", "zip"]
 PHP_EXTRAS = ["bcmath", "exif", "fileinfo", "gd", "imagick", "intl", "ionCube_Loader", "ioncube_loader", "memcached", "opcache", "redis", "soap", "sodium", "zip"]
 
 
@@ -410,17 +417,44 @@ def php_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
         if not isinstance(o, dict):
             continue
         value = str(o.get("value") if o.get("value") not in (None, "") else o.get("default") or "")
-        choices = [c.strip() for c in str(o.get("range") or "").split(",") if c.strip()] if o.get("type") == "list" else []
+        choices = [c.strip() for c in str(o.get("range") or "").split(",") if c.strip()] if o.get("type") == "list" else list(PHP_FREE.get(name, []))
         if kind == "bool":
             choices, value = ["On", "Off"], "On" if value.lower() in ("on", "1", "true") else "Off"
         elif value and value not in choices:
-            choices = [value] + choices
+            choices = sorted(choices + [value], key=int) if name in PHP_FREE and value.isdigit() else [value] + choices
         options.append({"name": name, "label": label, "value": value, "choices": choices})
     known = {str(e.get("name") or ""): str(e.get("state") or "") for e in mine.get("extensions") or [] if isinstance(e, dict)}
-    extras = [{"name": n, "on": known[n] in ("enabled", "built-in"), "fixed": known[n] == "built-in"} for n in PHP_EXTRAS if n in known]
-    return {"current": current, "options": options, "extras": extras,
+    extras = [{"name": n, "on": known[n] != "disabled", "fixed": known[n] not in ("enabled", "disabled")} for n in PHP_EXTRAS if n in known]
+    return {"current": current, "options": options, "extras": extras, "bare": _bare(known),
             "versions": [{"version": v["version"], "note": PHP_NOTES.get(v["version"], "No longer gets security fixes"),
                           "old": v["version"] not in PHP_NOTES} for v in versions]}
+
+
+def _bare(known: dict[str, str]) -> bool:
+    """True when the add-ons a database site cannot do without are off."""
+    return bool(known) and not any(known.get(n, "disabled") != "disabled" for n in ("mysqli", "nd_mysqli"))
+
+
+def _php_known(raw: dict[str, Any], version: str) -> dict[str, str]:
+    mine = next((v for v in raw.get("available_versions") or [] if str(v.get("version")) == version), {})
+    return {str(e.get("name") or ""): str(e.get("state") or "") for e in mine.get("extensions") or [] if isinstance(e, dict)}
+
+
+def _php_extras(panel: Any, version: str, known: dict[str, str], change: dict[str, str]) -> dict[str, Any]:
+    """The hosting takes the list it is given as the whole list, so every
+    add-on is always sent with its state, not only the one being changed."""
+    full = {n: s for n, s in known.items() if s in ("enabled", "disabled")}
+    full.update(change)
+    return panel.php("set", extensions=json.dumps(full), version=version)
+
+
+def _php_standard(known: dict[str, str]) -> dict[str, str]:
+    change = {n: "enabled" for n in PHP_STANDARD if known.get(n) == "disabled"}
+    if known.get("mysqli") == "enabled":                     # the two cannot be on together
+        change.pop("nd_mysqli", None)
+    if known.get("pdo_mysql") == "enabled":
+        change.pop("nd_pdo_mysql", None)
+    return change
 
 
 def php_save(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
@@ -435,7 +469,11 @@ def php_save(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
         row = next((e for e in view["extras"] if e["name"] == str(b["extra"])), None)
         if not row or row["fixed"]:
             raise ManageError("That one cannot be changed.")
-        reply = panel.php("set", extensions=json.dumps({row["name"]: "enabled" if b.get("on") else "disabled"}), version=view["current"])
+        known = _php_known(_php_raw(email, order_id, line_no, synergy, True), view["current"])
+        reply = _php_extras(panel, view["current"], known, {row["name"]: "enabled" if b.get("on") else "disabled"})
+    elif b.get("standard"):
+        known = _php_known(_php_raw(email, order_id, line_no, synergy, True), view["current"])
+        reply = _php_extras(panel, view["current"], known, _php_standard(known))
     else:
         row = next((o for o in view["options"] if o["name"] == str(b.get("option") or "")), None)
         if not row or str(b.get("value") or "") not in row["choices"]:
@@ -529,6 +567,11 @@ def wp_install(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syner
                            destfiles=f"/home/{user}/{where}/{kept}", doubledecode="0")
                 moved.append((name, kept))
         try:
+            raw = panel.php("get")
+            version = str(raw.get("selected_version") or "")
+            known = _php_known(raw, version)
+            if _bare(known):                                     # WordPress cannot run without them
+                _php_extras(panel, version, known, _php_standard(known))
             secure = (hostpanel._ssl(panel) or {}).get("state") == "on"
             reply = panel.apps("act=software&soft=26&autoinstall=" + secrets.token_hex(8), {
                 "softsubmit": "1", "softproto": "3" if secure else "1", "softdomain": address, "softdirectory": folder,
@@ -942,6 +985,18 @@ def _point_temp_name(name: str, panel: Any, synergy: Any) -> None:
             log.warning("temporary address %s: record not added: %s", name, exc)
 
 
+def _unpoint_temp_name(name: str, synergy: Any) -> None:
+    """Removes the one record made for a part of a temporary address."""
+    if not re.fullmatch(r"[a-z0-9-]+\.site-[0-9a-f]{6}" + re.escape(TEMP), name):
+        return
+    try:
+        for r in manage._records(synergy.call("listDNSZone", domainName="hostral.com.au")):
+            if str(r["name"]).lower().rstrip(".") == name and r["type"] == "A":
+                synergy.call("deleteDNSRecord", domainName="hostral.com.au", recordID=str(r["id"]))
+    except Exception as exc:                                # noqa: BLE001
+        log.warning("temporary address %s: record not removed: %s", name, exc)
+
+
 def _point(email: str, name: str, panel: Any, synergy: Any) -> None:
     """Points a domain registered with us at this hosting: @ and www only.
     Mail records and anything else are left alone."""
@@ -988,8 +1043,9 @@ def domain_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], sy
         reply = panel.api2(user, "SubDomain", "delsubdomain", domain=name)
     else:
         raise ManageError("That name was not found on this website.")
-    if reply and not _int(reply[0].get("result")):
+    if reply and "result" in reply[0] and not _int(reply[0].get("result")):
         raise ManageError("Your hosting did not accept that. Send us a message from Support and we will do it for you.")
+    _unpoint_temp_name(name, synergy)
     forget(order_id, line_no)
     return domains_view(email, order_id, line_no, {}, synergy)
 
@@ -1153,18 +1209,36 @@ def visitors(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     return data
 
 
+_ERR_WHEN = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")
+_ERR_NOISE = re.compile(r"\[(404|403|500)\.shtml\]|/(404|403|500)\.shtml", re.I)
+
+
+def _error_row(entry: str, date: int, domain: str) -> tuple[str, str] | None:
+    if not entry or _ERR_NOISE.search(entry):
+        return None
+    m = _ERR_WHEN.search(entry)
+    when = f"{m[1]} {m[2]}" if m else (datetime.fromtimestamp(date, SYDNEY).strftime("%Y-%m-%d %H:%M") if date else "")
+    text = re.sub(r"^\s*\d{4}-\d\d-\d\d[ T][\d:.]+\s*", "", entry)
+    text = re.sub(r"^\s*(\[[^\]]*\]\s*:?\s*)+", "", text)
+    text = re.sub(r"/home\d*/[a-z0-9]+/(public_html/)?", "", text)
+    text = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b", "a visitor", text).strip()
+    m = re.match(r"File not found \[(.*?)\]", text) or re.match(r"File does not exist: (\S+)", text)
+    if m:
+        text = "/" + m[1].replace(domain, "").lstrip("/") + " was asked for, but there is no such file"
+    return (when, text[:260]) if text else None
+
+
 def errors(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, domain = _open(email, order_id, line_no, synergy)
-    rows = []
-    for row in (panel.uapi("Stats", "get_site_errors", domain=domain, maxlines="150").get("data") or [])[:150]:
-        entry = str((row or {}).get("entry") or "")
-        if not entry:
+    rows: dict[str, dict[str, Any]] = {}
+    for row in (panel.uapi("Stats", "get_site_errors", domain=domain, maxlines="300").get("data") or [])[:300]:
+        got = _error_row(str((row or {}).get("entry") or ""), _int((row or {}).get("date")), domain)
+        if not got:
             continue
-        when = _int((row or {}).get("date"))
-        text = re.sub(r"/home/[a-z0-9]+/(public_html/)?", "", re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", entry))
-        text = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b", "a visitor", text)[:260]
-        rows.append({"when": datetime.fromtimestamp(when, SYDNEY).strftime("%Y-%m-%d %H:%M") if when else "", "text": text})
-    return {"errors": rows[:60]}
+        kept = rows.setdefault(got[1], {"when": got[0], "text": got[1], "times": 0})
+        kept["times"] += 1
+        kept["when"] = max(kept["when"], got[0])
+    return {"errors": sorted(rows.values(), key=lambda r: r["when"], reverse=True)[:60]}
 
 
 # ------------------------------------------------------------- more for files

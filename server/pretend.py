@@ -29,12 +29,13 @@ def _php() -> dict[str, Any]:
         "upload_max_filesize": {"type": "list", "range": "2M,8M,32M,64M,128M,256M,512M", "default": "2M"},
         "post_max_size": {"type": "list", "range": "2M,8M,32M,64M,128M,256M,512M", "default": "8M"},
         "memory_limit": {"type": "list", "range": "64M,128M,256M,512M,1G", "default": "128M"},
-        "max_execution_time": {"type": "list", "range": "30,60,120,300,600", "default": "30"},
-        "max_input_vars": {"type": "list", "range": "1000,2000,3000,5000,10000", "default": "1000"},
-        "display_errors": {"type": "bool", "default": "0"},
+        "max_execution_time": {"type": "value", "default": "300"},
+        "max_input_vars": {"type": "value", "default": "3000"},
+        "display_errors": {"type": "bool", "default": "Off"},
     }
-    extras = [("bcmath", "disabled"), ("gd", "enabled"), ("imagick", "disabled"), ("intl", "disabled"), ("ioncube_loader", "disabled"),
-              ("opcache", "enabled"), ("redis", "disabled"), ("soap", "disabled"), ("sodium", "built-in"), ("zip", "enabled")]
+    extras = [("bcmath", "enabled"), ("gd", "enabled"), ("imagick", "disabled"), ("intl", "enabled"), ("ioncube_loader", "disabled"), ("mbstring", "enabled"),
+              ("mysqli", "disabled"), ("nd_mysqli", "enabled"), ("mysqlnd", "enabled"), ("opcache", "enabled"), ("redis", "disabled"), ("soap", "disabled"),
+              ("sodium", "build-in"), ("zip", "enabled")]
     rows = []
     for v in ("7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5"):
         rows.append({"version": v, "status": "enabled", "options": json.loads(json.dumps(options)),
@@ -239,7 +240,10 @@ class Pretend:
         return self._ok([{"protocol": "http", "bytes": 52428800}])
 
     def _stats_get_site_errors(self, f: dict[str, str]) -> dict[str, Any]:
-        return self._ok([{"date": int(time.time()) - 3600, "entry": "2026-12-25 10:00:00 [error] [client 198.51.100.7:4711] File does not exist: /home/demo/public_html/favicon.ico"},
+        who = f"[198.51.100.7:HTTP2-1#APVH_{self.domain}:443]"
+        return self._ok([{"entry": f"2026-12-25 18:10:42.688124 [INFO] [975391] [T0] {who} File not found [404.shtml] "},
+                         {"entry": f"2026-12-25 18:10:42.688102 [INFO] [975391] [T0] {who} File not found [robots.txt] "},
+                         {"entry": f"2026-12-25 17:02:11.120001 [INFO] [975391] [T0] {who} File not found [robots.txt] "},
                          {"date": int(time.time()) - 90000, "entry": "2026-12-24 09:12:10 [error] [client 198.51.100.9:812] PHP Warning: Undefined variable $menu in /home/demo/public_html/header.php on line 14"}])
 
     # ------------------------------------------------------- the older calls
@@ -351,8 +355,11 @@ class Pretend:
         row = next(v for v in raw["available_versions"] if v["version"] == p.get("version", raw["selected_version"]))
         for k, v in json.loads(p.get("options") or "{}").items():
             row["options"][k]["value"] = v
-        for k, v in json.loads(p.get("extensions") or "{}").items():
-            next(e for e in row["extensions"] if e["name"] == k)["state"] = v
+        if p.get("extensions"):                              # the list given is the whole list: anything left out goes off
+            wanted = json.loads(p["extensions"])
+            for e in row["extensions"]:
+                if e["state"] != "build-in":
+                    e["state"] = wanted.get(e["name"], "disabled")
         return {"result": "success"}
 
     def apps(self, query: str, fields: dict[str, str] | None = None) -> dict[str, Any]:
@@ -368,6 +375,9 @@ class Pretend:
             self.s["dbs"].pop(gone["softdb"], None)
             return {"done": 1}
         if "act=software" in query and fields:
+            mine = next(v for v in self.s["php"]["available_versions"] if v["version"] == self.s["php"]["selected_version"])
+            if not any(e["name"] in ("mysqli", "nd_mysqli") and e["state"] == "enabled" for e in mine["extensions"]):
+                return {"error": ["Required PHP extension not found : <b>mysqli</b>"]}
             base = "public_html" + ("/" + fields["softdirectory"] if fields["softdirectory"] else "")
             self._mkdirs(base)
             for n in ("index.php", "wp-config.php", "wp-login.php"):

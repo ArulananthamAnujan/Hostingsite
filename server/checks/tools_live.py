@@ -51,6 +51,8 @@ if mode == "look":
     for name in ("overview", "databases", "php", "wordpress", "backups", "ftp", "names", "redirects", "forwards", "visitors", "errors"):
         if not what or what == name:
             show(name, lambda name=name: T.CALLS[(name, "GET")](*at, {"fresh": "1"}, syn))
+    v = T.visitors(*at, {}, syn)
+    print("   busy days:", [d for d in v["days"] if d["pages"]], v["top"], v["missing"], v["sources"])
 elif what == "db":
     got = show("add", lambda: T.db_add(*at, {"name": "hstest1", "password": PW}, syn))
     if got:
@@ -80,9 +82,14 @@ elif what == "php":
     show("put back", lambda: T.php_save(*at, {"option": "upload_max_filesize", "value": value}, syn))
     show("version 8.4", lambda: T.php_save(*at, {"version": "8.4"}, syn), 60)
     show("put back", lambda: T.php_save(*at, {"version": was["current"]}, syn), 60)
-    show("add-on on", lambda: T.php_save(*at, {"extra": "intl", "on": True}, syn), 60)
-    print("   intl:", [e for e in T.php_view(*at, {}, syn)["extras"] if e["name"] == "intl"])
-    show("add-on off", lambda: T.php_save(*at, {"extra": "intl", "on": False}, syn), 60)
+    names = lambda: sorted(n for n, x in T._php_known(T._php_raw(*at, syn, True), was["current"]).items() if x == "enabled")      # noqa: E731
+    show("standard add-ons", lambda: T.php_save(*at, {"standard": True}, syn), 60)
+    before = names()
+    print("   on now:", len(before), ",".join(before))
+    show("exif on", lambda: T.php_save(*at, {"extra": "exif", "on": True}, syn), 60)
+    print("   on now:", len(names()), "added:", set(names()) - set(before), "lost:", set(before) - set(names()))
+    show("exif off", lambda: T.php_save(*at, {"extra": "exif", "on": False}, syn), 60)
+    print("   back to how it was:", names() == before)
 elif what == "files":
     hostpanel.file_write(*at, {"folder": "public_html/test-copy", "name": "hstest1.txt", "content": "one"}, syn)
     show("rename", lambda: T.file_do(*at, {"do": "rename", "path": "public_html/test-copy/hstest1.txt", "to": "hstest2.txt"}, syn))

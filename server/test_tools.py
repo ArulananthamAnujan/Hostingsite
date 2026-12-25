@@ -74,11 +74,13 @@ check("a site made by hand is called files", v["kind"] == "files", v["kind"])
 check("the storage limit is the plan's", v["disk"][1] == 5_368_709_120)
 check("the certificate is asked for by itself when it is off", v["ssl"]["state"] == "working", v["ssl"])
 state()["ssl"] = True
+check("the first look does not wait for PHP", v["php"] == "")
 again = T.overview(*at, {}, syn)
 check("a second look answers at once from the last one", again["age"] is not None and again["ssl"]["state"] == "working")
 with T._store() as con:
     con.execute("UPDATE tool_overviews SET at = at - 60")
-check("asking for a fresh look gets one", T.overview(*at, {"fresh": "1"}, syn)["ssl"]["state"] == "on")
+v = T.overview(*at, {"fresh": "1"}, syn)
+check("asking for a fresh look gets one, PHP included", v["ssl"]["state"] == "on" and v["php"] == "8.3", v)
 check("nothing private is written down with it", not re.search(r"password|session|token", json.dumps(v), re.I))
 
 print("\n-- databases --")
@@ -107,7 +109,16 @@ p = T.php_save(*at, {"option": "upload_max_filesize", "value": "64M"}, syn)
 raw = next(x for x in state()["php"]["available_versions"] if x["version"] == "8.4")["options"]
 check("a larger upload also raises the limit behind it", raw["upload_max_filesize"]["value"] == "64M" and raw["post_max_size"]["value"] == "64M", raw)
 p = T.php_save(*at, {"extra": "imagick", "on": True}, syn)
-check("an add-on switches on", next(e for e in p["extras"] if e["name"] == "imagick")["on"])
+on = lambda: {e["name"] for e in next(x for x in state()["php"]["available_versions"] if x["version"] == "8.4")["extensions"] if e["state"] == "enabled"}      # noqa: E731
+check("an add-on switches on, and every other one stays as it was", next(e for e in p["extras"] if e["name"] == "imagick")["on"] and {"gd", "nd_mysqli", "mbstring", "zip"} <= on(), on())
+p = T.php_save(*at, {"extra": "imagick", "on": False}, syn)
+check("and off again, alone", "imagick" not in on() and {"gd", "nd_mysqli", "mbstring", "zip"} <= on(), on())
+for e in next(x for x in state()["php"]["available_versions"] if x["version"] == "8.4")["extensions"]:
+    e["state"] = "disabled" if e["state"] == "enabled" else e["state"]
+check("a set with nothing on is noticed", T.php_view(*at, {"fresh": "1"}, syn)["bare"])
+p = T.php_save(*at, {"standard": True}, syn)
+check("one press puts the standard add-ons back", not p["bare"] and {"nd_mysqli", "gd", "zip"} <= on() and "mysqli" not in on(), on())
+check("settings that take any number offer useful ones", next(o for o in p["options"] if o["name"] == "max_execution_time")["choices"] == ["30", "60", "120", "300", "600"], p["options"])
 refuses("a version we do not have is refused", lambda: T.php_save(*at, {"version": "9.9"}, syn), "versions listed")
 refuses("a made-up setting is refused", lambda: T.php_save(*at, {"option": "auto_prepend_file", "value": "/etc/passwd"}, syn), "values listed")
 refuses("a made-up value is refused", lambda: T.php_save(*at, {"option": "memory_limit", "value": "99T"}, syn), "values listed")
@@ -211,7 +222,8 @@ check("where people came from is shown", {s for s, _ in n["sources"]} == {"googl
 check("pages that were not found are shown", n["missing"][0][0] == "/old-price-list", n["missing"])
 check("no visitor's address leaves the count", not re.search(r"\d+\.\d+\.\d+\.\d+", json.dumps(n)))
 e = T.errors(*at, {}, syn)["errors"]
-check("errors are shown without addresses or inside paths", len(e) == 2 and "/home/" not in json.dumps(e) and "198.51" not in json.dumps(e) and "header.php" in json.dumps(e), e)
+check("errors are shown in plain words, once each, without addresses or inside paths", [x["text"] for x in e] ==
+      ["/robots.txt was asked for, but there is no such file", "PHP Warning: Undefined variable $menu in header.php on line 14"] and e[0]["times"] == 2 and e[0]["when"] == "2026-12-25 18:10", e)
 
 print("\n-- files --")
 check("a file is renamed", T.file_do(*at, {"do": "rename", "path": "public_html/menu.html", "to": "bread.html"}, syn)["to"] == "public_html/bread.html" and "public_html/bread.html" in files())
@@ -228,6 +240,8 @@ refuses("nothing outside can be moved in", lambda: T.file_do(*at, {"do": "move",
 
 print("\n-- WordPress --")
 before = files()["public_html/index.html"]
+for x in next(v for v in state()["php"]["available_versions"] if v["version"] == state()["php"]["selected_version"])["extensions"]:
+    x["state"] = "disabled" if x["state"] == "enabled" else x["state"]          # WordPress has to cope with this by itself
 refuses("the login name admin is refused", lambda: T.wp_install(*at, {"title": "Anna", "user": "admin", "password": GOOD}, syn), "admin")
 refuses("a short password is refused", lambda: T.wp_install(*at, {"title": "Anna", "user": "anna", "password": "shortpass1"}, syn), "12 characters")
 w = T.wp_install(*at, {"title": "Anna <Bakery>", "user": "anna", "password": GOOD}, syn)
