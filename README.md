@@ -121,3 +121,63 @@ Unsplash, fetched as 1600px WebP:
 | team.webp | photo-1522071820081-009f0129c71c |
 | shop.webp | photo-1753351052363-53ce102830eb |
 | hands.webp | photo-1516321318423-f06f85e504b3 |
+
+## Handover: state on 25 December 2026
+
+Live at hostral.com.au (site), api.hostral.com.au (order server) and drive.hostral.com.au (Drive), all on one
+Hostinger VPS (`srv2295667.hstgr.cloud`, Ubuntu 24.04, 2 CPU, 8 GB). Code on the server is `/opt/src` (this
+repository), copied to `/opt/hostral` (server) and built to `/var/www/hostral` (site).
+
+### Deploy
+
+    cd /opt/src && git pull -q && cp -f server/*.py /opt/hostral/ && cp -rf vendor/. /var/www/hostral/vendor/ \
+      && python3 server/build_public.py index.html /var/www/hostral/index.html https://api.hostral.com.au >/dev/null \
+      && systemctl restart hostral
+
+Before deploying, run `HOSTRAL_NO_WATCHERS=1 python3 server/test_orders.py`, `test_accounts.py` and
+`test_provision.py`. All three must pass.
+
+### What runs where
+
+| Thing | Where | Notes |
+|---|---|---|
+| Order server | systemd unit `hostral`, gunicorn, 2 workers, `--timeout 120` | Logs: `journalctl -u hostral` |
+| Database | `/var/lib/hostral/provision.db` (SQLite) | Copied daily to `/var/backups/hostral`, kept 30 days |
+| Settings and keys | `/etc/hostral.env`, root only | Never in this repository |
+| Drive | Docker, `/opt/hostral-drive` | Document editor built in (two extra apps) |
+| Antivirus engine | ClamAV from Ubuntu, signatures by `clamav-freshclam` | Used by the hosting Security tab |
+| Photographs | `/var/www/hostral/vendor/photos`, copy in `/opt/hostral-photos` | Not in this repository |
+
+### How an order is built
+
+Stripe confirms payment to `/webhooks/stripe`. The server answers Stripe at once and builds the order on a
+background thread, because the supplier can take longer than a request may wait. A hosting account that an
+earlier, interrupted attempt already created is picked up rather than failing the order. To finish an order by
+hand: `orders.fulfil("<order id>", Synergy.from_env())` from `/opt/hostral` with the settings file loaded.
+
+### Hosting dashboard (`server/hostpanel.py`)
+
+Everything on the customer's hosting page (storage, mailboxes, files, scheduled tasks, statistics, security
+check, test copy, certificate) goes through the hosting account's control panel, opened with the supplier's
+one-time sign-in link and reused for five minutes. Files are kept to `public_html`; removing moves to the bin.
+
+### Temporary addresses
+
+A customer with no domain gets `site-xxxxxx.sites.hostral.com.au`: an A record in our own zone pointing at
+the server their hosting landed on. Their certificate is asked for at once and again over eight hours. The
+issuer allows about 50 new certificates a week for hostral.com.au; the owner is emailed at 35.
+
+### "Write it for me"
+
+`sites.draft()` writes a first page from four answers. With `HOSTRAL_AI_KEY` (and optionally
+`HOSTRAL_AI_MODEL`) in the settings file it uses Google's Gemini service; without one it uses the built-in
+writer. The Gemini path has never been run.
+
+### Mailboxes
+
+For the supplier's mail product the mailbox address goes in `email`, not `username`. Sending the buyer's own
+address there creates a mailbox named after the buyer.
+
+### Known and harmless
+
+Each restart logs `Control server error: Read-only file system '/opt/hostral/.gunicorn'`. Nothing depends on it.
