@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Hostral Mail: webmail at webmail.hostral.com.au for the mailboxes we sell.
+#
+# Roundcube (open source, GPL) in its official container, behind nginx, talking
+# to the mail platform our mailboxes live on. Customers sign in with their full
+# email address and mailbox password; neither is stored here. Safe to run again.
+set -euo pipefail
+
+HOST="${WEBMAIL_HOST:-webmail.hostral.com.au}"
+MAIL="${WEBMAIL_MAIL_SERVER:-ax.email}"
+DIR=/opt/hostral-webmail
+mkdir -p "$DIR/config" "$DIR/db"
+
+# The logo the sign-in page and the header show.
+install -m 644 "$(dirname "$0")/drive-logo.svg" /var/www/hostral/vendor/hostral-mail-logo.svg
+
+cat > "$DIR/config/hostral.inc.php" <<'PHP'
+<?php
+$config['product_name'] = 'Hostral Mail';
+$config['skin_logo'] = 'https://hostral.com.au/vendor/hostral-mail-logo.svg';
+$config['display_product_info'] = 0;
+$config['support_url'] = 'https://hostral.com.au/#/support';
+$config['username_domain'] = '';
+$config['login_username_filter'] = 'email';
+$config['session_lifetime'] = 60;
+$config['ip_check'] = false;
+$config['login_rate_limit'] = 5;
+$config['draft_autosave'] = 60;
+$config['mime_param_folding'] = 0;
+$config['identities_level'] = 3;
+$config['useragent'] = 'Hostral Mail';
+PHP
+
+docker rm -f hostral-webmail >/dev/null 2>&1 || true
+docker run -d --name hostral-webmail --restart unless-stopped \
+  -p 127.0.0.1:8090:80 \
+  -e ROUNDCUBEMAIL_DEFAULT_HOST="ssl://$MAIL" \
+  -e ROUNDCUBEMAIL_DEFAULT_PORT=993 \
+  -e ROUNDCUBEMAIL_SMTP_SERVER="ssl://$MAIL" \
+  -e ROUNDCUBEMAIL_SMTP_PORT=465 \
+  -e ROUNDCUBEMAIL_DB_TYPE=sqlite \
+  -e ROUNDCUBEMAIL_SKIN=elastic \
+  -e ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=20M \
+  -v "$DIR/config:/var/roundcube/config" \
+  -v "$DIR/db:/var/roundcube/db" \
+  roundcube/roundcubemail:latest-apache >/dev/null
+
+cat > /etc/nginx/sites-available/hostral-webmail <<NGINX
+server {
+    listen 80;
+    server_name $HOST;
+    client_max_body_size 25m;
+    location / {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 120s;
+    }
+}
+NGINX
+ln -sf /etc/nginx/sites-available/hostral-webmail /etc/nginx/sites-enabled/hostral-webmail
+nginx -t && systemctl reload nginx
+certbot --nginx -d "$HOST" --non-interactive --redirect >/dev/null 2>&1 || echo "certificate not issued yet; run: certbot --nginx -d $HOST"
+echo "Hostral Mail is at https://$HOST"
