@@ -569,6 +569,14 @@ body.inbuilder .chatw{display:none}
 @media (max-width:760px){.bd-tpl{grid-template-columns:1fr}.bd-s{text-align:left;flex-basis:100%}}
 .ts-qr{margin:4px 0 14px}.ts-qr svg{display:block;border:1px solid var(--line);border-radius:10px}
 .dk-tool{max-width:760px;margin:18px auto;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:#fff}.dk-tool summary{cursor:pointer;font:600 14px var(--b)}
+.pcard .pn{border:0;background:none;box-shadow:none;padding:0;margin:0 0 6px;border-radius:0}
+.app .todo a{position:relative;padding-right:26px}
+.app .todo a::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border-right:2px solid var(--muted);border-top:2px solid var(--muted);transform:translateY(-50%) rotate(45deg)}
+.app .todo a:hover b{color:var(--blue-dk)}
+body.inapp .chat-fab span{display:none}
+body.inapp .chat-fab{padding:14px}
+.ds-main{padding-bottom:96px}
+@media (max-width:900px){.ds-nav{-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}.ds-main{padding-bottom:88px}}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
 .kv span{display:block;color:var(--muted);font-size:13px}.kv b{font-size:14.5px;overflow-wrap:anywhere}
 .dnsadd{display:grid;grid-template-columns:110px 1fr 1.4fr 100px auto;gap:12px;align-items:end;margin-top:20px}
@@ -924,7 +932,7 @@ var WHY = [
   ["bolt","Built for WordPress","LiteSpeed, object cache and per-site resource limits, so one busy site can never slow down another on the same server."],
   ["lock","Free SSL, renewed forever","Certificates issued and renewed automatically. You will never get the expiry email at 2am."],
   ["pin","Australian hosting","Websites and mailboxes run in Australian data centres, so your customers get local speed. Drive files are stored encrypted in the United States."],
-  ["chat","A person, not a queue","Weekdays 8am–6pm, answered in Melbourne. Out of hours is for outages, and we say so rather than promising 24/7 we cannot staff."],
+  ["chat","A person, not a queue","Chat with a person from any page, day or night. Customers can also send a message from their account, and we reply by email."],
   ["move","Online in minutes","Pay, and your hosting, mailbox or Drive is created straight away. No waiting for someone to set it up."]
 ];
 var ICONS = {
@@ -949,7 +957,7 @@ var FAQS = [
   ["What do I need for a .com.au domain?","An ABN or ACN connected to the name. We check eligibility on the order form, before payment, so a registration cannot fail afterwards."],
   ["Can I leave if it does not suit?","Any time. No lock-in and no exit fee. The first 30 days are refundable."],
   ["What counts against my disk space?","Your site files, databases and mailboxes. Backups are kept on separate storage and do not use your plan's disk."],
-  ["Do you support 24/7?","Support is weekdays 8am–6pm AEST. Outages are monitored around the clock and acted on out of hours. We would rather say that plainly than promise 24/7 we cannot staff."]
+  ["Do you support 24/7?","Yes. Live chat is answered by a person day and night, from the button at the bottom of any page. You can also email support@hostral.com.au or send a message from your account."]
 ];
 
 /* ============ store ============ */
@@ -964,6 +972,7 @@ function $(i){ return document.getElementById(i); }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
 function num(v,d){ var n=Number(v); return isFinite(n)?n:(d||0); }
 function money(n){ return "$"+num(n).toLocaleString("en-AU",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function moneyX(n){ return Math.round(num(n)*100)%100?money(n):money0(n); }
 function money0(n){ return "$"+Math.round(num(n)).toLocaleString("en-AU"); }
 function gbs(n){ n=num(n); return n>=1000 ? (Math.round(n/100)/10)+" TB" : (Math.round(n*10)/10)+" GB"; }
 function today(){ return new Date().toISOString().slice(0,10); }
@@ -1247,7 +1256,7 @@ function planCards(){
     ];
     return "<div class=\"pcard"+(p.popular?" pop":"")+"\">"+(p.popular?"<span class=\"pop-tag\">Most popular</span>":"")
       + "<div class=\"pn\">"+esc(p.name)+"</div><div class=\"pd\">"+esc(p.desc)+"</div>"
-      + "<div class=\"price\"><b>"+money0(planPrice(p))+"</b><span>/mo</span></div>"
+      + "<div class=\"price\"><b>"+moneyX(planPrice(p))+"</b><span>/mo</span></div>"
       + "<div class=\"sub\">"+(ses.annual ? "billed yearly at "+money0(p.price*10)+", inc GST" : "inc GST, cancel any time")+"</div>"
       + "<ul class=\"flist\">" + f.map(function(x){ return "<li class=\""+(x[0]?"":"off")+"\">"+(x[0]?CHECK:CROSS)+"<span>"+esc(x[1])+"</span></li>"; }).join("") + "</ul>"
       + "<button class=\"btn "+(p.popular?"btn-p":"btn-o")+" full\" onclick=\"orderHosting('"+p.id+"')\">Choose "+esc(p.name)+"</button></div>";
@@ -1873,17 +1882,18 @@ function acctLoad(){
 function svcs(){ return (ACCT.data&&ACCT.data.services)||[]; }
 function svcKind(s){ return /Suspended|Cancelled/.test(s.status)?"bad":(/set up/.test(s.status)?"wait":"ok"); }
 function svcBill(s){ return money(s.price)+(s.renews==="one-off"?", paid once":" "+(s.renews==="month"||s.renews==="monthly"?"a month":(s.renews==="year"||s.renews==="yearly"?"a year":esc(s.renews)))); }
+function niceDate(d){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||""); return m?(+m[3])+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]+" "+m[1]:(d||""); }
 function svcCard(s,i){
   var k=svcKind(s);
   return "<div class=\"sv\"><div class=\"sv-main\"><div class=\"sv-name\">"+esc(s.name)+"</div>"
     + (s.domain&&s.domain!==s.name?"<div class=\"sv-dom mono\">"+esc(s.domain)+"</div>":"")
-    + "<div class=\"sv-meta\">"+svcBill(s)+" \u00b7 since "+esc(s.since)+"</div></div>"
+    + "<div class=\"sv-meta\">"+svcBill(s)+" \u00b7 since "+esc(niceDate(s.since))+"</div></div>"
     + "<div class=\"sv-side\"><span class=\"tag "+(k==="wait"?"":k)+"\">"+esc(s.status)+"</span><div class=\"sv-acts\">"
-    + (s.links||[]).filter(function(l){ return l.url; }).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
+    + (s.links||[]).filter(function(l){ return l.url && !(s.manage==="hosting" && /control panel/i.test(l.label)); }).map(function(l){ return "<a class=\"btn btn-o s\" target=\"_blank\" rel=\"noopener\" href=\""+esc(l.url)+"\">"+esc(l.label)+"</a>"; }).join("")
     + (s.cert&&s.cert.issued?"<button class=\"btn btn-p s\" data-act=\"cert\" data-c=\""+esc(s.cert.id)+"\">Download certificate</button>":"")
     + (s.manage?"<a class=\"btn btn-p s\" href=\"#/account/manage/"+esc(s.order_id)+"/"+s.line+"\">Manage</a>":"")
     + (s.team?"<a class=\"btn btn-p s\" href=\"#/account/drive\">Manage team</a>":"")
-    + "<button class=\"btn btn-o s\" data-act=\"help\" data-i=\""+i+"\">"+(s.can_change_plan?"Change plan":"Get help")+"</button></div></div></div>";
+    + (s.manage==="hosting"?"":"<button class=\"btn btn-o s\" data-act=\"help\" data-i=\""+i+"\">Get help</button>")+"</div></div></div>";
 }
 function emptyState(title,text,btn,sec){ return "<div class=\"pn empty\"><h3>"+title+"</h3><p class=\"muted\">"+text+"</p><button class=\"btn btn-p\" data-act=\"shop\" data-s=\""+sec+"\">"+btn+"</button></div>"; }
 
@@ -1903,7 +1913,7 @@ var PAGES={
       + "</section><section class=\"pn\"><div class=\"pn-h\"><h3>Quick actions</h3></div><div class=\"todo\">"
       + (sv.some(function(s){ return s.team; })?"<a href=\"#/account/drive\"><b>Add people to your Drive</b><span>Give each staff member their own login</span></a>":"")
       + "<a href=\"#/account/billing\"><b>Update your card or get an invoice</b><span>Payment details and receipts</span></a>"
-      + "<a href=\"#/account/support\"><b>Ask us for help</b><span>Plan changes, moves and questions</span></a>"
+      + "<a href=\"#/account/support\"><b>Ask us for help</b><span>Questions, moves and anything that is not working</span></a>"
       + "<a href=\"#/account/settings\"><b>Change your password</b><span>And the name on your account</span></a></div></section></div>";
     $("ds_b").innerHTML=h;
   },
@@ -1987,7 +1997,7 @@ function managePage(o,l){
   $("ds_a").innerHTML="<a class=\"btn btn-o s\" href=\"#/account/services\">Back to services</a>";
   if (!s || !s.manage){ $("ds_t").textContent="Services"; $("ds_b").innerHTML="<div class=\"pn\"><p class=\"note bad\">That service cannot be managed here.</p></div>"; return; }
   $("ds_t").textContent=s.domain||s.name;
-  var head="<section class=\"pn row\"><div><h3>"+esc(s.name)+"</h3><p class=\"muted\" style=\"margin:6px 0 0\">"+svcBill(s)+" \u00b7 since "+esc(s.since)+"</p></div><span class=\"tag ok\">"+esc(s.status)+"</span></section><div id=\"mg_n\" role=\"status\"></div>";
+  var head="<section class=\"pn row\"><div><h3>"+esc(s.name)+"</h3><p class=\"muted\" style=\"margin:6px 0 0\">"+svcBill(s)+" \u00b7 since "+esc(niceDate(s.since))+"</p></div><span class=\"tag ok\">"+esc(s.status)+"</span></section><div id=\"mg_n\" role=\"status\"></div>";
   if (s.manage==="domain"){ $("ds_b").innerHTML=head+"<section class=\"pn\" id=\"mg_d\"><p class=\"muted\">Loading your domain\u2026</p></section>"; svcApi(o,l,"domain").then(function(x){ domDraw(o,l,x); }).catch(function(){ msg("mg_n","Could not load your domain. Try again.",true); }); return; }
   $("ds_b").innerHTML=head
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
