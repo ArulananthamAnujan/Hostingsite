@@ -750,6 +750,15 @@ def account_request():
             return jsonify(error="that is a lot of requests; we have them and will reply"), 429
         d = body()
         accounts.request_change(email, d.get("order_id"), d.get("message"))
+        if d.get("kind") == "move":
+            # Site moves also go on the support desk, where the people on
+            # shift see them straight away. The reply goes by email.
+            try:
+                import chat
+                chat.start("Site move request", email,
+                           str(d.get("message") or "")[:1500] + "\n\nReply to this customer by EMAIL, not in this chat.")
+            except Exception:
+                log.exception("site move request could not be put on the desk")
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401 if "sign" in str(e).lower() else 400
     except mailer.MailError:
