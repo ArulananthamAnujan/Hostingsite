@@ -47,6 +47,8 @@ $config['messages_cache'] = 'db';
 $config['messages_cache_ttl'] = '10d';
 // Bold, lists and links when writing, as people expect.
 $config['htmleditor'] = 1;
+// One light look. A computer set to dark mode would otherwise get half of each.
+$config['dark_mode_support'] = false;
 // Replies start above the quoted message, and dates read like dates.
 $config['reply_mode'] = 1;
 $config['default_font'] = 'Arial';
@@ -122,7 +124,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=8"><script src="https://hostral.com.au/vendor/webmail.js?v=8" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=9"><script src="https://hostral.com.au/vendor/webmail.js?v=9" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }

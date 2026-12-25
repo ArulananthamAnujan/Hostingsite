@@ -19,3 +19,11 @@ for label, q in (("inbox list", "_action=list&_mbox=INBOX&_refresh=1"), ("inbox 
     r = urllib.request.Request(B + "?_task=mail&_remote=1&" + q, headers={"X-Roundcube-Request": rt.group(1) if rt else "", "X-Requested-With": "XMLHttpRequest"})
     body = op.open(r, timeout=60).read().decode("utf-8", "replace")
     print("%s %.2fs, rows in reply: %d" % (label, time.time() - t, body.count("add_message_row")))
+
+# What a new message starts with: formatting on, and a copy kept in Sent.
+page = op.open(B + "?_task=mail&_action=compose&_mbox=INBOX", timeout=60).read().decode("utf-8", "replace")
+html = re.search(r'name="_is_html"[^>]*value="(\d)"|value="(\d)"[^>]*name="_is_html"', page)
+keep = re.search(r'<select[^>]*name="_store_target".*?</select>', page, re.S)
+picked = re.search(r'<option[^>]*selected[^>]*>([^<]*)', keep.group(0)) if keep else None
+print("new message: formatting", {"1": "on", "0": "OFF"}.get(next((g for g in (html.groups() if html else ()) if g), ""), "unknown"),
+      "| copy kept in", picked.group(1) if picked else "NOTHING", "| our script", "yes" if "webmail.js?v=" in page else "NO")

@@ -179,49 +179,11 @@ html.hm.layout-normal #messagelist-header>#toolbar-list-menu{display:none!import
 /* these two would fight the light look, so they are off */
 body:not(.task-login) #taskmenu a.theme,body:not(.task-login) #taskmenu a.about{display:none!important}
 
-/* ---------- writing a message ---------- */
-body.action-compose #layout-content{background:#fff;border-radius:14px 0 0 0}
-body.action-compose #layout-content>.header{display:flex;align-items:center;justify-content:flex-start;gap:6px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid #EEF1F6}
-body.action-compose #layout-content>.header>.header-title{display:none}
-body.action-compose #layout-content>.header #toolbar-menu{display:flex;align-items:center;margin:0 0 0 8px;padding:0 0 0 8px;border-left:1px solid #E6EAF1;background:transparent}
-body.action-compose #layout-content>.header #toolbar-menu a{color:#2B3140}
-body.action-compose #layout-content>.header #toolbar-menu a.disabled{color:#A6ADBA;opacity:1}
-body.action-compose #layout-content>.header #toolbar-menu a:not(.disabled):hover{color:#1F56E0}
-#hm-send{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 20px 0 16px;border-radius:8px;background:#2F6BFF;color:#fff!important;font:600 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;text-decoration:none!important;flex:none}
-#hm-send::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21l21-9L2 3v7l15 2-15 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21l21-9L2 3v7l15 2-15 2z'/%3E%3C/svg%3E") center/contain no-repeat}
-#hm-send:hover{background:#1F56E0}
-#hm-send:focus-visible{outline:2px solid #14337F;outline-offset:2px}
-html.hm-compose body.action-compose .formbuttons button.send{display:none}
-body.action-compose #compose-content{padding:6px 20px 12px}
-body.action-compose .compose-headers .form-group{margin:0;padding:3px 0;border-bottom:1px solid #EEF1F6;align-items:center}
-body.action-compose .compose-headers label{color:#5E6472;font-size:14px}
-body.action-compose .compose-headers .form-control,body.action-compose .compose-headers .custom-select,body.action-compose .compose-headers .recipient-input{border:0!important;box-shadow:none!important;background-color:transparent;font-size:15px}
-body.action-compose .compose-headers .input-group-append a,body.action-compose .compose-headers .input-group-append .input-group-text{border:0;background:transparent;color:#5E6472}
-body.action-compose .compose-headers .input-group-append a:hover{color:#1F56E0}
-body.action-compose #compose-subject{font-weight:600}
-body.action-compose #composebodycontainer{margin-top:10px;border:0}
-body.action-compose #composebodycontainer .editor-toolbar{background:transparent;border:0;border-bottom:1px solid #EEF1F6}
-body.action-compose #composebody{border:0;box-shadow:none;font:15px/1.6 "Segoe UI",Roboto,system-ui,sans-serif;padding:14px 4px;resize:none}
-body.action-compose #composebodycontainer .tox-tinymce{border:0;border-radius:0}
-body.action-compose #composebodycontainer .tox .tox-toolbar,body.action-compose #composebodycontainer .tox .tox-toolbar__primary,body.action-compose #composebodycontainer .tox .tox-editor-header{background:#F6F8FC!important;border-radius:10px;box-shadow:none!important;border:0!important}
-body.action-compose #layout-sidebar{background:#F6F8FC}
-body.action-compose #layout-sidebar .header{font-weight:600}
-
-/* Discard, and Cc / Bcc on the To line */
-#hm-discard{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;color:#444B59!important;font:600 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;text-decoration:none!important;flex:none}
-#hm-discard:hover{background:#EEF1F6;color:#14171F!important}
-#hm-ccs{display:flex;align-items:center;gap:2px;flex:none}
-#hm-ccs button{border:0;background:transparent;color:#5E6472;font:600 13.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;padding:8px 8px;border-radius:6px;cursor:pointer}
-#hm-ccs button:hover{background:#EEF3FF;color:#1F56E0}
-#hm-ccs button[hidden]{display:none}
-#hm-discard:focus-visible,#hm-ccs button:focus-visible{outline:2px solid #14337F;outline-offset:2px}
-
 /* the quick actions the mail program shows over a row */
 html.hm .messagelist tr.message .listing-hover-menu{border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(20,23,31,.18)}
 html.hm .messagelist tr.message .listing-hover-menu a:hover{color:#1F56E0}
 html.hm .messagelist tr.message:hover td.subject .date{visibility:hidden}
 html.hm .messagelist td.subject .size{display:none!important}
-body.action-compose #composebodycontainer:not(.html-editor) #composebody{padding-top:40px}
 
 /* ---------- phones and narrow windows: tabs and initials too ---------- */
 html.hm-s #hm-tabs{display:flex;gap:2px;height:42px;padding:0 10px;background:#fff;border-bottom:1px solid #EEF1F6}
@@ -262,3 +224,200 @@ body.task-addressbook #taskmenu a.compose,body.task-settings #taskmenu a.compose
 body.task-settings .formcontent,body.task-addressbook .formcontent{font-size:14.5px}
 body.task-settings .propform .form-control,body.task-settings .propform .custom-select{border-radius:8px}
 body.task-settings legend,body.iframe legend{font-weight:600;color:#14171F}
+
+/* >>> writing a message: the window over the mailbox, and the page inside it */
+#hm-tray{position:fixed;right:20px;bottom:0;z-index:40;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:14px;pointer-events:none}
+.hm-dock{position:relative;display:flex;flex-direction:column;width:580px;height:min(640px,calc(100vh - 84px));background:#fff;border-radius:14px 14px 0 0;box-shadow:0 0 0 1px rgba(20,23,31,.08),0 14px 44px rgba(20,23,31,.28);overflow:hidden;pointer-events:auto}
+.hm-dbar{display:flex;align-items:center;gap:2px;height:44px;flex:none;padding:0 8px 0 18px;background:#EDF2FC;color:#1F2430;cursor:default}
+.hm-dbar b{flex:1;min-width:0;font:600 14.5px/1.2 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-db{width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:#444B59;cursor:pointer}
+.hm-db::before{content:"";display:block;width:18px;height:18px;margin:7px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.hm-db:hover{background:#D9E3F7;color:#14171F}
+.hm-db:focus-visible,.hm-i:focus-visible,#hm-send:focus-visible,#hm-toast button:focus-visible,#hm-note button:focus-visible,.hm-mi:focus-visible,#hm-ccs button:focus-visible{outline:2px solid #14337F;outline-offset:1px}
+.hm-db-min{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 18h12'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-db-max{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 5h5v5'/%3E%3Cpath d='M19 5l-6 6'/%3E%3Cpath d='M10 19H5v-5'/%3E%3Cpath d='M5 19l6-6'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-db-x{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 6l12 12'/%3E%3Cpath d='M18 6L6 18'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-dock iframe{flex:1;width:100%;min-height:0;border:0;background:#fff}
+.hm-wait{position:absolute;left:0;right:0;top:44px;bottom:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#5E6472;font:500 14.5px/1 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+.hm-wait i{width:18px;height:18px;border-radius:50%;border:2.5px solid #D5DBE6;border-top-color:#2F6BFF;animation:hm-spin .8s linear infinite}
+.hm-dock.hm-open .hm-wait{display:none}
+@keyframes hm-spin{to{transform:rotate(360deg)}}
+.hm-dock.hm-idle{position:fixed;left:-9999px;visibility:hidden;pointer-events:none}
+.hm-dock.hm-away{position:fixed;left:-9999px;visibility:hidden;pointer-events:none}
+.hm-dock.hm-min{width:270px;height:44px}
+.hm-dock.hm-min .hm-dbar{cursor:pointer}
+.hm-dock.hm-min iframe,.hm-dock.hm-min .hm-wait{visibility:hidden;height:0;flex:none}
+.hm-dock.hm-max{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,calc(100vw - 80px));height:calc(100vh - 80px);border-radius:14px}
+#hm-shade{position:fixed;inset:0;z-index:39;background:rgba(15,20,32,.42)}
+#hm-shade[hidden],#hm-toast[hidden]{display:none}
+#hm-toast{position:fixed;left:24px;bottom:24px;z-index:60;display:flex;align-items:center;gap:18px;max-width:calc(100vw - 48px);padding:14px 20px;border-radius:10px;background:#1F2430;color:#fff;font:500 14.5px/1.4 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(20,23,31,.3)}
+#hm-toast button{border:0;border-radius:6px;padding:4px 6px;background:transparent;color:#9DBBFF;font:600 14.5px/1.2 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;cursor:pointer}
+#hm-toast button:hover{color:#fff;text-decoration:underline}
+
+/* the message itself */
+html.hm-w:not(.hm-ready) #layout-content{visibility:hidden}
+html.hm-w #layout-sidebar{display:none!important}
+html.hm-docked #layout-menu{display:none!important}
+html.hm-docked body.action-compose #layout{padding-top:0!important;background:#fff}
+html.hm-docked body.action-compose #layout::before,html.hm-docked body.action-compose #layout::after{display:none!important}
+html.hm-docked #hm-acct{display:none!important}
+html.hm-w #layout-content{position:relative;background:#fff!important;border:0;border-radius:0;min-width:0;flex:1}
+html.hm-w #layout-content>.header,html.hm-w #layout-content>.footer{display:none!important}
+html.hm-w #compose-content{position:absolute;inset:0;height:auto!important;display:flex;flex-direction:column;padding:0!important;margin:0;overflow:hidden;background:#fff}
+html.hm-w #compose-content>form{flex:1;min-height:0;display:flex;flex-direction:column;margin:0;padding:0!important;overflow:hidden!important;max-width:none}
+html.hm-w #compose-content>.formbuttons,html.hm-w #compose-objects:empty{display:none!important}
+html.hm-w #compose-headers{flex:none;max-height:45%;overflow-y:auto}
+html.hm-w .compose-headers{padding:4px 18px 0}
+html.hm-w .compose-headers .form-group{position:relative;display:flex;align-items:flex-start;flex-wrap:nowrap;min-height:46px;margin:0!important;padding:0!important;border-bottom:1px solid #E9EDF4}
+html.hm-w .compose-headers .form-group.hidden,html.hm-w .compose-headers .form-group.hm-one{display:none!important}
+html.hm-w .compose-headers .form-group:focus-within{border-bottom-color:#2F6BFF}
+html.hm-w .compose-headers .form-group.hm-need{border-bottom-color:#B3261E}
+html.hm-w .compose-headers label{flex:none;width:auto;min-width:38px;max-width:none;margin:0!important;padding:0 8px 0 0!important;color:#5E6472;font:400 14.5px/46px "Segoe UI",Roboto,system-ui,-apple-system,sans-serif!important}
+html.hm-w .compose-headers .col-10{flex:1;min-width:0;max-width:none;padding:0}
+html.hm-w .compose-headers .input-group{flex-wrap:nowrap;align-items:flex-start}
+html.hm-w .compose-headers .input-group>.input-group-append,html.hm-w #hm-ccs{height:46px;align-items:center}
+html.hm-w #compose_subject .col-10,html.hm-w #compose_from .col-10{display:flex;align-items:center;min-height:46px}
+html.hm-w #compose_from .input-group{flex:1}
+html.hm-w .compose-headers .form-control,html.hm-w .compose-headers .custom-select,html.hm-w .compose-headers .recipient-input{height:auto;min-height:36px;border:0!important;border-radius:0;padding:0;margin:0;background:transparent;box-shadow:none!important;font:400 15px/1.4 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;color:#1F2430}
+html.hm-w .compose-headers .recipient-input{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0!important;overflow:visible}
+html.hm-w .compose-headers .recipient-input .input{flex:1;min-width:70px;margin:0;padding:0}
+html.hm-w .compose-headers .recipient-input:not(.focus) .recipient~.input{min-width:16px;flex-basis:16px}
+html.hm-w .compose-headers .recipient-input input{width:100%!important;height:28px;border:0;background:transparent;font:400 15px/1.4 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;outline:0;padding:0}
+html.hm-w .compose-headers .recipient-input .recipient{display:inline-flex;align-items:center;gap:6px;height:30px;max-width:calc(100% - 24px);margin:0;padding:0 6px 0 12px;border:1px solid #D5DBE6;border-radius:999px;background:#fff;color:#1F2430;font-size:14.5px;line-height:1}
+html.hm-w .compose-headers .recipient-input .recipient:hover{background:#F4F7FC}
+html.hm-w .compose-headers .recipient-input .recipient .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.hm-w .compose-headers .recipient-input .recipient .email,html.hm-w .compose-headers .recipient-input .recipient .separator{display:none}
+html.hm-w .compose-headers .recipient-input .recipient a.button{position:relative;flex:none;display:block;width:20px;height:20px;margin:0;padding:0;border-radius:50%;color:#5E6472;font-size:0;line-height:0;overflow:hidden}
+html.hm-w .compose-headers .recipient-input .recipient a.button::before,#hm-files li a.delete::before,#hm-files li a.cancelupload::before{content:""!important;position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;background:currentColor;-webkit-mask:var(--x) center/12px no-repeat;mask:var(--x) center/12px no-repeat;float:none;opacity:1}
+html.hm-w{--x:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5l14 14'/%3E%3Cpath d='M19 5L5 19'/%3E%3C/g%3E%3C/svg%3E")}
+html.hm-w .compose-headers .recipient-input .recipient a.button:hover{background:#E4E9F2;color:#14171F}
+html.hm-w .compose-headers .input-group-append,html.hm-w .compose-headers .input-group-append a{border:0;background:transparent;color:#5E6472}
+html.hm-w .compose-headers .input-group-append a{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border-radius:8px!important}
+html.hm-w .compose-headers .input-group-append a:hover{background:#EEF3FF;color:#1F56E0}
+html.hm-w #compose_to .input-group-append:has(>a[href="#add-header"]){display:none}
+html.hm-w #compose_subject label{position:absolute;width:1px;height:1px;min-width:0;overflow:hidden;clip-path:inset(50%)}
+html.hm-w #compose-subject{width:100%;font-size:15.5px!important;font-weight:500!important}
+html.hm-w #compose-subject::placeholder{color:#8A91A0;font-weight:400}
+#hm-ccs{display:flex;align-items:center;gap:2px;flex:none}
+#hm-ccs button{border:0;border-radius:6px;padding:7px 8px;background:transparent;color:#5E6472;font:500 14px/1 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;cursor:pointer}
+#hm-ccs button:hover{background:#EEF3FF;color:#1F56E0}
+#hm-ccs button[hidden]{display:none}
+html.hm-w #composebodycontainer{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;margin:0!important;padding:0;border:0!important}
+html.hm-w #composebodycontainer .editor-toolbar{display:none!important}
+html.hm-w #composebody{flex:1;width:100%;height:100%!important;min-height:0!important;margin:0;padding:14px 18px!important;border:0!important;box-shadow:none!important;resize:none;font:15px/1.55 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;color:#1F2430}
+html.hm-w #composebodycontainer .tox-tinymce{flex:1;height:100%!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;visibility:visible!important}
+html.hm-w .tox .tox-edit-area__iframe{background:#fff!important}
+html.hm-w .tox .tox-edit-area,html.hm-w .tox .tox-sidebar-wrap,html.hm-w .tox .tox-editor-container{border:0!important}
+html.hm-w .tox .tox-toolbar-overlord>*,html.hm-w .tox .tox-toolbar__primary,html.hm-w .tox .tox-toolbar__overflow{border:0!important;background-image:none!important}
+html.hm-w .tox .tox-editor-header{flex:none;margin:0 14px 2px;padding:2px 4px!important;border:0!important;border-radius:10px;background:#F2F5FB!important;box-shadow:none!important}
+html.hm-nofmt .tox .tox-editor-header{display:none!important}
+html.hm-w .tox .tox-toolbar,html.hm-w .tox .tox-toolbar__primary,html.hm-w .tox .tox-toolbar__overflow,html.hm-w .tox .tox-toolbar-overlord{background:transparent!important}
+html.hm-w .tox .tox-toolbar-overlord{position:static!important;width:auto!important}
+html.hm-w .tox .tox-toolbar__group{padding:0 3px;border-color:#DDE3EE!important}
+html.hm-w .tox .tox-tbtn{height:30px;margin:2px 0;border-radius:7px;color:#444B59}
+html.hm-w .tox .tox-tbtn:not(.tox-tbtn--select){width:30px}
+html.hm-w .tox .tox-tbtn svg{fill:#444B59;transform:scale(.92)}
+html.hm-w .tox .tox-tbtn:hover{background:#E1E8F6}
+html.hm-w .tox .tox-tbtn--enabled,html.hm-w .tox .tox-tbtn--enabled:hover{background:#D5E2FF;color:#14337F}
+html.hm-w .tox .tox-tbtn--select{padding:0 4px;font-size:13.5px}
+html.hm-w .tox .tox-tbtn--bespoke .tox-tbtn__select-label{width:auto;max-width:84px}
+html.hm-w .tox:not([dir=rtl]) .tox-toolbar__group:not(:last-of-type){border-right-color:#DDE3EE}
+
+/* attached files as chips */
+#hm-files{flex:none;padding:0 18px}
+#hm-files #attachment-list{display:flex;flex-wrap:wrap;gap:8px;max-height:104px;margin:0;padding:8px 0;overflow-y:auto;border:0;background:transparent;list-style:none}
+#hm-files #attachment-list:empty{display:none}
+#hm-files li{display:inline-flex;align-items:center;max-width:280px;height:34px;margin:0;padding:0 4px 0 10px;border:0!important;border-radius:8px;background:#EDF2FC;font:500 13.5px/1 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;color:#1F2430}
+#hm-files li a.filename{display:flex;align-items:center;gap:6px;min-width:0;padding:0;color:inherit;text-decoration:none;order:0}
+#hm-files li::before,#hm-files li a.filename::before{display:none!important}
+#hm-files li a.filename{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%232F6BFF' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3h7l5 5v13H7z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/g%3E%3C/svg%3E") left center/17px no-repeat;padding-left:24px!important}
+#hm-files li .attachment-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hm-files li .attachment-size{flex:none;color:#5E6472;font-weight:400;padding:0}
+#hm-files li a.dropdown{display:none}
+#hm-files li a.delete,#hm-files li a.cancelupload{order:2;position:relative;flex:none;display:block;width:26px;height:26px;margin-left:4px;padding:0;border-radius:6px;color:#5E6472;font-size:0;overflow:hidden}
+#hm-files li a.delete:hover,#hm-files li a.cancelupload:hover{background:#D9E3F7;color:#B3261E}
+#hm-files li.uploading{opacity:.75}
+
+/* a line for problems and questions, then the one row of buttons */
+#hm-note{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:6px 14px 0;padding:10px 14px;border-radius:10px;background:#FFF4DC;color:#5B4200;font:500 14px/1.4 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+#hm-note[hidden]{display:none}
+#hm-note span{flex:1;min-width:180px}
+#hm-note button{border:0;padding:4px 6px;border-radius:6px;background:transparent;color:#1F56E0;font:600 14px/1.2 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;cursor:pointer}
+#hm-note button:hover{background:rgba(47,107,255,.1)}
+#hm-note .hm-x{color:#5B4200;font-size:18px;padding:0 6px}
+#hm-bar{flex:none;position:relative;display:flex;align-items:center;gap:2px;padding:10px 14px 12px}
+#hm-send{height:38px;min-width:92px;margin-right:8px;padding:0 24px;border:0;border-radius:999px;background:#2F6BFF;color:#fff;font:600 15px/1 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;cursor:pointer}
+#hm-send:hover{background:#1F56E0;box-shadow:0 2px 8px rgba(47,107,255,.35)}
+#hm-send:disabled{background:#8FB0FF;box-shadow:none;cursor:default}
+.hm-i{width:36px;height:36px;flex:none;padding:0;border:0;border-radius:8px;background:transparent;color:#444B59;cursor:pointer}
+.hm-i::before{content:"";display:block;width:20px;height:20px;margin:8px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.hm-i:hover{background:#EDF2FC;color:#14171F}
+.hm-i[aria-pressed=true]{background:#DCE6FF;color:#1F56E0}
+.hm-i[aria-expanded=true]{background:#EDF2FC;color:#14171F}
+.hm-i-fmt{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16L12 4l6 12'/%3E%3Cpath d='M8.2 12h7.6'/%3E%3Cpath d='M5 20.5h14'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-file{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.6-8.6a3.4 3.4 0 014.8 4.8l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.7-7.7'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-link{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4.5 4.5 0 006.4 0l3-3A4.5 4.5 0 0013 4.600l-1 1'/%3E%3Cpath d='M14 10a4.500 4.500 0 00-6.400 0l-3 3a4.500 4.500 0 006.400 6.400l1-1'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-pic{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4z'/%3E%3Cpath d='M4 16l4.500-4.500 4 4 2.500-2.500 5 5'/%3E%3Cpath d='M15.500 9.200h.01'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-smile{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 100 18 9 9 0 000-18z'/%3E%3Cpath d='M8.500 14.500c1.800 2.300 5.200 2.300 7 0'/%3E%3Cpath d='M9 9.500h.01'/%3E%3Cpath d='M15 9.500h.01'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-dots{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5h.01'/%3E%3Cpath d='M12 12h.01'/%3E%3Cpath d='M12 19h.01'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-bin{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16'/%3E%3Cpath d='M9 7V4h6v3'/%3E%3Cpath d='M6 7l1 13h10l1-13'/%3E%3Cpath d='M10 11v5'/%3E%3Cpath d='M14 11v5'/%3E%3C/g%3E%3C/svg%3E")}
+.hm-i-bin:hover{background:#FDECEA;color:#B3261E}
+html.hm-plain-text .hm-i-fmt,html.hm-plain-text .hm-i-link,html.hm-plain-text .hm-i-pic,html.hm-plain-text .hm-i-smile{display:none}
+#hm-saved{flex:1;min-width:0;padding:0 8px;text-align:right;color:#5E6472;font:400 13px/1.3 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hm-pic{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#hm-more{position:absolute;right:56px;bottom:60px;z-index:30;width:300px;max-height:calc(100% - 80px);overflow-y:auto;padding:8px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px rgba(20,23,31,.08),0 12px 34px rgba(20,23,31,.24)}
+#hm-more[hidden]{display:none}
+.hm-mi{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:#1F2430;font:500 14.5px/1.2 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;text-align:left;cursor:pointer}
+.hm-mi:hover{background:#EEF3FF;color:#1F56E0}
+.hm-mh{display:block;margin:8px 12px 4px;padding-top:10px;border-top:1px solid #E9EDF4;color:#5E6472;font:600 13px/1.2 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+#hm-more #compose-options{padding:2px 12px 8px;background:transparent}
+#hm-more #compose-options .form-group{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;margin:0;padding:0}
+#hm-more #compose-options label{flex:1;max-width:none;width:auto;margin:0;padding:0;font:400 14px/1.3 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;color:#1F2430}
+#hm-more #compose-options .col-6{flex:none;max-width:none;width:auto;min-width:44px;padding:0;text-align:right}
+#hm-more #compose-options .form-check .form-check{position:static;display:flex;justify-content:flex-end}
+#hm-more #compose-options .custom-switch{min-height:0;padding:0}
+#hm-more #compose-options .custom-control-label{display:none!important}
+#hm-more #compose-options input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;z-index:1;width:38px;height:22px;margin:0;border:0;border-radius:999px;background:#C7CDD8;opacity:1!important;cursor:pointer;transition:background .15s}
+#hm-more #compose-options input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(20,23,31,.3);transition:transform .15s}
+#hm-more #compose-options input[type=checkbox]:checked{background:#2F6BFF}
+#hm-more #compose-options input[type=checkbox]:checked::before{transform:translateX(16px)}
+#hm-more #compose-options input[type=checkbox]:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+#hm-more #compose-options label{white-space:nowrap}
+#hm-more #compose-options .custom-select{width:126px;height:34px;padding:0 26px 0 10px;border-radius:8px;font-size:14px}
+.hm-replies ul{margin:0;padding:0;list-style:none}
+.hm-replies li a{display:block;padding:8px 12px;border-radius:8px;color:#1F2430;font:500 14.5px/1.3 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif;text-decoration:none}
+.hm-replies li a:hover{background:#EEF3FF;color:#1F56E0}
+#hm-emoji{position:absolute;left:150px;bottom:60px;z-index:30;display:grid;grid-template-columns:repeat(9,34px);gap:2px;max-height:216px;overflow-y:auto;padding:10px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px rgba(20,23,31,.08),0 12px 34px rgba(20,23,31,.24)}
+#hm-emoji[hidden]{display:none}
+#hm-emoji button{width:34px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;font-size:20px;line-height:34px;cursor:pointer}
+#hm-emoji button:hover,#hm-emoji button:focus-visible{background:#EEF3FF;outline:0}
+#hm-drop{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(238,243,255,.94);border:2px dashed #2F6BFF;border-radius:10px;color:#1F56E0;font:600 17px/1.3 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+#hm-drop.active,#hm-drop.hover{display:flex}
+#hm-drop span{pointer-events:none}
+
+/* writing on a page of its own: a card on a computer, the whole screen on a phone */
+html.hm-w:not(.hm-docked) #layout-content{height:auto!important;min-height:0;align-self:stretch}
+html.hm-w:not(.hm-docked):not(.layout-small):not(.layout-phone) #compose-content{inset:20px;max-width:980px;margin:0 auto;border-radius:14px;box-shadow:0 0 0 1px rgba(20,23,31,.07),0 6px 24px rgba(20,23,31,.08)}
+html.hm-w:not(.hm-docked):not(.layout-small):not(.layout-phone) #layout-content{background:#F6F8FC!important}
+html.hm-w.layout-phone:not(.hm-docked) #hm-bar,html.hm-w.layout-small:not(.hm-docked) #hm-bar{order:-1;border-bottom:1px solid #E9EDF4;padding:8px 10px}
+html.hm-w.layout-phone:not(.hm-docked) #hm-note,html.hm-w.layout-small:not(.hm-docked) #hm-note{order:-1;margin-top:8px}
+html.hm-w.layout-phone:not(.hm-docked) #hm-more,html.hm-w.layout-small:not(.hm-docked) #hm-more{top:58px;bottom:auto;right:10px;max-height:calc(100% - 70px)}
+html.hm-w.layout-phone .hm-i-link,html.hm-w.layout-phone .hm-i-smile,html.hm-w.layout-phone #hm-saved{display:none}
+html.hm-w.layout-phone .hm-i-fmt{margin-left:auto}
+html.hm-w.layout-phone:not(.hm-docked) #hm-emoji,html.hm-w.layout-small:not(.hm-docked) #hm-emoji{top:58px;bottom:auto;left:10px}
+
+/* small fixes on a phone: whole dates, and the write button in our blue */
+html.hm-s .messagelist td.subject .date{width:auto!important;min-width:70px;max-width:none!important;overflow:visible!important;text-align:right}
+html.hm-s .messagelist td.subject{padding-right:26px!important}
+html.hm-s .messagelist td.flags{width:22px;background:transparent!important}
+body:not(.task-login) .floating-action-buttons a.button{background:#2F6BFF!important;color:#fff}
+
+/* nothing open yet */
+body.task-mail.action-none #layout-content{position:relative}
+#hm-empty{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;color:#5E6472;font:400 14.5px/1.4 "Segoe UI",Roboto,system-ui,-apple-system,sans-serif}
+#hm-empty[hidden]{display:none}
+#hm-empty i{width:56px;height:56px;margin-bottom:10px;border-radius:16px;background:#EDF2FC url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%232F6BFF' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16v12H4z'/%3E%3Cpath d='M4 7l8 6 8-6'/%3E%3C/g%3E%3C/svg%3E") center/28px no-repeat}
+#hm-empty b{color:#1F2430;font-weight:600;font-size:16px}
+body.iframe #message-header .header-links a.headers{display:none}
+@media (prefers-reduced-motion:reduce){.hm-wait i{animation:none}}
+/* <<< writing */
