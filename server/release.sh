@@ -69,17 +69,21 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 python3 "$SRC/server/build_public.py" "$SRC/index.html" "$TMP/index.html" "$API" >/dev/null && fine "the public page builds"
 
 say "Web server settings"
-cp -a "$NGX/sites-available" "$TMP/sites"
+mkdir -p "$TMP/sites"
+for n in synapvex hostral-site; do          # the files really in use, wherever they are kept
+  f="$(readlink -f "$NGX/sites-enabled/$n" 2>/dev/null || true)"
+  [ -f "$f" ] && cp -a "$f" "$TMP/sites/$n" && echo "$f" > "$TMP/sites/$n.where"
+done
 cat > "$NGX/conf.d/hostral-keep.conf" <<'KEEPEOF'
 map $arg_v $hostral_keep {
     ""      "public, max-age=3600";
     default "public, max-age=2592000, immutable";
 }
 KEEPEOF
-python3 - "$NGX/sites-available" <<'PY'
+python3 - "$NGX/sites-enabled" <<'PY'
 import pathlib, sys
 folder = pathlib.Path(sys.argv[1])
-api, site = folder / "synapvex", folder / "hostral-site"
+api, site = (folder / "synapvex").resolve(), (folder / "hostral-site").resolve()
 if api.exists():
     s = api.read_text()
     if "client_max_body_size 64m" not in s and "client_max_body_size 1m;" in s:
@@ -101,7 +105,8 @@ if nginx -t >"$TMP/nginx.txt" 2>&1; then
   systemctl reload nginx && fine "accepted"
 else
   bad "nginx did not accept the settings, so they are as they were:"; cat "$TMP/nginx.txt"
-  cp -a "$TMP/sites/." "$NGX/sites-available/"; rm -f "$NGX/conf.d/hostral-keep.conf"
+  for w in "$TMP"/sites/*.where; do [ -f "$w" ] && cp -a "${w%.where}" "$(cat "$w")"; done
+  rm -f "$NGX/conf.d/hostral-keep.conf"
 fi
 
 say "Putting the new version in"
