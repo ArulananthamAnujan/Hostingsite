@@ -39,9 +39,48 @@
 
   function start() {
     var task = rc.env.task, layout = document.getElementById('layout');
-    if (!layout || !task || task === 'login' || task === 'logout' || rc.env.framed) return;
+    if (task === 'login' || task === 'logout') { signin(); return; }
+    if (!layout || !task || rc.env.framed) return;
     account(layout);
     if (task === 'mail' && !rc.env.action) mailbox(layout);
+  }
+
+  /* ---- sign-in page: show password, forgot password, where to get a mailbox ---- */
+  function signin() {
+    var form = document.getElementById('login-form'), pw = document.getElementById('rcmloginpwd');
+    if (!form || !pw || document.getElementById('hm-forgot')) return;
+    var user = document.getElementById('rcmloginuser');
+    if (user) {
+      user.setAttribute('type', 'email');
+      user.setAttribute('autocomplete', 'username');
+      user.setAttribute('placeholder', 'Email address');
+      user.setAttribute('inputmode', 'email');
+    }
+    pw.setAttribute('autocomplete', 'current-password');
+    pw.setAttribute('placeholder', 'Password');
+    var eye = el('button', { type: 'button', id: 'hm-eye', 'aria-pressed': 'false' }, 'Show');
+    eye.addEventListener('click', function () {
+      var on = pw.type === 'password';
+      pw.type = on ? 'text' : 'password';
+      eye.textContent = on ? 'Hide' : 'Show';
+      eye.setAttribute('aria-pressed', String(on));
+      pw.focus();
+    });
+    pw.parentNode.classList.add('hm-pwrow');
+    pw.parentNode.appendChild(eye);
+    var buttons = form.querySelector('.formbuttons');
+    var forgot = el('a', { id: 'hm-forgot', href: '/forgot' }, 'Forgot password?');
+    if (buttons) buttons.insertBefore(forgot, buttons.firstChild); else form.appendChild(forgot);
+    var foot = el('p', { id: 'hm-foot' });
+    var a = el('span'), b = el('span');
+    a.appendChild(document.createTextNode('No mailbox yet? '));
+    a.appendChild(el('a', { href: 'https://hostral.com.au/#/email' }, 'See email plans'));
+    b.appendChild(document.createTextNode('Stuck? '));
+    b.appendChild(el('a', { href: 'mailto:support@hostral.com.au' }, 'support@hostral.com.au'));
+    foot.appendChild(a);
+    foot.appendChild(b);
+    form.parentNode.insertBefore(foot, form.nextSibling);
+    root.classList.add('hm-login');
   }
 
   /* ---- who is signed in, with Settings and Sign out ---- */

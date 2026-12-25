@@ -863,6 +863,27 @@ def account_password():
     return jsonify(ok=True), 200
 
 
+@app.post("/webmail/password/<key>")
+def webmail_password(key: str):
+    """Called by Hostral Mail's own password page, never by a browser. The key
+    in the path is shared only with the webmail; the current password, checked
+    against the mail platform, is what proves the mailbox is theirs."""
+    import mailpw
+    want = os.environ.get("HOSTRAL_WEBMAIL_KEY", "")
+    if len(want) < 24 or not hmac.compare_digest(key.encode(), want.encode()):
+        return Response("not found", 404, mimetype="text/plain")
+    user = (request.form.get("user") or "").strip().lower()
+    if _rate_limited("mailpw:" + user, limit=6, window=900) or _rate_limited("mailpw-all", limit=120, window=900):
+        return Response("too many attempts; try again in 15 minutes", 429, mimetype="text/plain")
+    try:
+        mailpw.change(user, request.form.get("curpass"), request.form.get("newpass"), Synergy.from_env)
+    except mailpw.MailPwError as e:
+        return Response(str(e), 400, mimetype="text/plain")
+    except SynergyError:
+        return Response("The password could not be changed just now.", 502, mimetype="text/plain")
+    return Response("ok", 200, mimetype="text/plain")
+
+
 @app.post("/account/request")
 def account_request():
     try:

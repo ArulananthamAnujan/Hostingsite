@@ -24,6 +24,24 @@ body.task-login #login-footer{position:absolute;left:40px;bottom:40px;margin:0;f
 body.task-login #login-footer a{color:#2F6BFF;font-weight:600}
 @media (max-width:480px){body.task-login #login-form{padding:108px 24px 26px;border-radius:20px}body.task-login #login-form::before,body.task-login #login-form::after{left:24px}body.task-login #login-footer{left:24px;bottom:36px}}
 
+/* sign-in: dead centre of the window, whatever its size */
+body.task-login,body.task-login #layout{min-height:100vh;height:auto}
+body.task-login #layout{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0;padding:0}
+body.task-login #layout-content{flex:0 1 auto!important;width:100%;max-width:none;margin:0 auto;min-height:100vh;box-sizing:border-box}
+body.task-login #layout-menu,body.task-login #layout-sidebar,body.task-login #layout-list{display:none!important}
+body.task-login #login-form{margin:0 auto!important;float:none;top:auto!important;bottom:auto!important;transform:none!important}
+html.hm-login body.task-login #login-footer{display:none}
+html.hm-login body.task-login #login-form .formbuttons{justify-content:space-between;align-items:center}
+#hm-forgot{color:#2F6BFF;font-weight:600;font-size:14.5px;text-decoration:none}
+#hm-forgot:hover,#hm-foot a:hover{text-decoration:underline}
+.hm-pwrow{position:relative}
+#hm-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#2F6BFF;font:600 13.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;cursor:pointer;z-index:4}
+#hm-eye:hover{background:#EEF3FF}
+#hm-eye:focus-visible,#hm-forgot:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+html.hm-login body.task-login #rcmloginpwd{padding-right:70px}
+#hm-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 20px;width:min(450px,94vw);margin:18px auto 0;padding:0 8px;box-sizing:border-box;font-size:13.5px;color:#5E6472}
+#hm-foot a{color:#1F56E0;font-weight:600;text-decoration:none}
+
 /* ---------- inside the mailbox ----------
    Layout borrowed from the mail programs people already know: a brand bar
    across the top, folders with their counts on the left, a dense list in the

@@ -19,7 +19,7 @@ cat > "$DIR/config/hostral.inc.php" <<'PHP'
 $config['product_name'] = 'Hostral Mail';
 $config['skin_logo'] = 'https://hostral.com.au/vendor/hostral-mail-logo-dark.svg';
 $config['display_product_info'] = 0;
-$config['support_url'] = 'https://hostral.com.au/#/support';
+$config['support_url'] = 'mailto:support@hostral.com.au';
 $config['username_domain'] = '';
 $config['login_username_filter'] = 'email';
 $config['session_lifetime'] = 60;
@@ -33,7 +33,26 @@ $config['message_sort_col'] = 'date';
 $config['message_sort_order'] = 'DESC';
 $config['archive_mbox'] = 'Archive';
 $config['create_default_folders'] = true;
+$config['password_minimum_length'] = 10;
+$config['password_confirm_current'] = true;
+$config['password_driver'] = 'httpapi';
+$config['password_httpapi_method'] = 'POST';
+$config['password_httpapi_var_user'] = 'user';
+$config['password_httpapi_var_curpass'] = 'curpass';
+$config['password_httpapi_var_newpass'] = 'newpass';
+$config['password_httpapi_expect'] = '/^ok$/';
 PHP
+
+# Changing a password inside the webmail goes through Hostral's own service.
+# The two share a key that is made here, kept in root-only files and never shown.
+if ! grep -q '^HOSTRAL_WEBMAIL_KEY=' /etc/hostral.env; then
+  echo "HOSTRAL_WEBMAIL_KEY=$(openssl rand -hex 24)" >> /etc/hostral.env
+  systemctl restart hostral
+fi
+( umask 077
+  printf "<?php\n\$config['password_httpapi_url'] = 'https://api.hostral.com.au/webmail/password/%s';\n" \
+    "$(grep '^HOSTRAL_WEBMAIL_KEY=' /etc/hostral.env | tail -1 | cut -d= -f2)" > "$DIR/config/hostral-password.inc.php" )
+chown 33:33 "$DIR/config/hostral-password.inc.php"   # the web server user inside the container
 
 docker rm -f hostral-webmail >/dev/null 2>&1 || true
 docker run -d --name hostral-webmail --restart unless-stopped \
@@ -44,7 +63,7 @@ docker run -d --name hostral-webmail --restart unless-stopped \
   -e ROUNDCUBEMAIL_SMTP_PORT=465 \
   -e ROUNDCUBEMAIL_DB_TYPE=sqlite \
   -e ROUNDCUBEMAIL_SKIN=elastic \
-  -e ROUNDCUBEMAIL_PLUGINS=archive,markasjunk \
+  -e ROUNDCUBEMAIL_PLUGINS=archive,markasjunk,password \
   -e ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=20M \
   -v "$DIR/config:/var/roundcube/config" \
   -v "$DIR/db:/var/roundcube/db" \
@@ -55,6 +74,10 @@ server {
     listen 80;
     server_name $HOST;
     client_max_body_size 25m;
+    location = /forgot {
+        default_type text/html;
+        alias /var/www/hostral/vendor/mail-forgot.html;
+    }
     location / {
         proxy_pass http://127.0.0.1:8090;
         proxy_set_header Host \$host;
@@ -65,7 +88,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=3"><script src="https://hostral.com.au/vendor/webmail.js?v=3" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=4"><script src="https://hostral.com.au/vendor/webmail.js?v=4" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }
