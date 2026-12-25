@@ -1264,7 +1264,8 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
       <div><h4>Products</h4><ul>
         <li><button onclick="go('site','plans')">Managed hosting</button></li>
         <li><button onclick="go('site','domains')">Domain names</button></li>
-        <li><button onclick="go('site','storage')">Hostral Drive</button></li></ul></div>
+        <li><button onclick="go('site','storage')">Hostral Drive</button></li>
+        <li><button onclick="window.open('https://webmail.hostral.com.au','_blank','noopener')">Webmail sign-in</button></li></ul></div>
       <div><h4>Company</h4><ul>
         <li><button onclick="openDrawer('contact')">Contact</button></li>
         <li><button onclick="go('site','faq')">Support</button></li>
@@ -2516,7 +2517,7 @@ function managePage(o,l){
   if (s.manage==="hosting"){ hostPage(o,l,s,head); return; }
   $("ds_b").innerHTML=head
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
-    + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://ax.email\">Open webmail</a></section>":"")
+    + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://webmail.hostral.com.au\">Open Hostral Mail</a></section>":"")
     + "<section class=\"pn\"><h3>Password</h3><p class=\"muted\">Lost the password for "+esc(s.domain||"this service")+"? Set a new one. The old one stops working straight away.</p><div id=\"mg_pw\"></div><button class=\"btn btn-o\" id=\"mg_pb\" data-act=\"mgpw\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Set a new password</button></section>"
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Backups</h3><p class=\"muted\" style=\"margin:6px 0 0\">Your hosting is backed up every hour. To bring back a file, a database or a mailbox, open the control panel and use its backup tool.</p></div><button class=\"btn btn-o\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Website builder</h3><p class=\"muted\" style=\"margin:6px 0 0\">Design your home page by dragging sections into place, then publish it to "+esc(s.domain)+". No code needed.</p></div><a class=\"btn btn-p\" href=\"#/account/builder/"+esc(o)+"/"+esc(l)+"\">Open the builder</a></section>":"")

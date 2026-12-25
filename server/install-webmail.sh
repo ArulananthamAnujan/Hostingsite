@@ -57,6 +57,12 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 120s;
+        # Hostral's look and wording on the sign-in page.
+        proxy_set_header Accept-Encoding "";
+        sub_filter_once off;
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css"></head>';
+        sub_filter 'placeholder="Username"' 'placeholder="Email address"';
+        sub_filter '>Login<' '>Sign in<';
     }
 }
 NGINX

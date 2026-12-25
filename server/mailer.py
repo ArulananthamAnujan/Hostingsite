@@ -51,7 +51,9 @@ def send(to: str, subject: str, body: str, reply_to: str | None = None) -> None:
     msg = EmailMessage()
     msg["From"] = f"Hostral <{cfg['sender']}>"
     msg["To"] = to
-    msg["Reply-To"] = reply_to or cfg["sender"]
+    # Our emails invite a reply, so a reply must reach a mailbox someone reads,
+    # not the sending address.
+    msg["Reply-To"] = reply_to or os.environ.get("HOSTRAL_REPLY_TO", "support@hostral.com.au")
     msg["Subject"] = subject
     msg.set_content(body)
     try:
@@ -103,8 +105,8 @@ def mailbox_welcome(to: str, business: str, address: str, password: str, server:
          "\n".join([
              f"Hello {business},", "", f"Your mailbox {address} is ready.", "",
              "Read your mail in a browser:",
-             f"  https://{server}", f"  Email address: {address}", f"  Password:      {password}", "",
-             "Please change this password the first time you sign in.", "",
+             "  https://webmail.hostral.com.au", f"  Email address: {address}", f"  Password:      {password}", "",
+             "You can set a new password at any time from your Hostral account, under Services.", "",
              "Set it up in Outlook, Apple Mail or your phone with:",
              f"  Incoming (IMAP): {server}, port 993, SSL",
              f"  Outgoing (SMTP): {server}, port 465, SSL",
