@@ -476,7 +476,7 @@ body.inapp{overflow:hidden}
 .pn.row > div{flex:1;min-width:240px}
 .pn.alert{background:#FFF6F5;border-color:#F6CFCD;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14.5px}
 .pn.empty{text-align:center;padding:56px 26px}
-.pn.empty p{max-width:460px;margin:10px auto 22px}
+.pn.empty p,.pn.empty > p.muted{max-width:460px;margin:10px auto 22px}
 .pn h3{margin-bottom:4px}
 .pn > p.muted{font-size:14.5px;margin:4px 0 18px}
 .pn-h{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
@@ -593,6 +593,30 @@ body:not(.public) #sec-more{display:none}
 .addg svg{width:26px;height:26px;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
 .addg b{font-size:16px}.addg em{font-style:normal;font-weight:600;font-size:13.5px;color:var(--blue-dk)}
 .addg span{margin-top:4px}
+.ds-add{display:block;text-align:center;margin:0 6px 16px;padding:10px 12px;font-size:14.5px}
+.otabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.otabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font:600 14px var(--b);color:var(--muted);cursor:pointer}
+.otabs button.on{background:var(--text);border-color:var(--text);color:#fff}
+.ord-l{max-width:70ch;margin:0 0 16px;font-size:15px}
+.ocg{display:grid;gap:14px}.ocg.c4{grid-template-columns:repeat(4,1fr)}.ocg.c3{grid-template-columns:repeat(3,1fr)}.ocg.c2{grid-template-columns:repeat(2,1fr)}
+.oc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:6px;position:relative}
+.oc.pop{border-color:var(--blue);box-shadow:0 10px 30px rgba(47,107,255,.10)}
+.oc .tag{align-self:flex-start;margin-bottom:4px}
+.oc b{font:700 18px var(--h);letter-spacing:-.02em}
+.oc-p{font:800 26px var(--h);letter-spacing:-.03em}.oc-p span{font:400 14px var(--b);color:var(--muted);letter-spacing:0}
+.oc ul{list-style:none;padding:0;margin:8px 0 16px;flex:1;color:var(--muted);font-size:14.5px;line-height:1.5}.oc li{padding:3px 0}
+.oc .btn{width:100%}
+.app .dres{margin-top:14px}
+@media (max-width:1100px){.ocg.c4{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.ds-add{display:none}.ocg.c4,.ocg.c3,.ocg.c2{grid-template-columns:1fr}.otabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.otabs button{white-space:nowrap}}
+.dns-h{font:600 15px var(--b);margin:22px 0 10px}
+.dnsadd{display:grid;grid-template-columns:120px 1fr 1.6fr 110px auto;gap:12px;align-items:end}
+.dnsadd .f{margin:0;min-width:0}
+.dnsadd input,.dnsadd select,.add input,.add select{height:48px}
+.dnsadd .btn,.add .btn{height:48px;padding-top:0;padding-bottom:0;white-space:nowrap}
+.dnsadd [hidden]{display:none}
+.oc.pop .tag{position:absolute;top:-11px;left:20px;margin:0}
+@media (max-width:900px){.dnsadd{grid-template-columns:1fr 1fr}.dnsadd .btn{grid-column:1/-1}}
 .cols{margin-bottom:18px}
 @media (max-width:900px){
   .more3{grid-template-columns:1fr}.addg{grid-template-columns:1fr 1fr}
@@ -1328,14 +1352,14 @@ function domainRow(full,t,state){
   return "<div class=\"drow\"><span class=\"dn\">"+esc(full)+"</span>"+right+"</div>";
 }
 var domSeq=0;
-function searchDomain(){
-  var q=($("dq").value||"").toLowerCase().replace(/[^a-z0-9-]/g,"").replace(/^-+|-+$/g,"");
-  if (!q){ $("dres").innerHTML=""; return; }
+function searchDomain(inId,outId){ inId=inId||"dq"; outId=outId||"dres";
+  var q=($(inId).value||"").toLowerCase().replace(/[^a-z0-9-]/g,"").replace(/^-+|-+$/g,"");
+  if (!q){ $(outId).innerHTML=""; return; }
   if (BACKEND){
     /* Live answer from the registry. Nothing is shown as available on a guess. */
     var seq=++domSeq;
-    $("dres").innerHTML = TLDS.map(function(t){ return domainRow(q+t.tld,t,"wait"); }).join("");
-    var by={}, draw=function(done){ if (seq!==domSeq) return; $("dres").innerHTML = TLDS.map(function(t){ var a=by[t.tld]; return domainRow(q+t.tld,t,(a===true||a===false)?a:(done||t.tld in by?"err":"wait")); }).join(""); };
+    $(outId).innerHTML = TLDS.map(function(t){ return domainRow(q+t.tld,t,"wait"); }).join("");
+    var by={}, draw=function(done){ if (seq!==domSeq) return; $(outId).innerHTML = TLDS.map(function(t){ var a=by[t.tld]; return domainRow(q+t.tld,t,(a===true||a===false)?a:(done||t.tld in by?"err":"wait")); }).join(""); };
     var take=function(line){ try{ var r=JSON.parse(line); if (r && r.tld) by[r.tld]=r.available; }catch(e){} };
     fetch(BACKEND+"/domains/check?stream=1&name="+encodeURIComponent(q)).then(function(r){
       if (!r.ok || !r.body || !r.body.getReader) return r.json().then(function(d){ (d.results||[]).forEach(function(x){ by[x.tld]=x.available; }); draw(true); });
@@ -1350,7 +1374,7 @@ function searchDomain(){
     return;
   }
   var owned={}; DATA.services.forEach(function(s){ if (s.type==="domain") owned[String(s.name).toLowerCase()]=true; });
-  $("dres").innerHTML = TLDS.map(function(t){
+  $(outId).innerHTML = TLDS.map(function(t){
     var full=q+t.tld, taken=(TAKEN.indexOf(q)>-1 && t.tld!==".org.au") || owned[full];
     return domainRow(full,t,!taken);
   }).join("");
@@ -1371,10 +1395,10 @@ document.addEventListener("keydown", function(e){ if (e.key==="Escape") closeDra
 
 function orderHosting(id){ var p=plan(id); openDrawer("order",{lines:[{desc:p.name+" hosting", amount:planPrice(p), type:"hosting", planId:p.id, name:p.name, cycle:ses.annual?"annual":"monthly", annualTotal:p.price*10}]}); }
 function orderDomain(n,pr,au){ openDrawer("order",{lines:[{desc:n+" registration, 1 year", amount:pr, type:"domain", name:n, cycle:"annual", au:au}]}); }
-function orderTransfer(){
-  var n=val("tr_name").toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/.*$/,"");
+function orderTransfer(inId,msgId){ inId=inId||"tr_name"; msgId=msgId||"tr_n";
+  var n=val(inId).toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/.*$/,"");
   var t=TLDS.filter(function(x){ return n.length>x.tld.length && n.slice(-x.tld.length)===x.tld; }).sort(function(a,b){ return b.tld.length-a.tld.length; })[0];
-  if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(n) || !t){ msg("tr_n","Enter the full domain name, such as yourbusiness.com.au. We transfer "+TLDS.map(function(x){ return x.tld; }).join(", ")+".",true); return; }
+  if (!/^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$/.test(n) || !t){ msg(msgId,"Enter the full domain name, such as yourbusiness.com.au. We transfer "+TLDS.map(function(x){ return x.tld; }).join(", ")+".",true); return; }
   openDrawer("order",{lines:[{desc:n+" transfer, adds 1 year", amount:t.price, type:"transfer", name:n, cycle:"annual"}]});
 }
 function orderProduct(id){ var p=byId(DATA.products,id); if(!p) return; openDrawer("order",{lines:[{desc:p.name+", "+gbs(p.gb), amount:num(p.price), type:"storage", gb:num(p.gb), tier:p.name}]}); }
@@ -1461,7 +1485,7 @@ function sendContact(){
     body:JSON.stringify({name:n,business:val("c_biz"),email:em,phone:ph,message:val("c_msg")})})
     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
     .then(function(x){
-      if (x.ok){ closeDrawer(); toast("Thanks, your message is with us. We reply the same business day."); }
+      if (x.ok){ closeDrawer(); toast("Thanks, your message is with us. A person will reply by email."); }
       else { toast(x.j&&x.j.error?x.j.error:"That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } }
     }).catch(function(){ toast("That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } });
 }
@@ -1590,7 +1614,7 @@ function route(){
   var p=h.slice(2).split("/");
   if (p[0]!=="account" || p[1]!=="builder") bdClose();
   if (p[0]==="account" && p[1]==="builder"){ if (!ACCT.token){ location.replace("#/signin"); return; } builderPage(p[2],p[3]); }
-  else if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } APP.manage=(p[1]==="manage")?[p[2],p[3]]:null; dash(p[1]==="manage"?"services":(p[1]||"overview")); }
+  else if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } APP.manage=(p[1]==="manage")?[p[2],p[3]]:null; if (p[1]==="order") APP.order=p[2]||APP.order||"hosting"; dash(p[1]==="manage"?"services":(p[1]||"overview")); }
   else if (p[0]==="signin"||p[0]==="signup"||p[0]==="forgot"){ if (ACCT.token){ location.replace("#/account"); return; } ({signin:acctIn,signup:acctUp,forgot:acctForgot})[p[0]](); }
   else if (p[0]==="checkout"){
     if (!cart || cart.kind!=="order"){ try{ var c=JSON.parse(sessionStorage.getItem("hostral_cart")||"null"); if (c&&c.lines&&c.lines.length) cart={kind:"order",payload:c}; }catch(e){} }
@@ -1807,7 +1831,7 @@ function servicePage(k){
   var more=document.createElement("div"); more.id="svc-more";
   more.innerHTML=(S.how.length?"<section class=\"svc-sec\"><div class=\"wrap\"><h2>How it works</h2><ol class=\"svc-how\">"+S.how.map(function(x){ return "<li><b>"+x[0]+"</b><span>"+x[1]+"</span></li>"; }).join("")+"</ol></div></section>":"")
     + (S.faq.length?"<section class=\"svc-sec alt\"><div class=\"wrap\"><h2>Questions about "+S.t.toLowerCase()+"</h2><div class=\"svc-faq\">"+S.faq.map(function(x){ return "<details><summary>"+x[0]+"</summary><p>"+x[1]+"</p></details>"; }).join("")+"</div></div></section>":"")
-    + "<section class=\"svc-sec\"><div class=\"wrap\"><div class=\"svc-ask\"><div><h2>Not sure which to pick?</h2><p>Tell us what you run today and we will suggest the right fit. A person replies the same business day.</p></div><div><button class=\"btn btn-p\" onclick=\"openDrawer('contact')\">Ask us a question</button>"+(k==="support"?"<button class=\"btn btn-o\" style=\"margin-left:8px\" onclick=\"openAccount()\">Go to my account</button>":"")+"</div></div></div></section>";
+    + "<section class=\"svc-sec\"><div class=\"wrap\"><div class=\"svc-ask\"><div><h2>Not sure which to pick?</h2><p>Tell us what you run today and we will suggest the right fit. A person replies by email, or you can use the chat for an answer straight away.</p></div><div><button class=\"btn btn-p\" onclick=\"openDrawer('contact')\">Ask us a question</button>"+(k==="support"?"<button class=\"btn btn-o\" style=\"margin-left:8px\" onclick=\"openAccount()\">Go to my account</button>":"")+"</div></div></div></section>";
   if (k==="domains") more.innerHTML="<section class=\"svc-sec alt\"><div class=\"wrap\"><div class=\"svc-ask\"><div><h2>Already own a domain?</h2><p>Move it to Hostral and manage it alongside everything else. A year is added to its registration, and your website and email keep working during the move.</p></div><div class=\"trbox\"><input id=\"tr_name\" type=\"text\" placeholder=\"yourbusiness.com.au\" aria-label=\"Domain to transfer\" onkeydown=\"if(event.key==='Enter')orderTransfer()\"><button class=\"btn btn-p\" onclick=\"orderTransfer()\">Transfer it</button><div id=\"tr_n\" role=\"status\"></div></div></div></div></section>"+more.innerHTML;
   sec.parentNode.insertBefore(more,sec.nextSibling);
   Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.toggle("on",(b.getAttribute("onclick")||"").indexOf("'"+S.sec+"'")>0); });
@@ -1893,16 +1917,16 @@ function checkoutPay(){
 
 /* ------------------------------------------------------------ the dashboard */
 function dash(page){
-  if (!NAV.some(function(n){ return n[0]===page; })) page="overview";
+  if (page!=="order" && !NAV.some(function(n){ return n[0]===page; })) page="overview";
   APP.page=page; APP.confirm=null;
   if (!$("ds_b")){
-    appShow("<div class=\"ds\"><aside class=\"ds-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><nav class=\"ds-nav\" aria-label=\"Account\">"
+    appShow("<div class=\"ds\"><aside class=\"ds-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><a class=\"btn btn-p ds-add\" href=\"#/account/order\">Add a service</a><nav class=\"ds-nav\" aria-label=\"Account\">"
       + NAV.map(function(n){ return "<a href=\"#/account/"+n[0]+"\" data-p=\""+n[0]+"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+n[2]+"\"/></svg><span data-s=\""+({overview:"Home",services:"Services",drive:"Drive",billing:"Billing",support:"Help",settings:"Account"}[n[0]]||n[1])+"\">"+n[1]+"</span></a>"; }).join("")
       + "</nav><div class=\"ds-user\"><div class=\"ds-name\" id=\"ds_name\"></div><div class=\"ds-mail\" id=\"ds_mail\"></div>"
       + "<button data-act=\"home\">Back to website</button><button data-act=\"signout\">Sign out</button></div></aside>"
       + "<div class=\"ds-main\"><header class=\"ds-top\"><h1 id=\"ds_t\"></h1><div id=\"ds_a\" class=\"ds-acts\"></div></header><div id=\"ds_n\" role=\"status\"></div><div class=\"ds-body\" id=\"ds_b\"></div></div></div>");
   }
-  var label=NAV.filter(function(n){ return n[0]===page; })[0][1];
+  var label=page==="order"?"Add a service":NAV.filter(function(n){ return n[0]===page; })[0][1];
   Array.prototype.forEach.call($("app").querySelectorAll(".ds-nav a"),function(a){ var on=a.getAttribute("data-p")===page; a.classList.toggle("on",on); if (on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   $("ds_t").textContent=label; $("ds_a").innerHTML=""; $("ds_n").innerHTML=""; $("app").scrollTop=0;
   if (!ACCT.data){ $("ds_b").innerHTML="<p class=\"muted\">Loading your account\u2026</p>"; acctLoad(); return; }
@@ -1935,7 +1959,24 @@ function svcCard(s,i){
 }
 function emptyState(title,text,btn,sec){ return "<div class=\"pn empty\"><h3>"+title+"</h3><p class=\"muted\">"+text+"</p><button class=\"btn btn-p\" data-act=\"shop\" data-s=\""+sec+"\">"+btn+"</button></div>"; }
 
+var ORD=[["hosting","Web hosting"],["domains","Domain name"],["email","Business email"],["drive","Hostral Drive"],["ssl","SSL certificate"],["servers","Virtual server"]];
+function ordCard(title,price,per,lines,btn,onclick,pop){ return "<div class=\"oc"+(pop?" pop":"")+"\">"+(pop?"<span class=\"tag ok\">Most popular</span>":"")+"<b>"+esc(title)+"</b><div class=\"oc-p\">"+price+"<span> "+per+"</span></div><ul>"+lines.map(function(x){ return "<li>"+esc(x)+"</li>"; }).join("")+"</ul><button class=\"btn "+(pop?"btn-p":"btn-o")+"\" onclick=\""+onclick+"\">"+esc(btn)+"</button></div>"; }
 var PAGES={
+  order:function(){
+    var k=ORD.some(function(o){ return o[0]===APP.order; })?APP.order:"hosting", h="";
+    $("ds_t").textContent="Add a service"; $("ds_a").innerHTML="";
+    h+="<div class=\"otabs\" role=\"tablist\">"+ORD.map(function(o){ return "<button role=\"tab\" class=\""+(o[0]===k?"on":"")+"\" data-act=\"ordtab\" data-k=\""+o[0]+"\">"+o[1]+"</button>"; }).join("")+"</div>";
+    if (k==="hosting") h+="<p class=\"muted ord-l\">Your website on Australian servers. Every plan has free SSL, hourly backups, unlimited mailboxes and the website builder.</p><div class=\"ocg c4\">"+PLANS.map(function(p){ return ordCard(p.name,moneyX(planPrice(p)),"a month",[(p.sites===1?"1 website":p.sites+" websites"),p.disk+" GB storage",p.ram+" GB memory"],"Choose "+p.name,"orderHosting('"+p.id+"')",p.popular); }).join("")+"</div>";
+    if (k==="domains") h+="<section class=\"pn\"><h3>Register a new name</h3><p class=\"muted\">Type the name you want. We check it with the registry as you search.</p><div class=\"add\" style=\"margin-top:0\">"+fld("od_q","Name","text","yourbusiness")+"<button class=\"btn btn-p\" data-act=\"ordsearch\">Search</button></div><div id=\"od_res\" class=\"dres\"></div></section>"
+      + "<section class=\"pn\"><h3>Move a domain you already own</h3><p class=\"muted\">A year is added to its registration. You need it unlocked, and its transfer code from your current provider.</p><div class=\"add\" style=\"margin-top:0\">"+fld("od_tr","Domain name","text","yourbusiness.com.au")+"<button class=\"btn btn-o\" data-act=\"ordtransfer\">Start transfer</button></div><div id=\"od_trn\" role=\"status\"></div></section>";
+    if (k==="email") h+="<p class=\"muted ord-l\">A mailbox at your own domain, with spam and virus filtering. You only need a domain name. Hosting plans already include mailboxes.</p><div class=\"ocg c3\">"+EMAIL.map(function(p){ return ordCard(p.name,money(p.price),"a month",[p.desc],"Order","orderCatalogue('"+p.id+"')"); }).join("")+"</div>";
+    if (k==="drive") h+="<p class=\"muted ord-l\">One shared space for your business files. You pay for the space and add as many of your people as you like.</p><div class=\"ocg c3\">"+DATA.products.slice().sort(function(a,b){ return num(a.gb)-num(b.gb); }).map(function(p){ return ordCard(p.name,money(p.price),"a month",[gbs(p.gb)+" shared by your team","A login for every staff member"],"Order","orderProduct('"+esc(p.id)+"')"); }).join("")+"</div>";
+    if (k==="ssl") h+="<p class=\"muted ord-l\">Hosting plans already include a free certificate. These are for a commercial certificate, or one certificate across several domains.</p><div class=\"ocg c3\">"+SSL.map(function(p){ return ordCard(p.name,money(p.price),"a year",[p.desc],"Order","orderCatalogue('"+p.id+"')"); }).join("")+"</div>";
+    if (k==="servers") h+="<p class=\"muted ord-l\">A server of your own, for software that will not run on ordinary hosting. Set up by our team within one business day.</p><div class=\"ocg c2\">"+VPS.map(function(p){ return ordCard(p.name,money(p.price),"a month",[p.specs,p.desc],"Order","orderCatalogue('"+p.id+"')"); }).join("")+"</div>";
+    h+="<p class=\"ov-more\">Not sure which to choose? Use the chat button and ask a person.</p>";
+    $("ds_b").innerHTML=h;
+    if (k==="domains" && $("od_q")) $("od_q").addEventListener("keydown",function(e){ if (e.key==="Enter") searchDomain("od_q","od_res"); });
+  },
   overview:function(){
     var sv=svcs(), live=sv.filter(function(s){ return svcKind(s)!=="bad"; }), bad=sv.filter(function(s){ return /Suspended/.test(s.status); });
     var sum=function(r){ return live.filter(function(s){ return s.renews===r||s.renews===r+"ly"; }).reduce(function(a,s){ return a+num(s.price); },0); };
@@ -1949,8 +1990,8 @@ var PAGES={
          ["domains","Domain name","from $24.95 a year","Register a new name, or move one you already own","M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"],
          ["email","Business email","from $4 a month","A mailbox at your own domain","M4 6h16v12H4zM4 7l8 6 8-6"],
          ["storage","Hostral Drive","from $9 a month","Shared file storage, with a login for each of your people","M3 7h7l2 2h9v10H3z"]]
-        .map(function(x){ return "<a href=\"#/"+x[0]+"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+x[4]+"\"/></svg><b>"+x[1]+"</b><em>"+x[2]+"</em><span>"+x[3]+"</span></a>"; }).join("")
-      + "</div><p class=\"ov-more\">Also available: <a class=\"link\" href=\"#/servers\">virtual servers</a> and <a class=\"link\" href=\"#/email\">SSL certificates</a>.</p>";
+        .map(function(x){ return "<a href=\"#/account/order/"+(x[0]==="storage"?"drive":x[0])+"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+x[4]+"\"/></svg><b>"+x[1]+"</b><em>"+x[2]+"</em><span>"+x[3]+"</span></a>"; }).join("")
+      + "</div><p class=\"ov-more\">Also available: <a class=\"link\" href=\"#/account/order/servers\">virtual servers</a> and <a class=\"link\" href=\"#/account/order/ssl\">SSL certificates</a>.</p>";
     h+="<div class=\"ov-top\"><h2 class=\"ov-h\">Your services</h2>"+(live.length?"<span class=\"muted\">"+live.length+" running"+(sum("month")?" \u00b7 "+money(sum("month"))+" a month":"")+(sum("year")?" \u00b7 "+money(sum("year"))+" a year":"")+"</span>":"")+"</div>";
     h+= sv.length ? "<section class=\"pn flush\">"+sv.map(svcCard).join("")+"</section>"
                   : "<section class=\"pn\"><p class=\"muted\" style=\"margin:0\">Nothing here yet. Whatever you order with "+esc(ACCT.email)+" appears here as soon as it is paid for, ready to manage.</p></section>";
@@ -1960,7 +2001,7 @@ var PAGES={
   services:function(){
     var sv=svcs();
     if (APP.manage){ managePage(APP.manage[0],APP.manage[1]); return; }
-    $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Order a service</button>";
+    $("ds_a").innerHTML="<button class=\"btn btn-p s\" data-act=\"shop\" data-s=\"plans\">Add a service</button>";
     $("ds_b").innerHTML = sv.length ? "<div class=\"pn flush\">"+sv.map(svcCard).join("")+"</div>"
       : emptyState("You have no services yet","Hosting, domains, mailboxes and Drive you buy with "+esc(ACCT.email)+" are listed here.","See plans and pricing","plans");
   },
@@ -1979,7 +2020,7 @@ var PAGES={
     h+="<section class=\"pn flush\"><div class=\"pn-h pad\"><h3>Your orders</h3></div>";
     if (!od.length) h+="<p class=\"muted pad\" style=\"margin:0 0 20px\">No orders yet.</p>";
     else h+="<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Date</th><th>What you ordered</th><th>Billing</th><th class=\"r\">Amount</th><th>Status</th></tr></thead><tbody>"
-      + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td class=\"mono\">"+esc(o.date)+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref mono\">"+esc(o.id)+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
+      + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td>"+esc(niceDate(o.date))+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref mono\">"+esc(o.id)+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
       + "</tbody></table></div>";
     $("ds_b").innerHTML=h+"</section><section class=\"pn flush\" id=\"inv\"><div class=\"pn-h pad\"><h3>Invoices</h3></div><p class=\"muted pad\" style=\"margin:0 0 20px\">Loading your invoices\u2026</p></section>";
     acctApi("/account/invoices").then(function(x){
@@ -1998,7 +2039,7 @@ var PAGES={
       + sv.map(function(s){ return "<option value=\""+esc(s.order_id)+"\""+(APP.about===s.order_id?" selected":"")+">"+esc(s.name)+(s.domain&&s.domain!==s.name?" ("+esc(s.domain)+")":"")+"</option>"; }).join("")+"</select></div>"
       + "<div class=\"f\"><label for=\"s_msg\">Your message</label><textarea id=\"s_msg\" rows=\"6\"></textarea></div><div id=\"s_n\" role=\"status\"></div>"
       + "<button class=\"btn btn-p\" id=\"s_btn\" data-act=\"send\">Send message</button></section>"
-      + "<section class=\"pn quiet\"><h3>What happens next</h3><p class=\"muted\">We reply to <b>"+esc(ACCT.email)+"</b> the same business day, Monday to Friday.</p><p class=\"muted\" style=\"margin:0\">If your website or email is down right now, say so in the first line and we will look at it first.</p></section></div>";
+      + "<section class=\"pn quiet\"><h3>What happens next</h3><p class=\"muted\">We reply to <b>"+esc(ACCT.email)+"</b> as soon as a person has read it. For a faster answer, use the chat button: it is answered day and night.</p><p class=\"muted\" style=\"margin:0\">If your website or email is down right now, say so in the first line and we will look at it first.</p></section></div>";
     APP.about="";
   },
   settings:function(){
@@ -2133,6 +2174,17 @@ function bdSave(then){
     BD.dirty=false; bdSay("Draft saved"); if (then) then();
   }).catch(function(){ busy("bd_sv",false,"Save"); var pb=$("bd_pb"); if (pb){ pb.disabled=false; pb.textContent="Publish"; } bdSay("Could not reach us. Your work is still here; try Save again.",true); });
 }
+function dnsHint(){
+  var t=$("d_type"); if (!t) return;
+  var H={A:["IP address","203.0.113.10","Points a name at a server. Use www for www."+"yourdomain, or @ for the domain itself."],
+         AAAA:["IPv6 address","2001:db8::10","The same as an A record, for an IPv6 address."],
+         CNAME:["Another name","shops.example.com","Makes one name follow another, such as shop pointing at your online store."],
+         MX:["Mail server","mx1.example.com","Says which server receives your email. Lower priority numbers are tried first."],
+         TXT:["Text","The text you were given","Used to prove you own the domain, and for email settings such as SPF."],
+         SRV:["Target","10 5060 sip.example.com","For services such as phone systems. Enter weight, port and target."]}[t.value]||["Points to","",""];
+  $("d_cl").textContent=H[0]; $("d_content").placeholder=H[1]; $("d_hint").textContent=H[2];
+  var pr=(t.value==="MX"||t.value==="SRV"); $("d_pf").hidden=!pr; if (!pr) $("d_prio").value="";
+}
 function domDraw(o,l,x){
   var box=$("mg_d"); if (!box) return;
   if (!x.ok){ box.innerHTML="<p class=\"note bad\">"+esc(x.j.error||"Could not load your domain.")+"</p>"; return; }
@@ -2145,13 +2197,13 @@ function domDraw(o,l,x){
       + ((d.records||[]).length?"<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Name</th><th>Type</th><th>Points to</th><th>TTL</th><th class=\"r\"></th></tr></thead><tbody>"
         + d.records.map(function(r){ return "<tr><td class=\"mono\">"+esc(r.name)+"</td><td>"+esc(r.type)+"</td><td class=\"mono\" style=\"overflow-wrap:anywhere\">"+(r.type==="MX"||r.type==="SRV"?esc(String(r.prio))+" ":"")+esc(r.content)+"</td><td class=\"mono\">"+esc(String(r.ttl))+"</td><td class=\"r\"><button class=\"btn btn-o xs\" data-act=\"mgdel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-r=\""+esc(r.id)+"\">"+(APP.confirm==="dns|"+r.id?"Confirm remove":"Remove")+"</button></td></tr>"; }).join("")+"</tbody></table></div>"
         : "<p class=\"muted\">No records yet.</p>")
-      + "<div class=\"dnsadd\"><div class=\"f\"><label for=\"d_type\">Type</label><select id=\"d_type\">"+(d.types||[]).map(function(t){ return "<option>"+t+"</option>"; }).join("")+"</select></div>"
-      + "<div class=\"f\"><label for=\"d_name\">Name</label><input id=\"d_name\" type=\"text\" placeholder=\"www, or @ for the domain itself\"></div>"
-      + "<div class=\"f\"><label for=\"d_content\">Points to</label><input id=\"d_content\" type=\"text\" placeholder=\"203.0.113.10\"></div>"
-      + "<div class=\"f\"><label for=\"d_prio\">Priority</label><input id=\"d_prio\" type=\"text\" placeholder=\"MX only\"></div>"
-      + "<button class=\"btn btn-p\" id=\"d_add\" data-act=\"mgadd\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Add record</button></div>";
+      + "<h4 class=\"dns-h\">Add a record</h4><div class=\"dnsadd\"><div class=\"f\"><label for=\"d_type\">Type</label><select id=\"d_type\" onchange=\"dnsHint()\">"+(d.types||[]).map(function(t){ return "<option>"+t+"</option>"; }).join("")+"</select></div>"
+      + "<div class=\"f\"><label for=\"d_name\">Name</label><input id=\"d_name\" type=\"text\" placeholder=\"www\"></div>"
+      + "<div class=\"f\"><label for=\"d_content\" id=\"d_cl\">Points to</label><input id=\"d_content\" type=\"text\"></div>"
+      + "<div class=\"f\" id=\"d_pf\"><label for=\"d_prio\">Priority</label><input id=\"d_prio\" type=\"text\" inputmode=\"numeric\" placeholder=\"10\"></div>"
+      + "<button class=\"btn btn-p\" id=\"d_add\" data-act=\"mgadd\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Add record</button></div><p class=\"hint\" id=\"d_hint\"></p>";
   }
-  box.innerHTML=h;
+  box.innerHTML=h; dnsHint();
 }
 /* Drive team: the buyer adds and removes their own people. Each person gets
    their own login; everyone shares the space that was bought. */
@@ -2178,7 +2230,10 @@ function teamShow(oid,t,note,bad){
 
 var ACTS={
   home:function(){ leaveApp(); },
-  shop:function(el){ leaveApp(el.getAttribute("data-s")); },
+  shop:function(el){ var k={plans:"hosting",domains:"domains",email:"email",storage:"drive",vps:"servers"}[el.getAttribute("data-s")]||"hosting"; if (ACCT.token){ location.hash="#/account/order/"+k; } else leaveApp(el.getAttribute("data-s")); },
+  ordtab:function(el){ location.hash="#/account/order/"+el.getAttribute("data-k"); },
+  ordsearch:function(){ searchDomain("od_q","od_res"); },
+  ordtransfer:function(){ orderTransfer("od_tr","od_trn"); },
   reload:function(){ acctLoad(); },
   signout:function(){ acctOut(); },
   cert:function(el){
@@ -2255,7 +2310,7 @@ var ACTS={
     acctApi("/account/request","POST",{order_id:val("s_about"),message:m}).then(function(x){
       busy("s_btn",false,"Send message");
       if (!x.ok){ msg("s_n",x.j.error||"That did not send.",true); return; }
-      $("s_msg").value=""; msg("s_n","Sent. We will reply to "+ACCT.email+" the same business day.");
+      $("s_msg").value=""; msg("s_n","Sent. A person will reply to "+ACCT.email+".");
     }).catch(function(){ busy("s_btn",false,"Send message"); msg("s_n","That did not send. Try again.",true); });
   },
   savename:function(){
