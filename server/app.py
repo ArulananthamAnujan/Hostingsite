@@ -750,6 +750,11 @@ def account_cert(cert_id: str):
         return jsonify(error=str(e)), 400
 
 
+# Requests that keep this server or someone else's busy for a while, and how
+# often one customer may make them in an hour.
+HEAVY = {"scan": 12, "records": 20, "speed": 40, "testcopy": 10, "leave": 10, "ourdns": 10, "nameservers": 20}
+
+
 @app.route("/account/service/<order_id>/<line_no>/<what>", methods=["GET", "POST", "DELETE"])
 def account_service(order_id: str, line_no: str, what: str):
     """Self-service on one of the customer's own services."""
@@ -764,6 +769,8 @@ def account_service(order_id: str, line_no: str, what: str):
         return jsonify(error=str(e)), 401
     if request.method != "GET" and _rate_limited("svc:" + email, limit=300, window=3600):
         return jsonify(error="That is a lot of changes; try again in an hour."), 429
+    if what in HEAVY and _rate_limited(f"heavy:{what}:{email}", limit=HEAVY[what], window=3600):
+        return jsonify(error="That has been asked for many times this hour. Try again a little later."), 429
     syn = Synergy.from_env()
     try:
         call = hosttools.CALLS.get((what, request.method)) or names.CALLS.get((what, request.method))

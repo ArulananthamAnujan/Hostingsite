@@ -19,8 +19,12 @@ the server behind the site charges the card and builds what they bought.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | The whole site: shopfront, customer area and admin. One file, no build step. |
-| `server/` | The provisioning service. Prices the order, charges it, builds it. |
+| `index.html` | The shopfront, sign-in, checkout and website builder. |
+| `vendor/dash.js`, `vendor/dash.css` | The customer's dashboard. Fetched the first time someone opens their account. |
+| `server/` | The service behind it. Prices the order, charges it, builds it, and answers the dashboard. |
+| `server/hosttools.py` | Every page of a website's own dashboard: files, WordPress, databases, backups, domains, email, visitors, security, PHP. |
+| `server/names.py` | Domain names after the sale: joining up, transfers in, name servers, contacts, leaving. |
+| `server/webmail/` | The add-on that lets Hostral Mail open mailboxes that come with a website. |
 | `server/drive.py` | Hostral Drive: a Nextcloud sign-in per storage customer, files in B2. |
 | `brand/` | Logo, dark variant and favicon as SVG. |
 
@@ -122,31 +126,47 @@ Unsplash, fetched as 1600px WebP:
 | shop.webp | photo-1753351052363-53ce102830eb |
 | hands.webp | photo-1516321318423-f06f85e504b3 |
 
-## Handover: state on 25 December 2026
+## Handover: state on 26 December 2026
 
-Live at hostral.com.au (site), api.hostral.com.au (order server) and drive.hostral.com.au (Drive), all on one
-Hostinger VPS (`srv2295667.hstgr.cloud`, Ubuntu 24.04, 2 CPU, 8 GB). Code on the server is `/opt/src` (this
-repository), copied to `/opt/hostral` (server) and built to `/var/www/hostral` (site).
+Live at hostral.com.au (site and dashboard), api.hostral.com.au (order server), webmail.hostral.com.au (Hostral
+Mail) and drive.hostral.com.au (Drive), all on one Hostinger VPS (`srv2295667.hstgr.cloud`, Ubuntu 24.04, 2 CPU,
+8 GB). Code on the server is `/opt/src` (this repository), copied to `/opt/hostral` (service) and built to
+`/var/www/hostral` (site).
 
-### Deploy
+### Putting a new version live
 
-    cd /opt/src && git pull -q && cp -f server/*.py /opt/hostral/ && cp -rf vendor/. /var/www/hostral/vendor/ \
-      && python3 server/build_public.py index.html /var/www/hostral/index.html https://api.hostral.com.au >/dev/null \
-      && systemctl restart hostral
+    cd /opt/src && git pull && bash server/release.sh
 
-Before deploying, run `HOSTRAL_NO_WATCHERS=1 python3 server/test_orders.py`, `test_accounts.py` and
-`test_provision.py`. All three must pass.
+It keeps a copy of what is live, checks the new code, puts it in, and brings the old version back if the new one
+does not answer. `bash server/release.sh back` does that by hand; `quick` leaves the webmail alone.
+
+Before a release, run these from `server/` with `HOSTRAL_NO_WATCHERS=1`. All must pass:
+`test_orders.py`, `test_accounts.py`, `test_provision.py`, `test_mailpw.py`, `test_tools.py`, `test_names.py`.
 
 ### What runs where
 
 | Thing | Where | Notes |
 |---|---|---|
-| Order server | systemd unit `hostral`, gunicorn, 2 workers, `--timeout 120` | Logs: `journalctl -u hostral` |
+| Service | systemd unit `hostral`, gunicorn, 1 worker with 24 threads | One worker on purpose: sessions with the hosting servers and request limits are kept in memory. Logs: `journalctl -u hostral` |
 | Database | `/var/lib/hostral/provision.db` (SQLite) | Copied daily to `/var/backups/hostral`, kept 30 days |
 | Settings and keys | `/etc/hostral.env`, root only | Never in this repository |
+| Hostral Mail | Docker `hostral-webmail` (Roundcube), look in `vendor/webmail.css` and `webmail.js` | `server/install-webmail.sh` |
+| Mail relay | Docker `hostral-mailrelay`, private network `hostral-mail` | Keeps signed-in connections open so clicks are quick. `server/install-mailproxy.sh` |
+| Which mailbox is where | `/var/lib/hostral/webmail/` | Written by the service, read by the webmail and the relay. No passwords |
 | Drive | Docker, `/opt/hostral-drive` | Document editor built in (two extra apps) |
-| Antivirus engine | ClamAV from Ubuntu, signatures by `clamav-freshclam` | Used by the hosting Security tab |
+| Antivirus engine | ClamAV from Ubuntu, signatures by `clamav-freshclam` | Used by the Security page |
 | Photographs | `/var/www/hostral/vendor/photos`, copy in `/opt/hostral-photos` | Not in this repository |
+
+### What happens by itself
+
+| When | What |
+|---|---|
+| Straight after payment | The order is built on a background thread. A name registered with us is joined to the customer's website and mailbox, filling in only records that are missing, and tried again for two days if something is slow |
+| Every minute | Names waiting to be joined up |
+| Every ten minutes | Names on their way here from another company. The customer is emailed when one arrives or is refused; the owner too when refused |
+| Every fifteen minutes | Paid SSL certificates that are waiting to be issued |
+| 2 to 5 am, Sydney time | Weekly backup of each website whose turn it is. The two latest weekly copies are kept. Copies a customer made are never removed |
+| Never | Deleting anything of a customer's. Unpaid services are switched off, not deleted |
 
 ### How an order is built
 
@@ -154,18 +174,38 @@ Stripe confirms payment to `/webhooks/stripe`. The server answers Stripe at once
 background thread, because the supplier can take longer than a request may wait. A hosting account that an
 earlier, interrupted attempt already created is picked up rather than failing the order. To finish an order by
 hand: `orders.fulfil("<order id>", Synergy.from_env())` from `/opt/hostral` with the settings file loaded.
+Finished services in a part-finished order can be managed by the customer already.
 
-### Hosting dashboard (`server/hostpanel.py`)
+### The dashboard and the hosting servers
 
-Everything on the customer's hosting page (storage, mailboxes, files, scheduled tasks, statistics, security
-check, test copy, certificate) goes through the hosting account's control panel, opened with the supplier's
-one-time sign-in link and reused for five minutes. Files are kept to `public_html`; removing moves to the bin.
+Every tool goes through the hosting account's own control panel, opened with the supplier's one-time sign-in
+link. The session is kept for 25 minutes and renewed by itself. Files are kept to `public_html`; removing moves
+to the bin. The first look at a website is answered from the last copy written down, and refreshed behind it.
+`server/pretend.py` stands in for a hosting account in the tests and in practice mode.
+`server/checks/tools_live.py <order> <line> look` times every tool on a real account and changes nothing.
+
+### Mailboxes
+
+Two kinds. Mailboxes bought on their own live on the mail platform (`ax.email`). Addresses that come with a
+website live on that website's server. A domain can deliver to one of them only, and the dashboard says which.
+Hostral Mail opens both; people only type their address and password. For the supplier's mail product the
+mailbox address goes in `email`, not `username`: sending the buyer's own address there creates a mailbox named
+after the buyer.
+
+### Domain names
+
+Registering a name does not switch on record hosting at the supplier. `synergy.use_our_dns()` does, straight
+after registration; without it no record can be added. A name moved in keeps the name servers it came with until
+its owner presses "Bring its records here", which copies what can be seen from outside and then switches.
+The transfer code is shown only after the account password is typed again, and the owner is emailed each time.
 
 ### Temporary addresses
 
 A customer with no domain gets `site-xxxxxx.sites.hostral.com.au`: an A record in our own zone pointing at
 the server their hosting landed on. Their certificate is asked for at once and again over eight hours. The
-issuer allows about 50 new certificates a week for hostral.com.au; the owner is emailed at 35.
+issuer allows about 50 new certificates a week for hostral.com.au; the owner is emailed at 35. Worth doing before
+there are many: a second, cheap domain for these, so that one customer's bad page can never hurt the reputation
+of hostral.com.au itself. Change `TEMP_ZONE` in `server/orders.py` and `TEMP` in `server/hosttools.py`.
 
 ### "Write it for me"
 
@@ -173,10 +213,11 @@ issuer allows about 50 new certificates a week for hostral.com.au; the owner is 
 `HOSTRAL_AI_MODEL`) in the settings file it uses Google's Gemini service; without one it uses the built-in
 writer. The Gemini path has never been run.
 
-### Mailboxes
+### Never run for real yet
 
-For the supplier's mail product the mailbox address goes in `email`, not `username`. Sending the buyer's own
-address there creates a mailbox named after the buyer.
+Orders for a domain, a transfer, a bought mailbox or a paid certificate through the shop; changing plan;
+cancelling; name servers, contact details and transfer codes on a real name. All of these are covered by the
+tests against a stand-in, and the first real one of each should be watched.
 
 ### Known and harmless
 
