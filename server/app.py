@@ -709,6 +709,7 @@ def _weekly_backups() -> None:
 if os.environ.get("HOSTRAL_NO_WATCHERS") != "1":
     threading.Thread(target=_watch_certificates, daemon=True, name="certs").start()
     threading.Thread(target=_weekly_backups, daemon=True, name="weekly").start()
+    threading.Thread(target=lambda: __import__("hosttools").write_mail_map(), daemon=True, name="mail-map").start()
 
 
 @app.get("/account/cert/<cert_id>")
@@ -915,7 +916,8 @@ def webmail_password(key: str):
     if _rate_limited("mailpw:" + user, limit=6, window=900) or _rate_limited("mailpw-all", limit=120, window=900):
         return Response("too many attempts; try again in 15 minutes", 429, mimetype="text/plain")
     try:
-        mailpw.change(user, request.form.get("curpass"), request.form.get("newpass"), Synergy.from_env)
+        import hosttools
+        mailpw.change(user, request.form.get("curpass"), request.form.get("newpass"), Synergy.from_env, home=hosttools.mail_home)
     except mailpw.MailPwError as e:
         return Response(str(e), 400, mimetype="text/plain")
     except SynergyError:

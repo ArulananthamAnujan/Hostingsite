@@ -437,6 +437,11 @@ def _build_mailbox(line: dict[str, Any], contact: dict[str, Any], order: dict[st
         first_name=contact.get("first_name") or order["business"], last_name=contact.get("last_name") or "-")
     detail = {"address": line["address"], "hoid": made.get("hoid"), "server": MAIL_SERVER}
     try:
+        import hosttools
+        hosttools.write_mail_map()                 # Hostral Mail must not look for this one on a website's server
+    except Exception as exc:                       # noqa: BLE001  the mailbox exists; this only helps its sign-in
+        log.warning("webmail list not updated: %s", type(exc).__name__)
+    try:
         mailer.mailbox_welcome(order["email"], order["business"], line["address"], password, MAIL_SERVER)
         detail["welcome_sent"] = True
     except mailer.MailError as exc:

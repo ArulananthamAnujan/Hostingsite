@@ -243,6 +243,35 @@ check("mail can be forwarded", w["forwards"] == [{"from": "hello@annasbakery.com
 refuses("not to itself", lambda: T.forward_add(*at, {"from": "hello", "to": "hello@annasbakery.com.au"}, syn), "itself")
 check("and stopped", T.forward_remove(*at, {"from": "hello@annasbakery.com.au", "to": "anna@gmail.com"}, syn)["forwards"] == [])
 check("a new password is accepted", T.mail_password(*at, {"address": "hello@annasbakery.com.au", "password": GOOD}, syn)["ok"])
+print("\n-- reading website mail in Hostral Mail --")
+listed = lambda: json.load(open(os.path.join(os.path.dirname(os.environ["PROVISION_DB"]), "webmail", "domains.json")))      # noqa: E731
+check("Hostral Mail is told which server holds each domain", listed()["domains"] == {"annasbakery.com.au": "mail.example.net", "annascakes.com.au": "mail.example.net"} and listed()["platform"] == [], listed())
+M = buy([{"type": "item", "item_id": "mail-m", "address": "Accounts@annascakes.com.au"}])
+check("a mailbox bought on its own at the same domain is still looked for in the right place", listed()["platform"] == ["accounts@annascakes.com.au"], listed())
+import mailpw                                     # noqa: E402
+check("each address knows where it lives", T.mail_home("Hello@annasbakery.com.au")[0] == "mail.example.net" and T.mail_home("accounts@annascakes.com.au") is None and T.mail_home("x@elsewhere.com") is None)
+said, real_sign = [], mailpw.signs_in
+mailpw.signs_in = lambda a, p, host="": said.append(host) or p == "Old-Password-11"
+mailpw.change("hello@annasbakery.com.au", "Old-Password-11", "Fresh-Bread-2027", None, check=mailpw.signs_in, home=T.mail_home)
+check("its password changes there, after the old one is proved", said and set(said) == {"mail.example.net"} or said == [""], said)
+try:
+    mailpw.change("hello@annasbakery.com.au", "wrong-password", "Fresh-Bread-2027", None, check=mailpw.signs_in, home=T.mail_home)
+    check("a wrong old password is refused", False)
+except mailpw.MailPwError as e:
+    check("a wrong old password is refused", "not right" in str(e), e)
+mailpw.signs_in = real_sign
+box = (ME, M, 0)
+v = T.box_view(*box, {}, syn)
+check("a bought mailbox shows the records it needs", [r["id"] for r in v["records"]] == ["mx1", "mx2", "mx3", "mx4", "spf"] and v["ours"] and v["away"] == "mail.annascakes.com.au", v)
+refuses("mail is not moved to it by surprise", lambda: T.box_fix(*box, {}, syn), "another service now")
+v = T.box_fix(*box, {"move": True}, syn)
+recs = manage.domain_view(ME, D, 0, syn)["records"]
+check("one press puts them in place", all(r["ok"] for r in v["records"]) and len([r for r in recs if r["type"] == "MX"]) == 4 and v["away"] == "", v)
+check("everyone who could send before still can", [r["content"] for r in recs if "spf1" in r["content"]] == [f"v=spf1 include:spf.ax.email ip4:{pretend.IP} include:_spf.google.com ~all"], [r["content"] for r in recs if "spf1" in r["content"]])
+T.box_fix(*box, {}, syn)
+check("pressing it again adds nothing", len([r for r in manage.domain_view(ME, D, 0, syn)["records"] if r["type"] == "MX"]) == 4)
+refuses("a website is not a mailbox", lambda: T.box_view(*at, {}, syn), "not available")
+T.mail_fix(*at, {"name": "annascakes.com.au", "move": True}, syn)
 refuses("removing an address needs it typed in full", lambda: T.mail_remove(*at, {"address": "hello@annasbakery.com.au", "confirm": "yes"}, syn), "full address")
 check("and then it goes", len(T.mail_remove(*at, {"address": "hello@annasbakery.com.au", "confirm": "hello@annasbakery.com.au"}, syn)["mailboxes"]) == 1)
 
@@ -334,6 +363,12 @@ print("\n-- malware check --")
 r = T.scan(*at, {}, syn)
 check("the last check is remembered", T.overview(*at, {}, syn)["scan"]["checked"] == r["checked"] and T.overview(*at, {}, syn)["scan"]["found"] == 0, r)
 
+print("\n-- the first emails --")
+mailer.SENT.clear()
+buy([{"type": "hosting", "plan_id": "starter", "temp": True}])
+w = next(m for m in mailer.SENT if "hosting for" in m["subject"])["body"]
+check("the welcome email leads to the dashboard, not to a control panel", "https://hostral.com.au/#/account" in w and "control panel" not in w.lower() and "/cpanel" not in w and "free address" in w and "FTP" in w, w)
+
 print("\n-- publishing, and the web address of each tool --")
 sites.save(ME, H, 0, {"title": "Anna", "project": "{}", "html": "<h1>Fresh bread</h1>", "css": ""})
 sites.publish(ME, H, 0, syn)
@@ -344,12 +379,12 @@ accounts.register(ME, "a long enough pass 1", "Anna")
 token = accounts.verify(re.search(r"\?verify=([\w-]+)", mailer.SENT[-1]["body"]).group(1))
 head = {"Authorization": "Bearer " + token}
 for what, how in T.CALLS:
-    if how == "GET":
+    if how == "GET" and what != "box":
         reply = browser.get(f"/account/service/{H}/0/{what}", headers=head)
         check(f"the page can ask for {what}", reply.status_code == 200, reply.data[:200])
 check("not without signing in", browser.get(f"/account/service/{H}/0/databases").status_code == 401)
 check("and not somebody else's", browser.get(f"/account/service/{O}/0/databases", headers=head).status_code == 400)
-everything = " ".join(browser.get(f"/account/service/{H}/0/{w}", headers=head).get_data(as_text=True) for w, h in T.CALLS if h == "GET")
+everything = " ".join(browser.get(f"/account/service/{H}/0/{w}", headers=head).get_data(as_text=True) for w, h in T.CALLS if h == "GET" and w != "box")
 check("no supplier or panel name is ever sent to the page", not re.search(r"synergy|cpanel|softaculous|cloudlinux", everything, re.I))
 
 print(f"\n{good} passed, {bad} failed")

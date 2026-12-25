@@ -56,6 +56,7 @@ def _store() -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS tool_jobs (site TEXT PRIMARY KEY, what TEXT NOT NULL, state TEXT NOT NULL, said TEXT NOT NULL, at INTEGER NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_tickets (code TEXT PRIMARY KEY, expires INTEGER NOT NULL, held TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_overviews (site TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS tool_mail_names (domain TEXT PRIMARY KEY, site TEXT NOT NULL, server TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_notes (site TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (site, name))")
     return con
 
@@ -258,7 +259,7 @@ def _gather(email: str, order_id: Any, line_no: Any, synergy: Any, quick: bool) 
                 pass
     kept, address = got["kept"] or [], own or domain
     if use.get("email_accounts", (0, 0))[0]:
-        _tell_webmail(panel, domain)
+        _tell_webmail(panel, domain, order_id, line_no)
     return {"domain": domain, "address": address, "temporary": domain.endswith(TEMP), "connected": bool(own) or not domain.endswith(TEMP),
             "waiting": [a for a in aliases if a != own and not a.endswith(TEMP)], "ip": ip, "ssl": ssl,
             "force": bool(_int(main.get("is_https_redirecting") or main.get("ssl_redirect"))),
@@ -1344,7 +1345,7 @@ def mail_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     local, name = _address(panel, domain, b.get("address"))
     _said(panel.uapi("Email", "add_pop", email=local, domain=name, password=_secret(b), quota="0"), "create that address")
     forget(order_id, line_no)
-    _tell_webmail(panel, domain)
+    _tell_webmail(panel, domain, order_id, line_no)
     return dict(mail_view(email, order_id, line_no, {}, synergy), made=f"{local}@{name}")
 
 
@@ -1402,28 +1403,134 @@ def mail_fix(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     return mail_view(email, order_id, line_no, {"fresh": "1"}, synergy)
 
 
-def _tell_webmail(panel: Any, main: str) -> None:
-    """Hostral Mail has to know which server holds each domain's mailboxes."""
-    if _dry(panel):
+def _tell_webmail(panel: Any, main: str, order_id: Any, line_no: Any) -> None:
+    """Hostral Mail has to know which server holds each domain's mailboxes, so
+    the domains of a website that has any are written down with its server."""
+    server, site = _server(panel), f"{order_id}/{int(line_no)}"
+    if not re.fullmatch(r"[a-z0-9.-]{4,200}", server):
         return
-    path = os.path.join(os.path.dirname(pipeline.DB_PATH) or ".", "webmail-domains.json")
+    try:
+        names = [n.lower() for n in _mail_names(panel, main) if _NAME.fullmatch(n.lower())]
+        with _store() as con:
+            con.execute("DELETE FROM tool_mail_names WHERE site=?", (site,))
+            con.executemany("INSERT INTO tool_mail_names (domain, site, server) VALUES (?,?,?) ON CONFLICT(domain) DO UPDATE SET site=excluded.site, server=excluded.server",
+                            [(n, site, server) for n in names])
+        write_mail_map()
+    except (sqlite3.Error, ManageError) as exc:
+        log.warning("webmail list not updated: %s", type(exc).__name__)
+
+
+def _bought_boxes() -> set[str]:
+    """Addresses bought as mailboxes of their own. They live on the mail
+    platform even when their domain also belongs to a website here."""
+    with pipeline.db() as con:
+        rows = con.execute("SELECT lines_json FROM orders WHERE state IN ('paid','provisioning','active','partial','suspended')").fetchall()
+    return {str(x["address"]).lower() for r in rows for x in json.loads(r["lines_json"] or "[]") if x.get("type") == "item" and x.get("address")}
+
+
+def write_mail_map() -> None:
+    """The list Hostral Mail reads at sign-in: which server each website's
+    domain is on, and which addresses are not there. No passwords, no names."""
+    folder = os.path.join(os.path.dirname(pipeline.DB_PATH) or ".", "webmail")
+    path = os.path.join(folder, "domains.json")
+    with _store() as con:
+        domains = {r["domain"]: r["server"] for r in con.execute("SELECT domain, server FROM tool_mail_names").fetchall()}
+    fresh = json.dumps({"domains": domains, "platform": sorted(a for a in _bought_boxes() if a.partition("@")[2] in domains)}, sort_keys=True)
     try:
         with _TELLING:
+            os.makedirs(folder, mode=0o755, exist_ok=True)
             try:
                 with open(path, encoding="utf-8") as f:
-                    known = json.load(f)
-            except (OSError, ValueError):
-                known = {}
-            server = _server(panel)
-            fresh = {k: v for k, v in known.items() if v != server} | {k: v for k, v in known.items() if v == server}
-            fresh.update({n: server for n in _mail_names(panel, main) if server})
-            if fresh != known:
-                with open(path + ".new", "w", encoding="utf-8") as f:
-                    json.dump(fresh, f, indent=0, sort_keys=True)
-                os.chmod(path + ".new", 0o644)                   # domain names and a server name; nothing private
-                os.replace(path + ".new", path)
-    except (OSError, ManageError) as exc:
-        log.warning("webmail list not updated: %s", type(exc).__name__)
+                    if f.read() == fresh:
+                        return
+            except OSError:
+                pass
+            with open(path + ".new", "w", encoding="utf-8") as f:
+                f.write(fresh)
+            os.chmod(path + ".new", 0o644)                        # the webmail runs as another user
+            os.replace(path + ".new", path)
+    except OSError as exc:
+        log.warning("webmail list not written: %s", type(exc).__name__)
+
+
+def mail_home(address: str) -> tuple[str, Callable[[str], None]] | None:
+    """For an address that lives on a website's server: that server, and a way
+    to set its password. None for addresses on the mail platform."""
+    address = address.strip().lower()
+    local, _, name = address.partition("@")
+    with _store() as con:
+        row = con.execute("SELECT site, server FROM tool_mail_names WHERE domain=?", (name,)).fetchone()
+    if not row or address in _bought_boxes():
+        return None
+    order_id, _, line_no = row["site"].partition("/")
+    owner = str((pipeline.get_order(order_id) or {}).get("email") or "").lower()
+
+    def change(new: str) -> None:
+        from synergy import Synergy
+        panel, _ = _open(owner, order_id, line_no, Synergy.from_env())
+        _said(panel.uapi("Email", "passwd_pop", email=local, domain=name, password=new), "change that password")
+    return row["server"], change
+
+
+# --------------------------------------- mailboxes bought on their own: their records
+
+def _look_up(synergy: Any, name: str, kind: str) -> list[str]:
+    if getattr(synergy, "dry_run", False):
+        import pretend
+        return pretend.dns(name, kind)
+    return _dns(name, kind)
+
+
+def _box_records(synergy: Any, name: str) -> list[dict[str, Any]]:
+    from catalogue import MAIL_SERVER
+    mx = [m.split()[-1].lower().rstrip(".") for m in _look_up(synergy, name, "MX") if m.split()]
+    text = [t for t in _look_up(synergy, name, "TXT") if t.lower().startswith("v=spf1")]
+    out = [{"id": f"mx{i}", "type": "MX", "name": "@", "content": f"mx{i}.{MAIL_SERVER}", "prio": prio, "ok": f"mx{i}.{MAIL_SERVER}" in mx,
+            "why": "Delivers mail to this mailbox" if i == 1 else "Takes over if the one above is busy"} for i, prio in ((1, 10), (2, 10), (3, 20), (4, 30))]
+    out.append({"id": "spf", "type": "TXT", "name": "@", "content": f"v=spf1 include:spf.{MAIL_SERVER} ~all", "prio": 0,
+                "ok": any(f"include:spf.{MAIL_SERVER}" in t for t in text), "why": "Tells other mail services that we may send for you"})
+    return out
+
+
+def _box(email: str, order_id: Any, line_no: Any) -> tuple[str, str]:
+    _, line, _ = manage._find(email, order_id, line_no)
+    address = str(line.get("address") or "").lower()
+    if line.get("type") != "item" or "@" not in address:
+        raise ManageError("That is not available for this service.")
+    return address, address.partition("@")[2]
+
+
+def box_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    from catalogue import MAIL_SERVER
+    address, name = _box(email, order_id, line_no)
+    away = [m.split()[-1].rstrip(".") for m in _look_up(synergy, name, "MX") if m.split() and not m.rstrip(".").lower().endswith("." + MAIL_SERVER)]
+    return {"address": address, "domain": name, "ours": bool(_mine(email, name)), "server": MAIL_SERVER, "records": _box_records(synergy, name), "away": ", ".join(away)[:200]}
+
+
+def box_fix(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Puts the records a bought mailbox needs on a domain registered with us."""
+    from catalogue import MAIL_SERVER
+    _, name = _box(email, order_id, line_no)
+    found = _mine(email, name)
+    now = manage.domain_view(email, *found, synergy) if found else {}
+    if not found or not now.get("dns"):
+        raise ManageError("That domain's records are not managed here. Copy the records shown to where you manage them.")
+    here = [r for r in now["records"] if str(r["name"]).lower().rstrip(".") == name]
+    others = [r for r in here if r["type"] == "MX" and not str(r["content"]).lower().rstrip(".").endswith("." + MAIL_SERVER)]
+    if others and not b.get("move"):
+        raise ManageError("Mail for this domain goes to another service now (" + str(others[0]["content"]) + "). Tick the box to move it here.")
+    for r in others:
+        manage.dns_delete(email, *found, r["id"], synergy)
+    held = {str(r["content"]).lower().rstrip(".") for r in here if r["type"] == "MX"}
+    for r in _box_records(synergy, name):
+        if r["type"] == "MX" and r["content"] not in held:
+            manage.dns_save(email, *found, {"type": "MX", "name": name, "content": r["content"], "ttl": 3600, "prio": r["prio"]}, synergy)
+    spf = next((r for r in here if r["type"] == "TXT" and "v=spf1" in str(r["content"]).lower()), None)
+    want = f"include:spf.{MAIL_SERVER}"
+    if not spf or want not in str(spf["content"]):
+        text = re.sub(r"^v=spf1", f"v=spf1 {want}", str(spf["content"]).strip().strip('"'), flags=re.I) if spf else f"v=spf1 {want} ~all"
+        manage.dns_save(email, *found, {"type": "TXT", "name": name, "content": text, "ttl": 3600, **({"id": spf["id"]} if spf else {})}, synergy)
+    return box_view(email, order_id, line_no, {}, synergy)
 
 
 def forward_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
@@ -1656,6 +1763,7 @@ CALLS: dict[tuple[str, str], Callable[..., dict[str, Any]]] = {
     ("redirects", "GET"): redirects_list, ("redirects", "POST"): redirect_add, ("redirects", "DELETE"): redirect_remove,
     ("mail", "GET"): mail_view, ("mail", "POST"): mail_add, ("mail", "DELETE"): mail_remove, ("mailpassword", "POST"): mail_password, ("mailfix", "POST"): mail_fix,
     ("forwards", "POST"): forward_add, ("forwards", "DELETE"): forward_remove,
+    ("box", "GET"): box_view, ("boxfix", "POST"): box_fix,
     ("bin", "GET"): bin_list, ("bin", "POST"): bin_restore, ("bin", "DELETE"): bin_empty,
     ("weekly", "POST"): weekly_set, ("scan", "POST"): scan, ("wpaddress", "POST"): wp_address,
     ("visitors", "GET"): visitors, ("errors", "GET"): errors, ("file", "POST"): file_do,

@@ -71,25 +71,35 @@ def send(to: str, subject: str, body: str, reply_to: str | None = None) -> None:
         raise MailError(f"could not send to {to}: {exc}") from exc
 
 
+def _site() -> str:
+    return os.environ.get("HOSTRAL_SITE_URL", "https://hostral.com.au").rstrip("/")
+
+
 def hosting_welcome(to: str, business: str, plan: str, domain: str,
                     username: str, password: str | None) -> None:
+    """The first thing a new website customer reads. It leads to their
+    dashboard, where everything is; the technical login comes last."""
     sender = _settings()["sender"] or "us"
+    temporary = domain.endswith(".sites.hostral.com.au")
     lines = [
         f"Hello {business},",
         "",
-        f"Your {plan} hosting for {domain} is ready.",
+        f"Your {plan} plan is ready" + (". Your website starts on a free address:" if temporary else f" for {domain}."),
+        *([f"  https://{domain}"] if temporary else []),
         "",
-        "Sign in to your control panel:",
-        f"  Address:   https://{domain}/cpanel",
-        f"             (works once {domain} points at us; until then, reply",
-        "              to this email and we will send you a direct address)",
-        f"  Username:  {username}",
+        "Open your dashboard to put something on it:",
+        f"  {_site()}/#/account",
+        f"  Sign in with {to}. No account yet? Create one there with the same address.",
+        "",
+        "From the dashboard you can design a page, install WordPress, upload files,",
+        "create email addresses" + (" and connect your own domain." if temporary else " and see your visitors."),
     ]
+    if not temporary:
+        lines += ["", f"If {domain} is not registered with us, point it here first: the Domains page",
+                  "of your website shows the two records to set, with a button to copy them."]
     if password:
-        lines += [f"  Password:  {password}", "",
-                  "Please change this password the first time you sign in."]
-    else:
-        lines += ["", "Reply to this email and we will set your password with you."]
+        lines += ["", "Only if you use an FTP program, this is its login. You never need it in the dashboard:",
+                  f"  Server:    {domain}", f"  Username:  {username}", f"  Password:  {password}"]
     portal = os.environ.get("HOSTRAL_PORTAL_URL", "").strip()
     if portal:
         lines += ["", "Your billing (update your card, see invoices, cancel):", f"  {portal}"]
@@ -106,7 +116,7 @@ def mailbox_welcome(to: str, business: str, address: str, password: str, server:
              f"Hello {business},", "", f"Your mailbox {address} is ready.", "",
              "Read your mail in a browser:",
              "  https://webmail.hostral.com.au", f"  Email address: {address}", f"  Password:      {password}", "",
-             "You can set a new password at any time from your Hostral account, under Services.", "",
+             "You can set a new password at any time from your Hostral account, under Email:", f"  {_site()}/#/account/email", "",
              "Set it up in Outlook, Apple Mail or your phone with:",
              f"  Incoming (IMAP): {server}, port 993, SSL",
              f"  Outgoing (SMTP): {server}, port 465, SSL",
@@ -115,7 +125,8 @@ def mailbox_welcome(to: str, business: str, address: str, password: str, server:
              f"  MX  mx1.{server} (priority 10)", f"  MX  mx2.{server} (priority 10)",
              f"  MX  mx3.{server} (priority 20)", f"  MX  mx4.{server} (priority 30)",
              f"  TXT v=spf1 include:spf.{server} ~all",
-             "If your domain is with us, reply to this email and we will set these for you.",
+             "If your domain is registered with us, one press does it: open the mailbox under Email in",
+             "your Hostral account and choose Set it up for me.",
              "", "Anything else, just reply: a person reads this inbox.", "", "Hostral",
              _settings()["sender"] or ""]))
 
@@ -157,7 +168,7 @@ def cert_validation(to: str, business: str, name: str, proofs: list[dict]) -> No
 def cert_issued(to: str, business: str, name: str) -> None:
     send(to, f"Your SSL certificate for {name} is issued",
          "\n".join([f"Hello {business},", "", f"The SSL certificate for {name} has been issued.", "",
-                    "Sign in at hostral.com.au, open My account, then Services, and choose Download certificate.",
+                    "Sign in to your Hostral account and choose Download certificate:", f"  {_site()}/#/account",
                     "The download holds the certificate, the chain and the private key.",
                     "Keep the private key to yourself.", "",
                     "If your website is hosted with us, reply to this email and we will install it for you.",
@@ -170,7 +181,7 @@ def transfer_started(to: str, business: str, domain: str) -> None:
                     "What happens next:",
                     "  1. Your current provider may email you to approve the transfer. Approve it to speed things up.",
                     "  2. The move usually completes within five days. Your website and email keep working throughout.",
-                    "  3. We email you when it is done, and the domain appears in My account.", "",
+                    "  3. We email you when it is done, and the domain appears in your account under Domains.", "",
                     "One year is added to the domain's registration as part of the transfer.", "",
                     "If the transfer is refused, reply to this email and we will sort it out with you.",
                     "", "Hostral", _settings()["sender"] or ""]))
@@ -182,8 +193,8 @@ def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
          "\n".join([f"Hello {business},", "",
                     f"{domain} is now registered in your name for {years} year"
                     f"{'' if years == 1 else 's'}, with auto-renew on.",
-                    "", "You do not need to do anything. To change where it points,",
-                    "reply to this email.", "", "Hostral", sender]))
+                    "", "You do not need to do anything. To choose where it leads, or to connect it to your",
+                    "website, open it under Domains in your Hostral account:", f"  {_site()}/#/account/domains", "", "Hostral", sender]))
 
 
 def owner_address() -> str:

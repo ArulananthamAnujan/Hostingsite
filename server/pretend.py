@@ -44,6 +44,18 @@ def _php() -> dict[str, Any]:
     return {"result": "success", "selected_version": "8.3", "default_version": "8.3", "available_versions": rows}
 
 
+def dns(name: str, kind: str) -> list[str]:
+    """The public DNS, as far as records were added in this dry run."""
+    import synergy
+    out = []
+    for rows in synergy._PRETEND_DNS.values():
+        for r in rows:
+            if str(r.get("hostName") or r.get("recordName") or "").rstrip(".") == name and str(r.get("type") or r.get("recordType") or "").upper() == kind:
+                body = str(r.get("content") or r.get("recordContent") or "")
+                out.append(f"{r.get('prio') or r.get('recordPrio') or 0} {body}" if kind == "MX" else body)
+    return out
+
+
 class Pretend:
     """Stands in for sites.Panel."""
 
@@ -64,15 +76,7 @@ class Pretend:
         return next(iter(self.dns(name, "A")), "198.51.100.7")
 
     def dns(self, name: str, kind: str) -> list[str]:
-        """The public DNS, as far as records were added in this dry run."""
-        import synergy
-        out = []
-        for zone, rows in synergy._PRETEND_DNS.items():
-            for r in rows:
-                if str(r.get("hostName") or r.get("recordName") or "").rstrip(".") == name and str(r.get("type") or r.get("recordType") or "").upper() == kind:
-                    body = str(r.get("content") or r.get("recordContent") or "")
-                    out.append(f"{r.get('prio') or r.get('recordPrio') or 0} {body}" if kind == "MX" else body)
-        return out
+        return dns(name, kind)
 
     def look(self, address: str) -> dict[str, Any]:
         return {"up": True, "status": 200, "title": "Welcome", "https": True, "frame": True, "ms": 240, "points_to": IP}
