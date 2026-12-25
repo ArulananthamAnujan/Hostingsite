@@ -136,5 +136,6 @@ say "Looking at it from outside"
 page="$(curl -fsS --max-time 15 "$SITE/" || true)"
 file="$(printf '%s' "$page" | grep -o 'vendor/dash.js?v=[a-z0-9]*' | head -1)"
 if [ -n "$file" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SITE/$file")" = 200 ]; then fine "the site serves $file"; else bad "the site does not serve the new dashboard"; fi
+curl -sI --max-time 15 "$SITE/" | grep -i '^content-security-policy' | grep -qi 'frame-src\|child-src\|default-src' && bad "the site forbids frames, so the picture of a customer's website stays empty" || fine "pictures of customers' websites may show"
 [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$API/health")" = 200 ] && fine "the service answers at $API" || bad "$API does not answer"
 printf '\nLive: %s\nTo go back: bash server/release.sh back\n' "$(git -C "$SRC" log --oneline -1 2>/dev/null || true)"

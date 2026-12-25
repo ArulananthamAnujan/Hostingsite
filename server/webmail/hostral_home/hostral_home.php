@@ -14,6 +14,7 @@
 class hostral_home extends rcube_plugin
 {
     private $list;
+    private $fresh = false;
 
     #[\Override]
     public function init()
@@ -30,6 +31,7 @@ class hostral_home extends rcube_plugin
             $file = rcube::get_instance()->config->get('hostral_home_list', '/var/roundcube/home/domains.json');
             $read = @file_get_contents($file);
             $this->list = $read ? (json_decode($read, true) ?: []) : [];
+            $this->fresh = $read && time() - (int) @filemtime($file) < 120;
         }
 
         $address = strtolower(trim((string) $address));
@@ -53,15 +55,20 @@ class hostral_home extends rcube_plugin
         $relay = (string) rcube::get_instance()->config->get('hostral_relay', '');
         $port = (int) ($this->list['ports'][$server] ?? 0);
 
-        // The relay notices a new server within a few seconds, so give it a moment.
+        // The relay notices a new server within a few seconds, so give it a
+        // moment then. At any other time a silent relay means it cannot reach
+        // that server, and we go there ourselves.
         if ($relay !== '' && $port) {
-            for ($i = 0; $i < 16; $i++) {
+            $tries = $this->fresh ? 16 : 1;
+            for ($i = 0; $i < $tries; $i++) {
+                if ($i) {
+                    usleep(500000);
+                }
                 if ($open = @fsockopen($relay, $port, $no, $why, 1)) {
                     fclose($open);
                     $args['host'] = $relay . ':' . $port;
                     return $args;
                 }
-                usleep(500000);
             }
         }
 
