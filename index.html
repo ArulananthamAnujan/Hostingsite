@@ -2190,7 +2190,7 @@ function domDraw(o,l,x){
   var box=$("mg_d"); if (!box) return;
   if (!x.ok){ box.innerHTML="<p class=\"note bad\">"+esc(x.j.error||"Could not load your domain.")+"</p>"; return; }
   var d=x.j, au=/\.au$/.test(d.domain), ns=(d.nameservers||[]).join(", ");
-  var h="<h3>Domain details</h3><div class=\"kv\"><div><span>Renews</span><b>"+esc(d.expires||"\u2014")+"</b></div><div><span>Name servers</span><b class=\"mono\">"+esc(ns||"\u2014")+"</b></div><div><span>WHOIS privacy</span><b>"+(au?"Not offered on .au names":(d.privacy?"On":"Off"))+(au?"":" <button class=\"btn btn-o xs\" data-act=\"mgpriv\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-on=\""+(d.privacy?"0":"1")+"\">Turn "+(d.privacy?"off":"on")+"</button>")+"</b></div></div>";
+  var h="<h3>Domain details</h3><div class=\"kv\"><div><span>Renews</span><b>"+esc(niceDate(d.expires)||"\u2014")+"</b></div><div><span>Name servers</span><b class=\"mono\">"+esc(ns||"\u2014")+"</b></div><div><span>WHOIS privacy</span><b>"+(au?"Not offered on .au names":(d.privacy?"On":"Off"))+(au?"":" <button class=\"btn btn-o xs\" data-act=\"mgpriv\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-on=\""+(d.privacy?"0":"1")+"\">Turn "+(d.privacy?"off":"on")+"</button>")+"</b></div></div>";
   h+="<h3 style=\"margin-top:26px\">DNS records</h3>";
   if (!d.dns) h+="<p class=\"muted\">DNS for this domain is not managed here yet. Send us a message from Support and we will switch it on.</p>";
   else {
@@ -2882,7 +2882,7 @@ function tDomains(){
   ds.forEach(function(d){
     var b=biz(d.businessId), left=daysTo(d.expires||addYear());
     h += "<tr><td class=\"mono\">"+esc(d.name)+"</td><td>"+esc(b?b.name:"unknown")+"</td>"
-      + "<td><span class=\"tag "+(left<30?"warn":"ok")+"\">"+esc(d.expires||"—")+"</span><div class=\"xs muted\">"+(left<0?"expired":left+" days")+"</div></td>"
+      + "<td><span class=\"tag "+(left<30?"warn":"ok")+"\">"+esc(niceDate(d.expires)||"—")+"</span><div class=\"xs muted\">"+(left<0?"expired":left+" days")+"</div></td>"
       + "<td>"+(d.autoRenew?"<span class=\"tag ok\">on</span>":"<span class=\"tag neu\">off</span>")+"</td>"
       + "<td class=\"mono\">"+money(d.price)+"</td>"
       + "<td>"+(CAN_WRITE?"<button class=\"btn btn-o xs\" onclick=\"renewDomain('"+esc(d.id)+"')\">Renew</button>":"")+"</td></tr>";
