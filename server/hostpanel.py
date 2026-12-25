@@ -343,9 +343,9 @@ def file_upload(email: str, order_id: Any, line_no: Any, folder: Any, name: Any,
 def folder_new(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> None:
     panel, _ = _open(email, order_id, line_no, synergy)
     user = _user(email, order_id, line_no, synergy)
-    rows = panel.api2(user, "Fileman", "mkdir", path=f"/home/{user}/{_path(b.get('folder'))}", name=_name(b.get("name")))
-    if rows and not int(rows[0].get("result") or 0):
-        raise ManageError(str(rows[0].get("reason") or "That folder could not be made.")[:160])
+    # A refusal comes back as an error, which api2 raises; the reply to a
+    # folder that was made carries no "result" field to test (seen live).
+    panel.api2(user, "Fileman", "mkdir", path=f"/home/{user}/{_path(b.get('folder'))}", name=_name(b.get("name")))
 
 
 def file_bin(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) -> None:
@@ -530,13 +530,14 @@ def test_copy(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str
     home = f"/home/{user}/{WEB}"
     if COPY in names:
         panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"{home}/{COPY}", doubledecode="0")
-    made = panel.api2(user, "Fileman", "mkdir", path=home, name=COPY)
-    if made and not int(made[0].get("result") or 0):
-        raise ManageError("The test copy could not be made. Try again in a moment.")
+    panel.api2(user, "Fileman", "mkdir", path=home, name=COPY)
     copied = 0
     for name in names:
         if name in (COPY, ".well-known", "cgi-bin") or name.startswith(".trash"):
             continue
         done = panel.api2(user, "Fileman", "fileop", op="copy", sourcefiles=f"{home}/{name}", destfiles=f"{home}/{COPY}", doubledecode="0")
         copied += 1 if (not done or int(done[0].get("result") or 0)) else 0
-    return {"url": f"http://{domain}/{COPY}/", "folder": f"{WEB}/{COPY}", "copied": copied}
+    after = [str(f.get("file")) for f in panel.uapi("Fileman", "list_files", dir=f"{WEB}/{COPY}", show_hidden="1").get("data") or [] if isinstance(f, dict)]
+    if not after:
+        raise ManageError("The test copy could not be made. Send us a message from Support and we will look at it.")
+    return {"url": f"http://{domain}/{COPY}/", "folder": f"{WEB}/{COPY}", "copied": len(after)}
