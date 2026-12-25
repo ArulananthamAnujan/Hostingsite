@@ -7,8 +7,8 @@
 <meta name="hostral-api" content="">
 <title>Hostral — Australian web hosting</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='16' y1='14' x2='48' y2='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2312D9A0'/%3E%3Cstop offset='1' stop-color='%232F6BFF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%23070D1F'/%3E%3Cg fill='url(%23g)'%3E%3Crect x='15' y='14' width='8' height='36' rx='4'/%3E%3Crect x='41' y='14' width='8' height='36' rx='4'/%3E%3Crect x='15' y='38' width='34' height='8' rx='4'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="preload" href="vendor/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="vendor/fonts/manrope-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/fonts.css">
 <style>
 :root{
@@ -16,12 +16,12 @@
   --blue:#2F6BFF; --blue-2:#5B8CFF; --blue-dk:#1E4FD8;
   --mint:#12D9A0; --mint-dk:#0B9E75;
   --amber:#FFB020;
-  --bg:#F5F7FC; --card:#FFFFFF;
-  --line:#E3E9F4; --line-2:#EDF1F8;
-  --text:#0C1530; --muted:#5F6F8C; --faint:#8A99B3;
+  --bg:#F7F5F2; --card:#FFFFFF;
+  --line:#E6E2DA; --line-2:#EFECE6;
+  --text:#14171F; --muted:#5E6472; --faint:#8D929E;
   --rose:#E8554F;
-  --h:"Manrope","Segoe UI",Helvetica,Arial,sans-serif;
-  --b:"Inter","Segoe UI",Helvetica,Arial,sans-serif;
+  --h:"Bricolage Grotesque","Segoe UI",Helvetica,Arial,sans-serif;
+  --b:"Figtree","Segoe UI",Helvetica,Arial,sans-serif;
   --m:ui-monospace,SFMono-Regular,Menlo,monospace;
   --r:16px; --r-sm:10px;
   --sh:0 1px 2px rgba(12,21,48,.04), 0 6px 20px rgba(12,21,48,.06);
@@ -701,6 +701,74 @@ body:not(.public) #sec-more{display:none}
   .tb th,.tb td{padding-left:18px;padding-right:18px}.pn:not(.flush) .tw{margin:0 -18px}
   .pn-h.pad,.pad{padding-left:18px;padding-right:18px}
 }
+
+/* ================= 2027 look: light, airy, product-led ================= */
+.btn{border-radius:999px}
+.hdr{background:rgba(247,245,242,.86);border-bottom:1px solid var(--line)}
+.hdr .logo{color:var(--text)}
+.nav button{color:var(--muted)}.nav button:hover{color:var(--text);background:rgba(20,23,31,.05)}.nav button.on{color:var(--text)}
+.authbar .who{color:var(--muted)}
+.authbar button{border-color:var(--line);color:var(--text);border-radius:999px;background:#fff}
+.authbar button:hover{background:#fff;border-color:#CFC9BD}
+.authbar button.solid{background:var(--text);color:#fff;border-color:var(--text)}.authbar button.solid:hover{background:#2A2F3B}
+.hero.v2{background:var(--bg);color:var(--text);padding:76px 0 96px}
+.hero.v2:before{width:560px;height:560px;background:#CFE0FF;top:-260px;left:-180px;opacity:.9}
+.hero.v2:after{width:480px;height:480px;background:#C9F5E6;bottom:-260px;right:-120px;opacity:.75}
+.hero.v2 h1{color:var(--text);font-size:clamp(40px,5.6vw,72px);line-height:1.0;letter-spacing:-.045em}
+.hero.v2 .ol{display:block;color:transparent;-webkit-text-stroke:1.5px var(--blue);background:linear-gradient(90deg,var(--blue),#19B8C9) no-repeat 0 0/0% 100%;-webkit-background-clip:text;background-clip:text;animation:olfill 1.5s .5s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes olfill{to{background-size:100% 100%;-webkit-text-stroke-color:transparent}}
+.hero.v2 .lede{color:var(--muted);font-size:19px;max-width:46ch}
+.hero.v2 .chip{background:#fff;border-color:var(--line);color:var(--text);box-shadow:var(--sh)}
+.hero.v2 .hnote{color:var(--muted)}.hero.v2 .hnote svg{color:var(--mint-dk)}
+.bgword{position:absolute;right:-30px;top:-40px;font:800 300px/1 var(--h);letter-spacing:-.06em;color:rgba(20,23,31,.035);pointer-events:none;user-select:none}
+.hshots{position:relative;min-height:440px}
+.shot{margin:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 30px 70px rgba(20,23,31,.16),0 4px 12px rgba(20,23,31,.06)}
+.shot img{display:block;width:100%;height:auto}
+.hshots .main{width:118%;transform:perspective(1600px) rotateY(-9deg) rotateX(3deg);transform-origin:left center}
+.hshots .ph{position:absolute;width:26%;left:-7%;bottom:-36px;border-radius:26px;border:6px solid #14171F;box-shadow:0 24px 50px rgba(20,23,31,.28)}
+.float{position:absolute;background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 16px 10px 12px;font:600 14px var(--b);box-shadow:0 14px 34px rgba(20,23,31,.14);display:flex;align-items:center;gap:9px;animation:bob 5s ease-in-out infinite}
+.float i{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(18,217,160,.18)}
+.float.f1{top:-14px;right:6%}.float.f2{bottom:22px;right:-2%;animation-delay:-2.4s}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.steps4{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.split{position:relative;overflow:hidden;padding:104px 0}
+.sp-g{display:grid;grid-template-columns:.85fr 1.15fr;gap:72px;align-items:center;position:relative}
+.split.flip .sp-t{order:2}
+.sp-t .kick{color:var(--blue);font-weight:700;font-size:14px;margin-bottom:14px}
+.sp-t h2{font-size:clamp(30px,3.6vw,46px);line-height:1.04;letter-spacing:-.04em}
+.sp-t p{color:var(--muted);font-size:18px;line-height:1.6;margin:18px 0 20px;max-width:44ch}
+.ticks{list-style:none;padding:0;margin:0 0 28px;display:flex;flex-direction:column;gap:10px;font-size:16px}
+.ticks li{display:flex;gap:10px;align-items:flex-start}.ticks svg{width:18px;height:18px;flex:none;margin-top:3px;color:var(--mint-dk)}
+.sideword{position:absolute;left:-18px;top:50%;font:800 190px/1 var(--h);letter-spacing:-.05em;color:rgba(20,23,31,.04);writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);pointer-events:none;user-select:none}
+.split.flip .sideword{left:auto;right:-18px}
+.js-rv .rv{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+.js-rv .rv.in{opacity:1;transform:none}
+.fcard{border-radius:22px;border-color:var(--line)}
+.pcard{border-radius:24px}
+.shead h2{letter-spacing:-.04em}
+#sec-domains{background:var(--navy);color:#fff}
+#sec-domains .shead h2{color:#fff}#sec-domains .shead p{color:rgba(255,255,255,.72)}#sec-domains .shead .kick{color:var(--mint)}
+#sec-domains h3{color:#fff}#sec-domains > .wrap > p.muted,#sec-domains .sm.muted.center{color:rgba(255,255,255,.7) !important}
+#sec-domains .drow,#sec-domains .card,#sec-domains .scard,#sec-domains .icard{color:var(--text)}
+.svc-head{background:var(--bg);color:var(--text);background-image:radial-gradient(700px 380px at 0% 110%,#D6E4FF,transparent 62%),radial-gradient(620px 340px at 100% -10%,#CFF6E8,transparent 62%);position:relative;overflow:hidden}
+.svc-head:after{content:attr(data-w);position:absolute;right:-20px;bottom:-70px;font:800 260px/1 var(--h);letter-spacing:-.06em;color:rgba(20,23,31,.04);pointer-events:none;text-transform:capitalize}
+.svc-head .wrap{position:relative;z-index:1}
+.svc-kick{color:var(--blue-dk);border-color:#BFD2FF;background:#fff}
+.svc-lead{color:var(--muted)}
+.svc-from{color:var(--muted)}.svc-from b{color:var(--text)}
+.svc-head .btn-g,.hero.v2 .btn-g{background:#fff;color:var(--text);border-color:var(--line)}
+.svc-fact{background:#fff;border-color:var(--line);box-shadow:0 14px 34px rgba(20,23,31,.07);backdrop-filter:none}
+.svc-fact:nth-child(even){background:#fff;transform:translateY(22px)}
+.svc-fact span:last-child{color:var(--muted)}
+.svc-get li{background:var(--bg)}
+.public .hdr .nav button.on{color:var(--text);background:rgba(20,23,31,.07);font-weight:600}
+.burger{background:#fff;border-color:var(--line);color:var(--text)}
+#sec-domains [class*="card"] h3,#sec-domains [class*="card"] h4,#sec-domains [class*="card"] b{color:var(--text)}
+@media (max-width:1000px){.hshots .main{width:100%;transform:none}.hshots .ph{left:auto;right:4%;width:24%}.float.f2{right:auto;left:0}.bgword{font-size:180px}}
+@media (max-width:900px){.sp-g{grid-template-columns:1fr;gap:34px}.split.flip .sp-t{order:0}.split{padding:64px 0}.sideword{display:none}.hero.v2{padding:44px 0 70px}.hshots{min-height:0;margin-top:14px}.bgword{display:none}.svc-fact:nth-child(even){transform:none}.svc-head:after{display:none}}
+@media (max-width:900px){.steps4 .svc-how li,.svc-how li{text-align:left;padding:0 0 0 66px;min-height:48px}.svc-how li:before{position:absolute;left:0;top:0;margin:0}.svc-h{text-align:left}
+  .nav{background:var(--bg) !important;border-color:var(--line) !important}}
+@media (max-width:520px){.float{display:none}.hshots .ph{display:none}}
 </style>
 </head>
 <body>
@@ -734,36 +802,96 @@ body:not(.public) #sec-more{display:none}
 
 <main>
 <div id="view-site">
-  <div class="hero" id="sec-top">
+  <div class="hero v2" id="sec-top">
+    <div class="bgword" aria-hidden="true">Hostral</div>
     <div class="wrap hgrid">
       <div>
-        <span class="chip"><span class="pulse"></span> Australian hosting · People on chat day and night</span>
-        <h1>Hosting that someone<br><em>actually answers for.</em></h1>
+        <span class="chip"><span class="pulse"></span> Australian hosting, with people on chat day and night</span>
+        <h1>Hosting that someone <span class="ol">actually answers for.</span></h1>
         <p class="lede">Web hosting, .au domains, business email and team file storage for small business. Set up within minutes of ordering, with a person to ask when you need one.</p>
         <div class="hcta">
-          <button class="btn btn-m" onclick="go('site','plans')">See plans and pricing</button>
-          <button class="btn btn-g" onclick="openDrawer('contact')">Talk to a human</button>
+          <button class="btn btn-p" onclick="go('site','plans')">See plans and pricing</button>
+          <button class="btn btn-o" onclick="chatToggle()">Talk to a person</button>
         </div>
         <div class="hnote">
-          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Set up in minutes</span>
-          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> No lock-in contract</span>
-          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="#12D9A0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> 30-day refund</span>
+          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Set up in minutes</span>
+          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> No lock-in contract</span>
+          <span><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> 30-day refund</span>
         </div>
       </div>
-      <div class="glass" id="fleet"></div>
+      <div class="hshots" aria-hidden="true">
+        <figure class="shot main"><img src="vendor/img/overview.webp" width="1280" height="820" alt=""></figure>
+        <figure class="shot ph"><img src="vendor/img/phone.webp" width="390" height="800" alt=""></figure>
+        <div class="float f1"><i></i>Backed up every hour</div>
+        <div class="float f2"><i></i>A person on chat, day and night</div>
+      </div>
+      <div class="glass" id="fleet" hidden></div>
     </div>
   </div>
 
+  <section class="steps4">
+    <div class="wrap">
+      <h2 class="svc-h">From order to online, in four steps</h2>
+      <ol class="svc-how rv">
+        <li><b>Pick what you need</b><span>Hosting, a domain, email or team storage. Add more whenever you like.</span></li>
+        <li><b>Pay securely</b><span>You pay on Stripe's page. Your card details never touch this site.</span></li>
+        <li><b>It is built straight away</b><span>Hosting, domains and mailboxes are created within minutes of payment.</span></li>
+        <li><b>Run it from your account</b><span>Sign-in details arrive by email, and a person is there if you get stuck.</span></li>
+      </ol>
+    </div>
+  </section>
+
   <div class="stripe"><div class="wrap"><div class="row" id="stripe"></div></div></div>
 
-  <section id="sec-why">
+  <section class="split" id="sec-show1">
+    <div class="sideword" aria-hidden="true">Build</div>
+    <div class="wrap sp-g rv">
+      <div class="sp-t">
+        <div class="kick">Website builder</div>
+        <h2>Build your site without writing a line of code.</h2>
+        <p>Pick a starting layout, drag sections into place, and change the words and pictures to yours. Publish to your own domain when you are happy with it.</p>
+        <ul class="ticks"><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Comes with every hosting plan</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Preview on computer, tablet and phone</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Nothing goes live until you press Publish</li></ul>
+        <button class="btn btn-o" onclick="go('site','plans')">See hosting plans</button>
+      </div>
+      <figure class="shot"><img src="vendor/img/builder.webp" width="1280" height="820" loading="lazy" alt="The Hostral website builder, with a page being edited and a list of sections to drag in"></figure>
+    </div>
+  </section>
+
+  <section class="split flip" id="sec-show2" style="background:#fff">
+    <div class="sideword" aria-hidden="true">Manage</div>
+    <div class="wrap sp-g rv">
+      <div class="sp-t">
+        <div class="kick">Your account</div>
+        <h2>Everything you run, in one tidy place.</h2>
+        <p>Change plan, edit DNS records, reset a password or download an invoice yourself, in a few clicks. No tickets, no waiting.</p>
+        <ul class="ticks"><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Add a service without leaving your account</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> DNS records explained in plain words</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Two-step sign-in to keep it safe</li></ul>
+        <button class="btn btn-o" onclick="openAccount()">Go to my account</button>
+      </div>
+      <figure class="shot"><img src="vendor/img/dns.webp" width="1280" height="820" loading="lazy" alt="A domain's page in the Hostral account, showing its renewal date and DNS records"></figure>
+    </div>
+  </section>
+
+  <section class="split" id="sec-show3">
+    <div class="sideword" aria-hidden="true">Share</div>
+    <div class="wrap sp-g rv">
+      <div class="sp-t">
+        <div class="kick">Hostral Drive</div>
+        <h2>One place for your team's files.</h2>
+        <p>Buy the space once and give every staff member their own login. When someone leaves, remove them in a click; their files stay with the business.</p>
+        <ul class="ticks"><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Pay for space, not per person</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Works in any browser and on phones</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> You add and remove people yourself</li></ul>
+        <button class="btn btn-o" onclick="go('site','storage')">See Drive plans</button>
+      </div>
+      <figure class="shot"><img src="vendor/img/drive.webp" width="1280" height="820" loading="lazy" alt="The Drive team page, showing space used and the people who have access"></figure>
+    </div>
+  </section>
+
+  <section id="sec-why" style="background:#fff">
     <div class="wrap">
       <div class="shead">
-        <div class="kick">Why Hostral</div>
-        <h2>Everything included, nothing to work out later</h2>
-        <p>The things other hosts charge extra for, or leave you to configure at 11pm, are simply part of the plan.</p>
+        <div class="kick">On every hosting plan</div>
+        <h2>The things other hosts charge extra for</h2>
       </div>
-      <div class="fgrid" id="why"></div>
+      <div class="fgrid rv" id="why"></div>
     </div>
   </section>
 
@@ -1659,7 +1787,7 @@ function route(){
   else if (LEGAL[p[0]]) legalPage(p[0]);
   else if (p[0]!=="link") appHide();
 }
-function accountLink(){ authBar(); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
+function accountLink(){ authBar(); setTimeout(revealInit,0); setTimeout(accountStart,0); }   /* after the whole script has run: the tables below are not filled in yet at start-up */
 function accountStart(){
   chatMount();
   fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){ CFG.servers=!!c.servers; }).catch(function(){});
@@ -1867,9 +1995,9 @@ function servicePage(k){
   var S=SVC[k], X=SVCX[k], sec=$("sec-"+S.sec); if (!sec) return;
   appHide(); homePage(); document.body.setAttribute("data-page",k);
   Array.prototype.forEach.call(document.querySelectorAll("#view-site > section, #view-site > .hero"),function(e){ e.classList.toggle("svc-on", e===sec); });
-  var head=document.createElement("div"); head.id="svc-head"; head.className="svc-head";
+  var head=document.createElement("div"); head.id="svc-head"; head.className="svc-head"; head.setAttribute("data-w",S.t.split(" ").pop());
   head.innerHTML="<div class=\"wrap svc-hg\"><div><div class=\"svc-kick\">"+S.t+"</div><h1>"+X.h+"</h1><p class=\"svc-lead\">"+S.l+"</p>"
-    + "<div class=\"svc-cta\"><button class=\"btn btn-m\" onclick=\"document.getElementById('sec-"+S.sec+"').scrollIntoView({behavior:'smooth'})\">"+X.cta+"</button><button class=\"btn btn-g\" onclick=\"chatToggle()\">Ask a person</button></div>"
+    + "<div class=\"svc-cta\"><button class=\"btn btn-p\" onclick=\"document.getElementById('sec-"+S.sec+"').scrollIntoView({behavior:'smooth'})\">"+X.cta+"</button><button class=\"btn btn-g\" onclick=\"chatToggle()\">Ask a person</button></div>"
     + "<p class=\"svc-from\">"+(X.from?"<b>"+X.from+"</b> \u00b7 ":"")+"No lock-in \u00b7 30-day refund</p></div>"
     + "<div class=\"svc-facts\">"+X.facts.map(function(f){ return "<div class=\"svc-fact\"><span class=\"svc-ic\">"+icon(f[0])+"</span><b>"+f[1]+"</b><span>"+f[2]+"</span></div>"; }).join("")+"</div></div>";
   sec.parentNode.insertBefore(head,sec);
@@ -2103,6 +2231,12 @@ var PAGES={
 };
 
 /* Two-step sign-in: a code from an authenticator app as well as the password */
+function revealInit(){
+  if (!("IntersectionObserver" in window)) return;
+  document.documentElement.classList.add("js-rv");
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } }); },{threshold:.12});
+  Array.prototype.forEach.call(document.querySelectorAll(".rv"),function(e){ io.observe(e); });
+}
 function tsQr(uri){
   var draw=function(){ var e=$("ts_qr"); if (!e || !window.qrcode) return; try{ var q=qrcode(0,"M"); q.addData(uri); q.make(); e.innerHTML=q.createSvgTag({cellSize:5,margin:4,scalable:false}); }catch(x){ e.hidden=true; } };
   if (window.qrcode) return draw();
