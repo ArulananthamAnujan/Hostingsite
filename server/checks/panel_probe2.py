@@ -56,3 +56,26 @@ if what == "menu":
     print(st, len(body))
     names = sorted(set(re.findall(r'href="([^"]*?/?frontend/jupiter/[^"]+|[a-z_0-9]+/[^" ]*?(?:html|php|pl|cgi)[^" ]*)"', body)))
     print("\n".join(n.replace("/frontend/jupiter/", "") for n in names)[:3500])
+if what == "phpget":
+    st, ct, url, body = get("/frontend/jupiter/lveversion/php_selector.live.pl?cgiaction=sendRequest",
+                            {"command": "cloudlinux-selector", "method": "get", "params[interpreter]": "php"})
+    open("/root/php.json", "w").write(body)
+    print(st, ct, len(body)); 
+    try:
+        j = json.loads(body)
+        print("keys:", list(j.keys()))
+        print({k: v for k, v in j.items() if not isinstance(v, (list, dict))})
+        for v in j.get("available_versions", []) or []:
+            print("  version:", {k: x for k, x in v.items() if not isinstance(x, (list, dict))}, "extensions:", len(v.get("extensions", [])), "options:", len(v.get("options", [])))
+        first = (j.get("available_versions") or [{}])[0]
+        print("  sample option:", json.dumps((first.get("options") or [{}])[0])[:300])
+        print("  option names:", [o.get("name") for o in first.get("options", [])][:60] if isinstance(first.get("options"), list) else str(first.get("options"))[:300])
+    except ValueError:
+        print(body[:600])
+if what == "text":
+    st, ct, url, body = get(sys.argv[4])
+    body = re.sub(r"(?s)<(script|style|svg)[^>]*>.*?</\1>", " ", body)
+    print(st, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body))[int(sys.argv[5]) if len(sys.argv) > 5 else 0:][:3000])
+if what == "uapi":
+    f = dict(a.split("=", 1) for a in sys.argv[6:])
+    print(json.dumps(panel.uapi(sys.argv[4], sys.argv[5], **f), default=str)[:3000])
