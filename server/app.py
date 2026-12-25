@@ -692,8 +692,23 @@ def _watch_certificates() -> None:
             log.warning("certificate check failed: %s", exc)
 
 
+def _weekly_backups() -> None:
+    """Between two and five in the morning in Sydney, goes through the websites
+    whose weekly backup is due. A site already done this week is passed over,
+    so a restart never makes a second copy."""
+    import hosttools
+    while True:
+        time.sleep(1200)
+        if 2 <= hosttools.datetime.now(hosttools.SYDNEY).hour < 5:
+            try:
+                log.info("weekly backups: %s", hosttools.weekly_round(Synergy.from_env()))
+            except Exception as exc:                  # never let the watcher die
+                log.warning("weekly backups failed: %s", exc)
+
+
 if os.environ.get("HOSTRAL_NO_WATCHERS") != "1":
     threading.Thread(target=_watch_certificates, daemon=True, name="certs").start()
+    threading.Thread(target=_weekly_backups, daemon=True, name="weekly").start()
 
 
 @app.get("/account/cert/<cert_id>")
@@ -774,8 +789,6 @@ def account_service(order_id: str, line_no: str, what: str):
             return jsonify(hostpanel.stats(email, order_id, line_no, syn)), 200
         if what == "speed" and request.method == "POST":
             return jsonify(hostpanel.speed(email, order_id, line_no, syn)), 200
-        if what == "scan" and request.method == "POST":
-            return jsonify(hostpanel.security(email, order_id, line_no, syn)), 200
         if what == "mailbox":
             box = request.get_json(silent=True) or {}
             if request.method == "POST" and box.get("change"):

@@ -16,6 +16,7 @@ import io
 import ipaddress
 import json
 import logging
+import os
 import re
 import secrets
 import socket
@@ -44,6 +45,7 @@ SYDNEY = timezone(timedelta(hours=11))
 
 _SEEN: dict[str, tuple[float, Any]] = {}
 _WARMED: dict[str, float] = {}
+_TELLING = threading.Lock()
 
 
 def _store() -> sqlite3.Connection:
@@ -53,7 +55,21 @@ def _store() -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS tool_jobs (site TEXT PRIMARY KEY, what TEXT NOT NULL, state TEXT NOT NULL, said TEXT NOT NULL, at INTEGER NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_tickets (code TEXT PRIMARY KEY, expires INTEGER NOT NULL, held TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_overviews (site TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS tool_notes (site TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (site, name))")
     return con
+
+
+def _note(order_id: Any, line_no: Any, name: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A small thing remembered about one website: its last malware check, and
+    whether weekly backups are on. Reads when no data is given."""
+    site = f"{order_id}/{line_no}"
+    with _store() as con:
+        if data is not None:
+            con.execute("INSERT INTO tool_notes (site, name, data, at) VALUES (?,?,?,?) ON CONFLICT(site, name) DO UPDATE SET data=excluded.data, at=excluded.at",
+                        (site, name, json.dumps(data), int(time.time())))
+            return dict(data, at=int(time.time()))
+        row = con.execute("SELECT data, at FROM tool_notes WHERE site=? AND name=?", (site, name)).fetchone()
+    return dict(json.loads(row["data"]), at=row["at"]) if row else {}
 
 
 def _dry(panel: Any) -> bool:
@@ -118,6 +134,22 @@ def _public(host: str) -> str:
         if not ipaddress.ip_address(ip).is_global:
             return ""
     return sorted(found)[0] if found else ""
+
+
+def _dns(name: str, kind: str) -> list[str]:
+    """What the public DNS says about a name, asked over HTTPS."""
+    url = "https://cloudflare-dns.com/dns-query?" + urllib.parse.urlencode({"name": name, "type": kind})
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/dns-json", "User-Agent": "Hostral"}), timeout=8) as r:
+            reply = json.loads(r.read(200_000))
+    except (urllib.error.URLError, OSError, ValueError):
+        return []
+    code = {"MX": 15, "TXT": 16, "A": 1, "NS": 2}[kind]
+    return [str(a.get("data") or "").replace('" "', "").strip('"').rstrip(".") for a in reply.get("Answer") or [] if a.get("type") == code]
+
+
+def _ask_dns(panel: Any, name: str, kind: str) -> list[str]:
+    return panel.dns(name, kind) if _dry(panel) else _dns(name, kind)
 
 
 def _at(panel: Any, name: str) -> str:
@@ -223,6 +255,8 @@ def _gather(email: str, order_id: Any, line_no: Any, synergy: Any, quick: bool) 
             except ManageError:
                 pass
     kept, address = got["kept"] or [], own or domain
+    if use.get("email_accounts", (0, 0))[0]:
+        _tell_webmail(panel, domain)
     return {"domain": domain, "address": address, "temporary": domain.endswith(TEMP), "connected": bool(own) or not domain.endswith(TEMP),
             "waiting": [a for a in aliases if a != own and not a.endswith(TEMP)], "ip": ip, "ssl": ssl,
             "force": bool(_int(main.get("is_https_redirecting") or main.get("ssl_redirect"))),
@@ -261,7 +295,17 @@ def overview(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     draft = sites._row(order["id"], int(line_no)) or {}
     data["draft"] = bool(draft and draft.get("updated_at", 0) > draft.get("published_at", 0))
     data["designed"] = bool(draft)
+    data["scan"] = _note(order["id"], int(line_no), "scan") or None
+    data["weekly"] = _weekly(order["id"], int(line_no))["on"]
     return data
+
+
+def scan(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """The malware check, with its result remembered for the overview."""
+    out = hostpanel.security(email, order_id, line_no, synergy)
+    order, _, _ = manage._find(email, order_id, line_no)
+    _note(order["id"], int(line_no), "scan", {"checked": out["checked"], "found": len(out["found"]), "partial": out["partial"]})
+    return out
 
 
 def warm(email: str, services: list[dict[str, Any]], synergy: Any) -> None:
@@ -625,6 +669,31 @@ def wp_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synerg
     return wp_view(email, order_id, line_no, {}, synergy) if _dry(panel) else {"job": _job(order_id, line_no)}
 
 
+_WP_BLOCK = re.compile(r"\n?// Address set from the Hostral dashboard\n.*?\n// End of address\n", re.S)
+
+
+def wp_address(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Makes WordPress use one of this website's own addresses. Without this it
+    keeps sending visitors to the address it was installed at."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    name = str(b.get("name") or "").strip().lower()
+    row = next((r for r in domains_view(email, order_id, line_no, {}, synergy)["domains"] if r["name"] == name and r["kind"] in ("main", "alias")), None)
+    if not row:
+        raise ManageError("Add that domain to this website first.")
+    if not row["here"]:
+        raise ManageError("That domain does not point here yet. Try again once it does.")
+    text = panel.read("wp-config.php")
+    if not text or "<?php" not in text:
+        raise ManageError("WordPress was not found on this website.")
+    panel.write(f"wp-config-before-{_stamp()}.php", text)        # a .php file shows nothing to a visitor
+    base = ("https://" if row["secure"] else "http://") + name
+    block = f"\n// Address set from the Hostral dashboard\ndefine('WP_HOME', '{base}');\ndefine('WP_SITEURL', '{base}');\n// End of address\n"
+    bare = re.sub(r"(?m)^[ \t]*define\(\s*['\"]WP_(HOME|SITEURL)['\"].*?;[ \t]*\n?", "", _WP_BLOCK.sub("\n", text))
+    panel.write("wp-config.php", bare.replace("<?php", "<?php" + block, 1))
+    forget(order_id, line_no)
+    return {"url": base + "/"}
+
+
 def wp_open(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     """Signs the owner straight in to their WordPress."""
     panel, _ = _open(email, order_id, line_no, synergy)
@@ -663,7 +732,7 @@ def _backups(panel: Any) -> list[dict[str, Any]]:
     for f in reply.get("data") or []:
         name = str((f or {}).get("file") or "")
         if str(f.get("type")) == "dir" and _spoken(name):
-            out.append({"id": name, "when": _spoken(name), "why": "Before a restore" if name.endswith("-before-restore") else
+            out.append({"id": name, "when": _spoken(name), "why": "Weekly" if name.endswith("-weekly") else "Before a restore" if name.endswith("-before-restore") else
                         "Before something was removed" if name.endswith("-before-removing") else "Made by you"})
     return sorted(out, key=lambda x: x["id"], reverse=True)
 
@@ -684,7 +753,7 @@ def backup_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syne
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         for row, inside in zip(rows[:12], pool.map(lambda r: _contents(panel, r["id"]), rows[:12])):
             row["files"], row["bytes"] = inside, sum(x["bytes"] for x in inside)
-    return {"backups": rows[:12], "more": max(0, len(rows) - 12), "job": _job(order_id, line_no)}
+    return {"backups": rows[:12], "more": max(0, len(rows) - 12), "job": _job(order_id, line_no), "weekly": _weekly(order_id, line_no)}
 
 
 def _make(panel: Any, user: str, name: str, databases: bool = True) -> None:
@@ -774,7 +843,7 @@ def backup_make(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syne
 
 def _one_backup(panel: Any, b: dict[str, Any]) -> tuple[str, str]:
     name, file = str(b.get("id") or ""), str(b.get("file") or "")
-    if not re.fullmatch(r"\d{8}-\d{6}(-before-restore|-before-removing)?", name) or not re.fullmatch(r"[A-Za-z0-9_]+\.(tar|sql)\.gz", file):
+    if not re.fullmatch(r"\d{8}-\d{6}(-before-restore|-before-removing|-weekly)?", name) or not re.fullmatch(r"[A-Za-z0-9_]+\.(tar|sql)\.gz", file):
         raise ManageError("That backup was not found.")
     if file not in [x["file"] for x in _contents(panel, name)]:
         raise ManageError("That backup was not found.")
@@ -811,6 +880,74 @@ def backup_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], sy
     panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"/home/{user}/{KEPT}/{name}", doubledecode="0")
     forget(order_id, line_no)
     return backup_list(email, order_id, line_no, {}, synergy)
+
+
+# Weekly backups. On for every website unless its owner switches them off. Made
+# at night, kept in the same place as the owner's own, and the two latest are
+# kept. Only copies this very routine made are ever cleared away; anything the
+# owner made, and every copy from before a restore, stays until they remove it.
+
+KEEP_WEEKLY = 2
+
+
+def _weekly(order_id: Any, line_no: Any) -> dict[str, Any]:
+    kept = _note(order_id, line_no, "weekly")
+    return {"on": bool(kept.get("on", True)), "said": str(kept.get("said") or ""), "tried": _int(kept.get("tried"))}
+
+
+def weekly_set(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    _open(email, order_id, line_no, synergy)
+    _note(order_id, line_no, "weekly", dict(_weekly(order_id, line_no), on=bool(b.get("on")), said=""))
+    return backup_list(email, order_id, line_no, {}, synergy)
+
+
+def weekly_one(email: str, order_id: str, line_no: int, synergy: Any) -> str:
+    """One website's weekly backup. Returns what happened, in a few words."""
+    now = _weekly(order_id, line_no)
+    if not now["on"] or now["tried"] > time.time() - 6.5 * 86400:
+        return "not due"
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    rows = [r for r in _backups(panel) if r["id"].endswith("-weekly")]
+    used, most = _usage(panel).get("disk_usage", (0, 0))
+    held = sum(x["bytes"] for r in _backups(panel) for x in _contents(panel, r["id"]))
+    if most and used + max(0, used - held) > most * 0.95:       # a copy could be as large as the site itself
+        _note(order_id, line_no, "weekly", {"on": True, "tried": int(time.time()), "said": "The last weekly backup was skipped: there was not enough free storage for it."})
+        return "no room"
+
+    def job() -> str:
+        _make(panel, user, _stamp() + "-weekly")
+        for old in rows[KEEP_WEEKLY - 1:]:
+            if re.fullmatch(r"\d{8}-\d{6}-weekly", old["id"]):
+                panel.api2(user, "Fileman", "fileop", op="unlink", sourcefiles=f"/home/{user}/{KEPT}/{old['id']}", doubledecode="0")
+        return "Your weekly backup is ready."
+    try:
+        _work(order_id, line_no, "weekly", job, True)
+    except ManageError:
+        return "busy"
+    end = _job(order_id, line_no) or {}
+    ok = end.get("state") == "done"
+    _note(order_id, line_no, "weekly", {"on": True, "tried": int(time.time()), "said": "" if ok else "The last weekly backup did not finish. We will try again next week, or press Back up now."})
+    return "made" if ok else "failed"
+
+
+def weekly_round(synergy: Any) -> dict[str, int]:
+    """Goes once through every paid website. Called at night by the server."""
+    with pipeline.db() as con:
+        ids = [r["id"] for r in con.execute("SELECT id FROM orders WHERE state = 'active' ORDER BY created").fetchall()]
+    tally: dict[str, int] = {}
+    for oid in ids:
+        order = pipeline.get_order(oid) or {}
+        for i, line in enumerate(order.get("lines") or []):
+            if line.get("type") != "hosting":
+                continue
+            try:
+                how = weekly_one(str(order["email"]).lower(), oid, i, synergy)
+            except Exception as exc:                               # noqa: BLE001  one site's trouble never stops the others
+                log.warning("weekly backup %s/%s: %s", oid, i, type(exc).__name__)
+                how = "failed"
+            tally[how] = tally.get(how, 0) + 1
+    return tally
 
 
 def ticket(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
@@ -941,6 +1078,12 @@ def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syn
             todo.append((str(a.get("domain") or ""), "sub", place(str(a.get("documentroot") or ""))))
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         rows = list(pool.map(lambda t: row(*t), todo))
+    if any(r["here"] and not r["secure"] for r in rows) and hostpanel._RETRIED.get(f"names/{order_id}/{line_no}", 0) < time.time() - 900:
+        hostpanel._RETRIED[f"names/{order_id}/{line_no}"] = time.time()
+        try:
+            panel.uapi("SSL", "start_autossl_check")            # a name that has only just started pointing here has no padlock yet
+        except ManageError:
+            pass
     plan = PLANS.get(str(line.get("plan_id") or ""))
     return {"domains": rows, "ip": ip, "sites": {"used": 1 + sum(1 for r in rows if r["kind"] == "site"), "limit": plan.sites if plan else 1}}
 
@@ -1111,34 +1254,212 @@ def redirect_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], 
     return redirects_list(email, order_id, line_no, {}, synergy)
 
 
-def forward_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+def _mail_names(panel: Any, main: str) -> list[str]:
+    now = _domains(panel)
+    return [main] + [str(a) for a in now.get("parked_domains") or []] + [str(a.get("domain") or "") for a in now.get("addon_domains") or []]
+
+
+def _mail_records(panel: Any, name: str, ip: str) -> list[dict[str, Any]]:
+    """The records a domain needs for its email to arrive and be trusted, and
+    whether each one is already in place."""
+    dkim = next(iter(panel.uapi("EmailAuth", "validate_current_dkims", domain=name).get("data") or []), {})
+    text = [t for t in _ask_dns(panel, name, "TXT") if t.lower().startswith("v=spf1")]
+    mx = [m.split()[-1].lower().rstrip(".") for m in _ask_dns(panel, name, "MX") if m.split()]
+    here = f"mail.{name}"
+    out = [{"id": "mx", "type": "MX", "name": "@", "content": here, "prio": 0, "why": "Delivers mail to your addresses here",
+            "ok": here in mx or name in mx, "now": ", ".join(mx)[:200]},
+           {"id": "a", "type": "A", "name": "mail", "content": ip, "prio": 0, "why": "Says where the mail server is", "ok": bool(ip) and _at(panel, here) == ip, "now": ""}]
+    spf = f"v=spf1 a mx ip4:{ip} ~all"
+    out.append({"id": "spf", "type": "TXT", "name": "@", "content": spf, "prio": 0, "why": "Tells other mail services that we may send for you",
+                "ok": any(f"ip4:{ip}" in t for t in text), "now": " ".join(text)[:300]})
+    if dkim.get("expected"):
+        out.append({"id": "dkim", "type": "TXT", "name": "default._domainkey", "content": str(dkim["expected"]), "prio": 0,
+                    "why": "Signs your mail so it is not mistaken for spam", "ok": str(dkim.get("state") or "").upper() == "VALID", "now": ""})
+    return out
+
+
+def mail_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, domain = _open(email, order_id, line_no, synergy)
-    reply = panel.uapi("Email", "list_forwarders", domain=domain)
-    _said(reply, "read your forwarding")
-    return {"domain": domain, "forwards": [{"from": str(r.get("dest") or ""), "to": str(r.get("forward") or "")}
-                                           for r in reply.get("data") or [] if "@" in str(r.get("forward") or "")]}
+    got = _together({"boxes": lambda: panel.uapi("Email", "list_pops_with_disk").get("data") or [], "names": lambda: _domains(panel)})
+    if got["boxes"] is None or got["names"] is None:
+        raise ManageError("We could not read your email addresses just now. Try again in a moment.")
+    names, ip = _mail_names(panel, domain), str((got["names"].get("main_domain") or {}).get("ip") or "")
+    own = [n for n in names if not n.endswith(TEMP)]
+    more = _together({**{"f:" + n: (lambda n=n: panel.uapi("Email", "list_forwarders", domain=n).get("data") or []) for n in names},
+                      **{"r:" + n: (lambda n=n: _kept(_key(order_id, line_no, "mail:" + n), 120, lambda: _mail_records(panel, n, ip), str(b.get("fresh") or "") == "1")) for n in own}})
+    forwards = [{"from": str(r.get("dest") or ""), "to": str(r.get("forward") or "")} for n in names for r in more.get("f:" + n) or [] if "@" in str(r.get("forward") or "")]
+    return {"domain": domain, "server": _server(panel) or domain,
+            "mailboxes": [{"address": str(x.get("email") or ""), "used": str(x.get("humandiskused") or "").replace("\u00a0", " ")} for x in got["boxes"]
+                          if isinstance(x, dict) and "@" in str(x.get("email") or "")],
+            "forwards": forwards,
+            "domains": [{"name": n, "temporary": n.endswith(TEMP), "ours": bool(_mine(email, n)), "records": more.get("r:" + n) or []} for n in names]}
+
+
+def _server(panel: Any) -> str:
+    return "mail.example.net" if _dry(panel) else str(getattr(panel, "_host", "")).split(":")[0]
+
+
+def _address(panel: Any, main: str, value: Any) -> tuple[str, str]:
+    """Splits an address, and refuses one at a domain that is not on this site."""
+    text = str(value or "").strip().lower()
+    local, _, name = text.partition("@")
+    name = name or main
+    if name not in _mail_names(panel, main):
+        raise ManageError("Add that domain to this website first.")
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?", local):
+        raise ManageError("Use letters, numbers, dots or dashes for the name before the @.")
+    return local, name
+
+
+def mail_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    local, name = _address(panel, domain, b.get("address"))
+    _said(panel.uapi("Email", "add_pop", email=local, domain=name, password=_secret(b), quota="0"), "create that address")
+    forget(order_id, line_no)
+    _tell_webmail(panel, domain)
+    return dict(mail_view(email, order_id, line_no, {}, synergy), made=f"{local}@{name}")
+
+
+def mail_password(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    local, name = _address(panel, domain, b.get("address"))
+    _said(panel.uapi("Email", "passwd_pop", email=local, domain=name, password=_secret(b)), "change that password")
+    return {"ok": True}
+
+
+def mail_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Only at the owner's request, with the address typed to confirm."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    local, name = _address(panel, domain, b.get("address"))
+    if str(b.get("confirm") or "").strip().lower() != f"{local}@{name}":
+        raise ManageError("Type the full address to confirm.")
+    _said(panel.uapi("Email", "delete_pop", email=local, domain=name), "remove that address")
+    forget(order_id, line_no)
+    return mail_view(email, order_id, line_no, {}, synergy)
+
+
+def mail_fix(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Puts the missing mail records on a domain registered with us. Where mail
+    already goes somewhere else, it asks first."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    name = str(b.get("name") or "").strip().lower()
+    found = _mine(email, name)
+    if name not in _mail_names(panel, domain) or not found:
+        raise ManageError("That domain's records are not managed here. Copy the records shown to where you manage them.")
+    ip = str((_domains(panel).get("main_domain") or {}).get("ip") or "")
+    now = manage.domain_view(email, *found, synergy)
+    if not now.get("dns"):
+        raise ManageError("That domain's records are not managed here. Copy the records shown to where you manage them.")
+    have = now["records"]
+    others = [r for r in have if r["type"] == "MX" and str(r["name"]).lower().rstrip(".") == name and str(r["content"]).lower().rstrip(".") not in (f"mail.{name}", name)]
+    if others and not b.get("move"):
+        raise ManageError("Mail for this domain goes to another service now (" + str(others[0]["content"]) + "). Tick the box to move it here.")
+    for r in _mail_records(panel, name, ip):
+        if r["ok"]:
+            continue
+        host = name if r["name"] == "@" else f"{r['name']}.{name}"
+        mine = [x for x in have if x["type"] == r["type"] and str(x["name"]).lower().rstrip(".") == host]
+        if r["id"] == "spf":
+            mine = [x for x in mine if "v=spf1" in str(x["content"]).lower()]
+            if mine and "ip4:" + ip not in str(mine[0]["content"]):                 # keep whoever else may send, and add us
+                old = str(mine[0]["content"]).strip().strip('"')
+                r = dict(r, content=re.sub(r"^v=spf1", f"v=spf1 ip4:{ip}", old, flags=re.I))
+        if r["id"] == "mx":
+            for x in others:
+                manage.dns_delete(email, *found, x["id"], synergy)
+            mine = []
+        manage.dns_save(email, *found, {"type": r["type"], "name": host, "content": r["content"], "ttl": 3600, "prio": r["prio"] or 10,
+                                        **({"id": mine[0]["id"]} if mine else {})}, synergy)
+    forget(order_id, line_no)
+    return mail_view(email, order_id, line_no, {"fresh": "1"}, synergy)
+
+
+def _tell_webmail(panel: Any, main: str) -> None:
+    """Hostral Mail has to know which server holds each domain's mailboxes."""
+    if _dry(panel):
+        return
+    path = os.path.join(os.path.dirname(pipeline.DB_PATH) or ".", "webmail-domains.json")
+    try:
+        with _TELLING:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    known = json.load(f)
+            except (OSError, ValueError):
+                known = {}
+            server = _server(panel)
+            fresh = {k: v for k, v in known.items() if v != server} | {k: v for k, v in known.items() if v == server}
+            fresh.update({n: server for n in _mail_names(panel, main) if server})
+            if fresh != known:
+                with open(path + ".new", "w", encoding="utf-8") as f:
+                    json.dump(fresh, f, indent=0, sort_keys=True)
+                os.chmod(path + ".new", 0o644)                   # domain names and a server name; nothing private
+                os.replace(path + ".new", path)
+    except (OSError, ManageError) as exc:
+        log.warning("webmail list not updated: %s", type(exc).__name__)
 
 
 def forward_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, domain = _open(email, order_id, line_no, synergy)
-    local, _ = hostpanel._box({"name": b.get("from")}, domain, False)
+    local, name = _address(panel, domain, b.get("from"))
     to = str(b.get("to") or "").strip().lower()
     if not re.fullmatch(r"[^@\s,;\"'<>]{1,64}@[a-z0-9.-]{3,250}\.[a-z]{2,24}", to):
         raise ManageError("Enter the email address to forward to.")
-    if to == f"{local}@{domain}":
+    if to == f"{local}@{name}":
         raise ManageError("An address cannot forward to itself.")
-    _said(panel.uapi("Email", "add_forwarder", domain=domain, email=local, fwdopt="fwd", fwdemail=to), "add that")
-    return forward_list(email, order_id, line_no, {}, synergy)
+    _said(panel.uapi("Email", "add_forwarder", domain=name, email=local, fwdopt="fwd", fwdemail=to), "add that")
+    return mail_view(email, order_id, line_no, {}, synergy)
 
 
 def forward_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, _ = _open(email, order_id, line_no, synergy)
-    now = forward_list(email, order_id, line_no, {}, synergy)["forwards"]
-    row = next((r for r in now if r["from"] == b.get("from") and r["to"] == b.get("to")), None)
+    row = next((r for r in mail_view(email, order_id, line_no, {}, synergy)["forwards"] if r["from"] == b.get("from") and r["to"] == b.get("to")), None)
     if not row:
         raise ManageError("That was not found.")
     _said(panel.uapi("Email", "delete_forwarder", address=row["from"], forwarder=row["to"]), "remove that")
-    return forward_list(email, order_id, line_no, {}, synergy)
+    return mail_view(email, order_id, line_no, {}, synergy)
+
+
+# ------------------------------------------------------------------- the bin
+
+def bin_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    notes = str((panel.uapi("Fileman", "get_file_content", dir=".trash", file=".trash_restore").get("data") or {}).get("content") or "")
+    was = {}
+    for row in notes.splitlines():
+        name, sep, path = row.partition("=")
+        if sep:
+            was[name.strip()] = re.sub(r"^/home\d*/[^/]+/", "", path.strip())
+    out = []
+    for f in panel.uapi("Fileman", "list_files", dir=".trash", show_hidden="1").get("data") or []:
+        name = str((f or {}).get("file") or "")
+        if not name or name == ".trash_restore":
+            continue
+        when = _int(f.get("ctime") or f.get("mtime"))
+        out.append({"name": name, "dir": str(f.get("type")) == "dir", "size": "" if str(f.get("type")) == "dir" else str(f.get("humansize") or "").replace("\u00a0", " "),
+                    "at": when, "when": datetime.fromtimestamp(when, SYDNEY).strftime("%Y-%m-%d") if when else "", "was": was.get(name, "")})
+    return {"files": sorted(out, key=lambda x: -x["at"])[:200]}
+
+
+def bin_restore(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user, name = _user(email, order_id, line_no, synergy), str(b.get("name") or "")
+    if name not in [f["name"] for f in bin_list(email, order_id, line_no, {}, synergy)["files"]]:
+        raise ManageError("That is not in the bin.")
+    rows = panel.api2(user, "Fileman", "fileop", op="restorefile", sourcefiles=f"/home/{user}/.trash/{name}", doubledecode="0")
+    if rows and "result" in rows[0] and not _int(rows[0].get("result")):
+        raise ManageError("That could not be put back. The folder it came from may be gone.")
+    forget(order_id, line_no)
+    return bin_list(email, order_id, line_no, {}, synergy)
+
+
+def bin_empty(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """For good, so only with the word typed."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    if str(b.get("confirm") or "").strip().lower() != "empty":
+        raise ManageError("Type the word empty to confirm.")
+    _said(panel.uapi("Fileman", "empty_trash"), "empty the bin")
+    forget(order_id, line_no)
+    return bin_list(email, order_id, line_no, {}, synergy)
 
 
 # ------------------------------------------------------------------- visitors
@@ -1305,6 +1626,9 @@ CALLS: dict[tuple[str, str], Callable[..., dict[str, Any]]] = {
     ("names", "GET"): domains_view, ("names", "POST"): domain_add, ("names", "DELETE"): domain_remove, ("point", "POST"): domain_point,
     ("https", "POST"): https_only,
     ("redirects", "GET"): redirects_list, ("redirects", "POST"): redirect_add, ("redirects", "DELETE"): redirect_remove,
-    ("forwards", "GET"): forward_list, ("forwards", "POST"): forward_add, ("forwards", "DELETE"): forward_remove,
+    ("mail", "GET"): mail_view, ("mail", "POST"): mail_add, ("mail", "DELETE"): mail_remove, ("mailpassword", "POST"): mail_password, ("mailfix", "POST"): mail_fix,
+    ("forwards", "POST"): forward_add, ("forwards", "DELETE"): forward_remove,
+    ("bin", "GET"): bin_list, ("bin", "POST"): bin_restore, ("bin", "DELETE"): bin_empty,
+    ("weekly", "POST"): weekly_set, ("scan", "POST"): scan, ("wpaddress", "POST"): wp_address,
     ("visitors", "GET"): visitors, ("errors", "GET"): errors, ("file", "POST"): file_do,
 }

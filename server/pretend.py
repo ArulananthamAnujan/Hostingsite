@@ -56,8 +56,22 @@ class Pretend:
             "php": _php(), "wp": {}, "cron": []})
 
     def ip_of(self, name: str) -> str:
-        """Where a name points: names we were told to point come here."""
-        return IP if name == self.domain or name.endswith("." + self.domain) or name in self.s.get("pointed", set()) else "198.51.100.7"
+        """Where a name points: this hosting's own names, and whatever the
+        dry run's DNS says; anything else is on somebody else's server."""
+        if name == self.domain or name.endswith("." + self.domain):
+            return IP
+        return next(iter(self.dns(name, "A")), "198.51.100.7")
+
+    def dns(self, name: str, kind: str) -> list[str]:
+        """The public DNS, as far as records were added in this dry run."""
+        import synergy
+        out = []
+        for zone, rows in synergy._PRETEND_DNS.items():
+            for r in rows:
+                if str(r.get("hostName") or r.get("recordName") or "").rstrip(".") == name and str(r.get("type") or r.get("recordType") or "").upper() == kind:
+                    body = str(r.get("content") or r.get("recordContent") or "")
+                    out.append(f"{r.get('prio') or r.get('recordPrio') or 0} {body}" if kind == "MX" else body)
+        return out
 
     def look(self, address: str) -> dict[str, Any]:
         return {"up": True, "status": 200, "title": "Welcome", "https": True, "frame": True, "ms": 240, "points_to": IP}
@@ -101,8 +115,17 @@ class Pretend:
         self.s["boxes"].pop(f"{f['email']}@{f['domain']}", None)
         return self._ok()
 
+    def _emailauth_validate_current_dkims(self, f: dict[str, str]) -> dict[str, Any]:
+        host = "default._domainkey." + f["domain"]
+        want = "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAexample;"
+        return self._ok([{"domain": host, "expected": want, "state": "VALID" if want in self.dns(host, "TXT") else "MISSING", "records": []}])
+
+    def _fileman_empty_trash(self, f: dict[str, str]) -> dict[str, Any]:
+        self.s["bin"].clear()
+        return self._ok()
+
     def _email_list_forwarders(self, f: dict[str, str]) -> dict[str, Any]:
-        return self._ok([{"dest": a, "forward": b} for a, b in self.s["forwards"]])
+        return self._ok([{"dest": a, "forward": b} for a, b in self.s["forwards"] if a.endswith("@" + f["domain"])])
 
     def _email_add_forwarder(self, f: dict[str, str]) -> dict[str, Any]:
         self.s["forwards"].append((f"{f['email']}@{f['domain']}", f["fwdemail"]))
@@ -148,6 +171,9 @@ class Pretend:
     # files
     def _fileman_list_files(self, f: dict[str, str]) -> dict[str, Any]:
         d, out = f.get("dir", "public_html").strip("/"), []
+        if d == ".trash":
+            tops = {p for p in self.s["bin"] if not any(p.startswith(q + "/") for q in self.s["bin"] if q != p)}
+            return self._ok([{"file": posixpath.basename(p), "type": "dir" if self.s["bin"][p] is None else "file", "humansize": "1 KB", "ctime": int(time.time())} for p in sorted(tops)])
         for path, body in sorted(self.s["files"].items()):
             if posixpath.dirname(path) == d:
                 isdir = body is None
@@ -156,6 +182,8 @@ class Pretend:
         return self._ok(out)
 
     def _fileman_get_file_content(self, f: dict[str, str]) -> dict[str, Any]:
+        if f["file"] == ".trash_restore":
+            return self._ok({"content": "\n".join(f"{posixpath.basename(p)}=/home/demo/{p}" for p in self.s["bin"])})
         body = self.s["files"].get(f"{f['dir']}/{f['file']}")
         if isinstance(body, bytes):
             body = body.decode("utf-8", "replace")
@@ -300,6 +328,14 @@ class Pretend:
             if op == "trash":
                 for p, b in inner.items():
                     s["bin"][p] = b
+                    files.pop(p)
+            elif op == "restorefile":
+                name = posixpath.basename(src)
+                top = next(p for p in s["bin"] if posixpath.basename(p) == name)
+                for p in [p for p in s["bin"] if p == top or p.startswith(top + "/")]:
+                    files[p] = s["bin"].pop(p)
+            elif op == "unlink":
+                for p in inner:
                     files.pop(p)
             elif op in ("rename", "move"):
                 for p, b in inner.items():

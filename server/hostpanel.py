@@ -33,6 +33,7 @@ TOOLS = {  # a tool name the page may ask for -> where it lives in the panel
     "php": "/frontend/jupiter/lveversion/php_selector.live.pl",
     "domains": "/frontend/jupiter/domains/index.html",
     "email": "/frontend/jupiter/email_accounts/index.html",
+    "phpmyadmin": "/3rdparty/phpMyAdmin/index.php",
 }
 
 _SESSIONS: dict[str, tuple[float, Any]] = {}
@@ -280,8 +281,7 @@ def folder_new(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syner
 
 
 def file_bin(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) -> None:
-    """Moves a file or folder to the hosting bin. It can be brought back from
-    the File manager tool; it is never removed for good from here."""
+    """Moves a file or folder to the hosting bin, from where it can be put back."""
     panel, _ = _open(email, order_id, line_no, synergy)
     user = _user(email, order_id, line_no, synergy)
     full = _path(path)
@@ -511,7 +511,7 @@ def test_copy(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str
     rows = [f for f in panel.uapi("Fileman", "list_files", dir=WEB, show_hidden="1").get("data") or [] if isinstance(f, dict) and f.get("file")]
     names = [str(f["file"]) for f in rows]
     if "wp-config.php" in names:
-        raise ManageError("This is a WordPress site, which keeps its pages in a database. Use the Install WordPress tool on the Overview tab to make a copy of it.")
+        raise ManageError("This is a WordPress site, which keeps its pages in a database. Make a backup before trying big changes; it can be put back in one press.")
     home = f"/home/{user}/{WEB}"
     if COPY in names:
         panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"{home}/{COPY}", doubledecode="0")

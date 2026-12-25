@@ -185,7 +185,6 @@ check("a domain registered with us is pointed here in one press", sorted((r["nam
       [("annascakes.com.au", "A", pretend.IP), ("www.annascakes.com.au", "A", pretend.IP)], recs)
 T.domain_point(*at, {"name": "annascakes.com.au"}, syn)
 check("pressing it twice does not pile up records", len(manage.domain_view(ME, D, 0, syn)["records"]) == 2)
-state()["pointed"] = {"annascakes.com.au"}
 with T._store() as con:
     con.execute("UPDATE tool_overviews SET at = at - 60")
 v = T.overview(*at, {"fresh": "1"}, syn)
@@ -209,10 +208,35 @@ r = T.redirect_add(*at, {"from": "old-menu", "to": "https://annasbakery.com.au/m
 check("a redirect is added", r["redirects"] == [{"from": "/old-menu", "to": "https://annasbakery.com.au/menu.html", "lasting": True, "domain": "annasbakery.com.au", "root": "/home/demo/public_html"}], r)
 refuses("it must lead to a full address", lambda: T.redirect_add(*at, {"from": "/a", "to": "menu"}, syn), "https://")
 check("and removed", T.redirect_remove(*at, {"from": "/old-menu"}, syn)["redirects"] == [])
+
+print("\n-- email --")
+m = T.mail_add(*at, {"address": "Hello", "password": GOOD}, syn)
+check("an address is made on the website's own domain", m["made"] == "hello@annasbakery.com.au" and m["mailboxes"][0]["address"] == "hello@annasbakery.com.au", m)
+refuses("a weak password is refused", lambda: T.mail_add(*at, {"address": "x", "password": "123"}, syn), "10 to 64")
+refuses("not at a domain that is somewhere else", lambda: T.mail_add(*at, {"address": "me@elsewhere.com.au", "password": GOOD}, syn), "first")
+T.domain_add(*at, {"name": "annascakes.com.au", "kind": "alias"}, syn)
+m = T.mail_add(*at, {"address": "orders@annascakes.com.au", "password": GOOD}, syn)
+cakes = next(x for x in m["domains"] if x["name"] == "annascakes.com.au")
+check("a connected domain has its own addresses", {"hello@annasbakery.com.au", "orders@annascakes.com.au"} == {x["address"] for x in m["mailboxes"]})
+check("the records its mail needs are listed as missing", [r["id"] for r in cakes["records"]] == ["mx", "a", "spf", "dkim"] and not any(r["ok"] for r in cakes["records"]) and cakes["ours"], cakes)
+manage.dns_save(ME, D, 0, {"type": "MX", "name": "@", "content": "aspmx.l.google.com", "prio": "1"}, syn)
+manage.dns_save(ME, D, 0, {"type": "TXT", "name": "@", "content": "v=spf1 include:_spf.google.com ~all"}, syn)
+refuses("mail that goes elsewhere is not moved by surprise", lambda: T.mail_fix(*at, {"name": "annascakes.com.au"}, syn), "another service now (aspmx")
+m = T.mail_fix(*at, {"name": "annascakes.com.au", "move": True}, syn)
+cakes = next(x for x in m["domains"] if x["name"] == "annascakes.com.au")
+recs = manage.domain_view(ME, D, 0, syn)["records"]
+check("one press puts every mail record in place", all(r["ok"] for r in cakes["records"]), cakes["records"])
+check("the old mail server is replaced, and whoever else may send still may", [r["content"] for r in recs if r["type"] == "MX"] == ["mail.annascakes.com.au"] and
+      [r["content"] for r in recs if "spf1" in r["content"]] == [f"v=spf1 ip4:{pretend.IP} include:_spf.google.com ~all"], recs)
+check("the website's own records were not touched", {r["name"] for r in recs if r["type"] == "A"} == {"annascakes.com.au", "www.annascakes.com.au", "mail.annascakes.com.au"}, recs)
+refuses("a domain that is not registered with us is not touched", lambda: T.mail_fix(*at, {"name": "annasbakery.com.au"}, syn), "Copy the records")
 w = T.forward_add(*at, {"from": "Hello", "to": "anna@gmail.com"}, syn)
-check("mail can be forwarded", w["forwards"] == [{"from": "hello@annasbakery.com.au", "to": "anna@gmail.com"}], w)
+check("mail can be forwarded", w["forwards"] == [{"from": "hello@annasbakery.com.au", "to": "anna@gmail.com"}], w["forwards"])
 refuses("not to itself", lambda: T.forward_add(*at, {"from": "hello", "to": "hello@annasbakery.com.au"}, syn), "itself")
 check("and stopped", T.forward_remove(*at, {"from": "hello@annasbakery.com.au", "to": "anna@gmail.com"}, syn)["forwards"] == [])
+check("a new password is accepted", T.mail_password(*at, {"address": "hello@annasbakery.com.au", "password": GOOD}, syn)["ok"])
+refuses("removing an address needs it typed in full", lambda: T.mail_remove(*at, {"address": "hello@annasbakery.com.au", "confirm": "yes"}, syn), "full address")
+check("and then it goes", len(T.mail_remove(*at, {"address": "hello@annasbakery.com.au", "confirm": "hello@annasbakery.com.au"}, syn)["mailboxes"]) == 1)
 
 print("\n-- visitors --")
 n = T.visitors(*at, {}, syn)
@@ -238,6 +262,38 @@ refuses("only packed files can be unpacked", lambda: T.file_do(*at, {"do": "unzi
 refuses("the website folder itself cannot be renamed", lambda: T.file_do(*at, {"do": "rename", "path": "public_html", "to": "x"}, syn), "cannot be changed")
 refuses("nothing outside can be moved in", lambda: T.file_do(*at, {"do": "move", "path": "public_html/bread.html", "to": "../../etc"}, syn), "inside your website folder")
 
+print("\n-- the bin --")
+import hostpanel                                  # noqa: E402
+hostpanel.file_bin(*at, "public_html/bread.html", syn)
+b = T.bin_list(*at, {}, syn)["files"]
+check("a removed file is in the bin, with where it came from", any(x["name"] == "bread.html" and x["was"] == "public_html/bread.html" for x in b), b)
+T.bin_restore(*at, {"name": "bread.html"}, syn)
+check("and goes back where it was", "public_html/bread.html" in files() and not any(x["name"] == "bread.html" for x in T.bin_list(*at, {}, syn)["files"]))
+refuses("only what is in the bin can be put back", lambda: T.bin_restore(*at, {"name": "../../etc/passwd"}, syn), "not in the bin")
+refuses("emptying it needs the word typed", lambda: T.bin_empty(*at, {}, syn), "empty")
+check("then it is empty", T.bin_empty(*at, {"confirm": "Empty"}, syn)["files"] == [])
+
+print("\n-- weekly backups --")
+check("on from the start", T.backup_list(*at, {}, syn)["weekly"]["on"])
+mine = {x["id"] for x in T.backup_list(*at, {}, syn)["backups"]}
+clock = [0]
+real = T._stamp
+T._stamp = lambda: f"202612{10 + clock[0]:02d}-020000"
+for week in range(4):
+    clock[0] = week
+    T._note(H, 0, "weekly", {"on": True, "tried": 0})
+    how = T.weekly_round(syn) if week else (first := T.weekly_round(syn))
+rows = T.backup_list(*at, {}, syn)["backups"]
+T._stamp = real
+check("every website gets one", first.get("made") == 2, first)
+check("the two latest are kept", [x["id"] for x in rows if x["why"] == "Weekly"] == ["20261213-020000-weekly", "20261212-020000-weekly"], [x["id"] for x in rows])
+check("nothing the owner made is ever cleared away", mine <= {x["id"] for x in rows})
+check("it is not made twice in a week", T.weekly_round(syn).get("not due") == 2)
+T.weekly_set(*at, {"on": False}, syn)
+T._note(H, 0, "weekly", dict(T._weekly(H, 0), tried=0))
+check("switched off means off", T.weekly_one(ME, H, 0, syn) == "not due" and not T.overview(*at, {}, syn)["weekly"])
+T.weekly_set(*at, {"on": True}, syn)
+
 print("\n-- WordPress --")
 before = files()["public_html/index.html"]
 for x in next(v for v in state()["php"]["available_versions"] if v["version"] == state()["php"]["selected_version"])["extensions"]:
@@ -253,9 +309,22 @@ with T._store() as con:
 refuses("it is not installed twice in one place", lambda: T.wp_install(*at, {"user": "anna", "password": GOOD}, syn), "already installed")
 check("one press signs in to it", T.wp_open(*at, {"id": w["sites"][0]["id"]}, syn)["url"].startswith("https://"))
 refuses("another account's WordPress cannot be opened", lambda: T.wp_open(*at, {"id": "26_1"}, syn), "not found")
+files()["public_html/wp-config.php"] = "<?php\ndefine( 'WP_HOME', 'http://old.example' );\n$table_prefix = 'wp_';\n"
+state()["ssl"] = True
+u = T.wp_address(*at, {"name": "annascakes.com.au"}, syn)
+conf = files()["public_html/wp-config.php"]
+check("WordPress follows the customer's own domain", u["url"] == "https://annascakes.com.au/" and conf.count("WP_HOME") == 1 and "define('WP_SITEURL', 'https://annascakes.com.au');" in conf and "$table_prefix" in conf, conf)
+T.wp_address(*at, {"name": "annasbakery.com.au"}, syn)
+check("changing it again replaces it", files()["public_html/wp-config.php"].count("WP_HOME") == 1 and "annascakes" not in files()["public_html/wp-config.php"])
+check("the settings file is copied first", any("wp-config-before-" in k for k in files()))
+refuses("not to a domain that is somewhere else", lambda: T.wp_address(*at, {"name": "elsewhere.com.au"}, syn), "first")
 refuses("removing needs the word typed", lambda: T.wp_remove(*at, {"id": w["sites"][0]["id"]}, syn), "remove")
 w = T.wp_remove(*at, {"id": w["sites"][0]["id"], "confirm": "Remove"}, syn)
 check("removing makes a full backup first", w["sites"] == [] and any(x["why"] == "Before something was removed" and x["files"][0]["what"] == "Website files" for x in T.backup_list(*at, {}, syn)["backups"]), w)
+
+print("\n-- malware check --")
+r = T.scan(*at, {}, syn)
+check("the last check is remembered", T.overview(*at, {}, syn)["scan"]["checked"] == r["checked"] and T.overview(*at, {}, syn)["scan"]["found"] == 0, r)
 
 print("\n-- publishing, and the web address of each tool --")
 sites.save(ME, H, 0, {"title": "Anna", "project": "{}", "html": "<h1>Fresh bread</h1>", "css": ""})

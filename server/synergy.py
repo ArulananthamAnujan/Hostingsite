@@ -580,7 +580,7 @@ def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
         return {"status": "OK", "records": list(_PRETEND_DNS.get(domain, []))}
     if command in ("addDNSRecord", "updateDNSRecord"):
         zone = _PRETEND_DNS.setdefault(domain, [])
-        rid = str(fields.get("recordID") or len(zone) + 1)
+        rid = str(fields.get("recordID") or max([int(r["id"]) for r in zone] or [0]) + 1)
         zone[:] = [r for r in zone if r["id"] != rid] + [{"id": rid, "hostName": fields.get("recordName"), "type": fields.get("recordType"), "content": fields.get("recordContent"), "ttl": fields.get("recordTTL"), "prio": fields.get("recordPrio")}]
         return {"status": "OK", "id": rid}
     if command == "deleteDNSRecord":
