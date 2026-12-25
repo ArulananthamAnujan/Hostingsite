@@ -36,7 +36,7 @@ if "box" in todo:
     r = panel.uapi("Session", "create_webmail_session_for_mail_user", login="hstest1", domain=domain, remote_address="201.18.193.90")
     show("session", {k: (v if k in ("status", "errors") else (sorted(v) if isinstance(v, dict) else v)) for k, v in r.items() if k in ("status", "errors", "data", "messages")})
     d = r.get("data") or {}
-    show("host", d.get("hostname"))
+    host = d.get("hostname") or panel._host.split(":")[0]
     show("client settings", panel.uapi("Email", "get_client_settings", account="hstest1@" + domain), 900)
     if d.get("session"):
         import http.cookiejar
@@ -44,7 +44,7 @@ if "box" in todo:
         for extra in ("", "&goto_uri=" + "%2F3rdparty%2Froundcube%2Findex.php"):
             op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             try:
-                with op.open(f"https://{d['hostname']}:2096{d['token']}/login?session={d['session']}{extra}", timeout=30) as p:
+                with op.open(f"https://{host}:2096{d['token']}/login?session={d['session']}{extra}", timeout=30) as p:
                     body = p.read(200000).decode("utf-8", "replace")
                     m = re.search(r"<title>(.*?)</title>", body, re.S)
                     print("   lands on", hide(p.geturl())[:200], "|", (m.group(1).strip() if m else "")[:80])
