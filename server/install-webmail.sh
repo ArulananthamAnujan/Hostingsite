@@ -10,8 +10,11 @@ HOST="${WEBMAIL_HOST:-webmail.hostral.com.au}"
 MAIL="${WEBMAIL_MAIL_SERVER:-ax.email}"
 # Reading mail goes through the local relay when it is installed (install-mailproxy.sh),
 # and straight to the mail platform when it is not.
-if systemctl is-active -q imapproxy 2>/dev/null && systemctl is-active -q stunnel4 2>/dev/null && [ "${WEBMAIL_DIRECT:-0}" != 1 ]; then
-  IMAP_HOST="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"
+if [ -n "$(docker ps -q -f name=^hostral-mailrelay$ 2>/dev/null)" ] && [ "${WEBMAIL_DIRECT:-0}" != 1 ]; then
+  IMAP_HOST="hostral-mailrelay"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"; NET="--network hostral-mail"
+else
+  IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""; NET=""
+fig 0).Gateway}}')"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"
 else
   IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""
 fi
@@ -75,7 +78,7 @@ printf "<?php\n%s\n" "$IMAP_AUTH" > "$DIR/config/hostral-imap.inc.php"
 chown 33:33 "$DIR/config/hostral-password.inc.php"   # the web server user inside the container
 
 docker rm -f hostral-webmail >/dev/null 2>&1 || true
-docker run -d --name hostral-webmail --restart unless-stopped \
+docker run -d --name hostral-webmail --restart unless-stopped $NET \
   -p 127.0.0.1:8090:80 \
   -e ROUNDCUBEMAIL_DEFAULT_HOST="$IMAP_HOST" \
   -e ROUNDCUBEMAIL_DEFAULT_PORT="$IMAP_PORT" \

@@ -5,7 +5,7 @@ for line in open("/etc/hostral.env"):
     k, _, v = line.strip().partition("=")
     if k in ("HOSTRAL_SMTP_USER", "HOSTRAL_SMTP_PASS"): os.environ[k] = v.strip('"\'')
 u, p = os.environ["HOSTRAL_SMTP_USER"], os.environ["HOSTRAL_SMTP_PASS"]
-bridge = subprocess.check_output(["docker", "network", "inspect", "bridge", "-f", "{{(index .IPAM.Config 0).Gateway}}"]).decode().strip()
+bridge = subprocess.check_output(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", "hostral-mailrelay"]).decode().strip()
 def go(make):
     t = time.time(); m = make(); m.login(u, p); a = time.time()
     m.select("INBOX", readonly=True); n = len(m.search(None, "ALL")[1][0].split())
