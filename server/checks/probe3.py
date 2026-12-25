@@ -85,6 +85,9 @@ if "park" in todo:
         show("listed", [b.get("email") for b in panel.uapi("Email", "list_pops_with_disk").get("data") or []])
         show("mxs", panel.uapi("Email", "list_mxs", domain=name), 400)
         show("remove mailbox", panel.uapi("Email", "delete_pop", email="hstest1", domain=name), 200)
+        show("a part of it", panel.uapi("SubDomain", "addsubdomain", domain="hsteste", rootdomain=name, dir="public_html/hstest1"), 300)
+        show("parts now", [a.get("domain") for a in T._domains(panel).get("sub_domains") or []], 300)
+        show("remove the part", panel.api2(user, "SubDomain", "delsubdomain", domain="hsteste." + name), 300)
         show("unpark", panel.api2(user, "Park", "unpark", domain=name), 300)
         show("parked now", T._domains(panel).get("parked_domains"))
     except manage.ManageError as exc:

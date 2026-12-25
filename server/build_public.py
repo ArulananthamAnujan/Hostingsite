@@ -9,7 +9,14 @@ reached on the public site anyway, so this removes the names, zeroes the
 costs and points the page at the order server.
 
     python3 build_public.py index.html /var/www/hostral/index.html https://api.hostral.com.au
+
+The dashboard lives in vendor/dash.js and vendor/dash.css. They are checked for
+the same names, and the page asks for them by a version made from their
+contents, so a customer never runs yesterday's dashboard from their browser's
+memory.
 """
+import hashlib
+import os
 import re
 import sys
 
@@ -44,11 +51,26 @@ def build(src: str, api: str) -> str:
     return out
 
 
+def stamp(page: str, home: str) -> str:
+    """Adds a version to each of the dashboard's own files."""
+    for name in ("vendor/dash.js", "vendor/dash.css"):
+        path = os.path.join(home, name)
+        if name not in page or not os.path.exists(path):
+            raise SystemExit(f"{name} is missing, or the page does not ask for it")
+        with open(path, encoding="utf-8") as f:
+            body = f.read()
+        found = re.findall(SUPPLIERS + r"|[Cc][Pp]anel|[Ss]oftaculous|[Cc]loud[Ll]inux", body)
+        if found:
+            raise SystemExit(f"{name} names a supplier or its software: {sorted(set(found))}")
+        page = page.replace(f'"{name}"', f'"{name}?v={hashlib.sha256(body.encode()).hexdigest()[:10]}"')
+    return page
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 4 or not sys.argv[3].startswith("http"):
         raise SystemExit(__doc__)
     with open(sys.argv[1], encoding="utf-8") as f:
-        page = build(f.read(), sys.argv[3].rstrip("/"))
+        page = stamp(build(f.read(), sys.argv[3].rstrip("/")), os.path.dirname(os.path.abspath(sys.argv[1])))
     with open(sys.argv[2], "w", encoding="utf-8") as f:
         f.write(page)
     print(f"public site written to {sys.argv[2]}")

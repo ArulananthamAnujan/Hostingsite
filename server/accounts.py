@@ -394,13 +394,25 @@ ORDER_WORDS = {"active": "Paid", "paid": "Paid", "suspended": "Payment overdue",
                "partial": "Paid", "fulfilled": "Paid"}
 
 
+def _day(utc: Any) -> str:
+    """The Sydney date of a moment stored in UTC. Until eleven in the morning
+    the two differ, and an order placed today would say yesterday."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+    try:
+        at = datetime.strptime(str(utc or "")[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return str(utc or "")[:10]
+    return at.astimezone(ZoneInfo("Australia/Sydney")).strftime("%Y-%m-%d")
+
+
 def orders(email: str) -> list[dict[str, Any]]:
     """What this customer has bought, newest first, for the billing page."""
     out = []
     for o in _orders_for(email):
         cycles = {l.get("renews") for l in o["lines"]}
         out.append({
-            "id": o["id"], "date": str(o.get("created") or "")[:10], "total": o.get("total"),
+            "id": o["id"], "date": _day(o.get("created")), "total": o.get("total"),
             "status": ORDER_WORDS.get(o["state"], "Paid"),
             "items": [l.get("name") or "" for l in o["lines"]],
             "billing": "monthly" if "month" in cycles else ("yearly" if "year" in cycles else "one-off"),
@@ -474,7 +486,7 @@ def services(email: str) -> list[dict[str, Any]]:
                 "order_id": order["id"], "name": line.get("name"), "type": kind, "domain": domain,
                 "status": status, "price": line.get("price"),
                 "renews": {"month": "monthly", "year": "yearly"}.get(line.get("renews"), "one-off"),
-                "since": str(order.get("created") or "")[:10], "links": links,
+                "since": _day(order.get("created")), "links": links,
                 "can_change_plan": kind == "hosting" and order["state"] == "active",
             })
     return out

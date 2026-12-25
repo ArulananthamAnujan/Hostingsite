@@ -13,12 +13,13 @@ import posixpath
 import random
 import re
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 STATE: dict[str, dict[str, Any]] = {}
 IP = "203.0.113.9"
-SYDNEY = timezone(timedelta(hours=11))
+SYDNEY = ZoneInfo("Australia/Sydney")
 
 _HOME = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Welcome</title></head>
 <body><h1>Hello</h1><p>A page made by hand.</p></body></html>"""

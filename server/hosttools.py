@@ -27,8 +27,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
 
 import hostpanel
 import manage
@@ -41,7 +42,7 @@ log = logging.getLogger("hostral.tools")
 
 TEMP = ".sites.hostral.com.au"
 KEPT = "hostral-backups"          # in the account's home folder, beside the web folder, so no visitor can load it
-SYDNEY = timezone(timedelta(hours=11))
+SYDNEY = ZoneInfo("Australia/Sydney")
 
 _SEEN: dict[str, tuple[float, Any]] = {}
 _WARMED: dict[str, float] = {}
@@ -222,7 +223,8 @@ def _usage(panel: Any) -> dict[str, tuple[int, int]]:
 
 
 def _since(order: dict[str, Any]) -> str:
-    return str(order.get("created") or "")[:10]
+    import accounts
+    return accounts._day(order.get("created"))
 
 
 def _gather(email: str, order_id: Any, line_no: Any, synergy: Any, quick: bool) -> dict[str, Any]:
@@ -285,7 +287,7 @@ def overview(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     age = int(time.time()) - row["at"] if row else None
     if row and str(b.get("fresh") or "") != "1":                # shown at once; the page then asks for a fresh one
         data = dict(json.loads(row["data"]), age=age)
-    elif row and age is not None and age < 8:                 # two tabs asking at the same moment
+    elif row and age is not None and age < 8 and json.loads(row["data"]).get("php"):      # two tabs asking at the same moment
         data = dict(json.loads(row["data"]), age=age)
     else:
         data = _gather(email, order["id"], int(line_no), synergy, quick=not row)
@@ -1048,11 +1050,16 @@ def _mine(email: str, name: str) -> tuple[str, int] | None:
     return None
 
 
+def _parent(name: str, roots: list[str]) -> str:
+    """Which of this website's domains an address such as shop.example.com is a part of."""
+    return next((r for r in sorted(roots, key=len, reverse=True) if name.endswith("." + r)), "")
+
+
 def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     from catalogue import PLANS
     _, line, _ = manage._find(email, order_id, line_no)
     panel, domain = _open(email, order_id, line_no, synergy)
-    got = _together({"names": lambda: _domains(panel), "hosts": lambda: panel.uapi("SSL", "installed_hosts").get("data") or []})
+    got = _together({"names": lambda: _domains(panel), "hosts": lambda: panel.uapi("SSL", "installed_hosts").get("data") or [], "made": lambda: _made_of(panel)})
     if got["names"] is None:
         raise ManageError("We could not read your domains just now. Try again in a moment.")
     names, ip = got["names"], str((got["names"].get("main_domain") or {}).get("ip") or "")
@@ -1062,11 +1069,13 @@ def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syn
         if not _int(cert.get("is_self_signed")) and _int(cert.get("not_after")) > time.time():
             covered |= {str(d).lower() for d in cert.get("domains") or []}
     root = str((names.get("main_domain") or {}).get("documentroot") or "")
+    roots = _mail_names(panel, domain)
 
     def row(name: str, kind: str, folder: str = "") -> dict[str, Any]:
         at = _at(panel, name)
         return {"name": name, "kind": kind, "folder": folder, "here": bool(ip) and at == ip, "points_to": at, "secure": name in covered,
-                "ours": bool(_mine(email, name)) if kind in ("alias", "site") else False, "temporary": name.endswith(TEMP)}
+                "ours": bool(_mine(email, _parent(name, roots) if kind == "sub" else name)) if kind != "main" else False,
+                "parent": _parent(name, roots) if kind == "sub" else "", "temporary": name.endswith(TEMP)}
 
     def place(path: str) -> str:
         return path.split("/public_html", 1)[-1].strip("/") if "/public_html" in path else path.rsplit("/", 1)[-1]
@@ -1085,7 +1094,7 @@ def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syn
         except ManageError:
             pass
     plan = PLANS.get(str(line.get("plan_id") or ""))
-    return {"domains": rows, "ip": ip, "sites": {"used": 1 + sum(1 for r in rows if r["kind"] == "site"), "limit": plan.sites if plan else 1}}
+    return {"domains": rows, "ip": ip, "kind": (got["made"] or {}).get("kind", "unknown"), "sites": {"used": 1 + sum(1 for r in rows if r["kind"] == "site"), "limit": plan.sites if plan else 1}}
 
 
 def domain_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
@@ -1096,13 +1105,22 @@ def domain_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syner
     kind = str(b.get("kind") or "alias")
     name = re.sub(r"^(https?://)?(www\.)?", "", str(b.get("name") or "").strip().lower()).split("/")[0].rstrip(".")
     if kind == "sub":
-        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?", name.split(".")[0]) or "." in name.replace("." + domain, ""):
-            raise ManageError("Use letters, numbers and dashes for the first part, such as shop.")
-        first = name.split(".")[0]
+        parent = str(b.get("root") or domain).strip().lower()
+        first = name[:-len(parent) - 1] if name.endswith("." + parent) else name
+        if parent not in _mail_names(panel, domain):
+            raise ManageError("Add that domain to this website first.")
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?", first) or first in ("www", "mail", "webmail", "ftp"):
+            raise ManageError("Use letters, numbers and dashes for the first part, such as shop." if first not in ("www", "mail", "webmail", "ftp") else f"{first} is already in use on every domain. Choose another word.")
         folder = hostpanel._path("public_html/" + (str(b.get("folder") or "").strip("/") or first))
-        _said(panel.uapi("SubDomain", "addsubdomain", domain=first, rootdomain=domain, dir=folder), "add that address")
-        if domain.endswith(TEMP):
-            _point_temp_name(f"{first}.{domain}", panel, synergy)
+        _said(panel.uapi("SubDomain", "addsubdomain", domain=first, rootdomain=parent, dir=folder), "add that address")
+        full, found = f"{first}.{parent}", _mine(email, parent)
+        if parent.endswith(TEMP):
+            _point_temp_name(full, panel, synergy)
+        elif found:                                             # its DNS is ours too, so the address can work by itself
+            try:
+                _point_one(email, found, full, str((_domains(panel).get("main_domain") or {}).get("ip") or ""), synergy)
+            except ManageError as exc:
+                log.info("part of a domain not pointed: %s", exc)
     else:
         if not _NAME.fullmatch(name) or name.endswith(TEMP.lstrip(".")) or name == "hostral.com.au":
             raise ManageError("Enter the domain name, such as yourbusiness.com.au.")
@@ -1156,26 +1174,36 @@ def _point(email: str, name: str, panel: Any, synergy: Any) -> None:
     ip = str((_domains(panel).get("main_domain") or {}).get("ip") or "")
     if not found or not ip:
         raise ManageError("We could not point that domain here by itself. Use the address shown and set it by hand.")
-    oid, line = found
-    now = manage.domain_view(email, oid, line, synergy)
-    if not now.get("dns"):
-        raise ManageError("That domain's DNS is not managed here. Set an A record where it is managed.")
     for host in (name, "www." + name):
-        have = [r for r in now["records"] if str(r["name"]).lower().rstrip(".") == host and r["type"] in ("A", "CNAME")]
-        same = [r for r in have if r["type"] == "A"]
-        for r in have:
-            if r["type"] == "CNAME":
-                manage.dns_delete(email, oid, line, r["id"], synergy)
-        manage.dns_save(email, oid, line, {"type": "A", "name": host, "content": ip, "ttl": 3600, **({"id": same[0]["id"]} if same else {})}, synergy)
+        _point_one(email, found, host, ip, synergy)
+
+
+def _point_one(email: str, found: tuple[str, int], host: str, ip: str, synergy: Any) -> None:
+    """One A record, replacing whatever A or CNAME that exact name has now."""
+    now = manage.domain_view(email, *found, synergy)
+    if not now.get("dns") or not ip:
+        raise ManageError("That domain's DNS is not managed here. Set an A record where it is managed.")
+    have = [r for r in now["records"] if str(r["name"]).lower().rstrip(".") == host and r["type"] in ("A", "CNAME")]
+    same = [r for r in have if r["type"] == "A"]
+    for r in have:
+        if r["type"] == "CNAME":
+            manage.dns_delete(email, *found, r["id"], synergy)
+    manage.dns_save(email, *found, {"type": "A", "name": host, "content": ip, "ttl": 3600, **({"id": same[0]["id"]} if same else {})}, synergy)
 
 
 def domain_point(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, _ = _open(email, order_id, line_no, synergy)
     name = str(b.get("name") or "").strip().lower()
-    now = _domains(panel)
-    if name not in [str(x) for x in now.get("parked_domains") or []] + [str(a.get("domain")) for a in now.get("addon_domains") or []] + [str((now.get("main_domain") or {}).get("domain"))]:
+    now, roots = _domains(panel), _mail_names(panel, _open(email, order_id, line_no, synergy)[1])
+    if name in [str(a.get("domain")) for a in now.get("sub_domains") or []]:
+        found = _mine(email, _parent(name, roots))
+        if not found:
+            raise ManageError("That domain's DNS is not managed here. Set an A record where it is managed.")
+        _point_one(email, found, name, str((now.get("main_domain") or {}).get("ip") or ""), synergy)
+    elif name in roots:
+        _point(email, name, panel, synergy)
+    else:
         raise ManageError("Add that domain to this website first.")
-    _point(email, name, panel, synergy)
     forget(order_id, line_no)
     return domains_view(email, order_id, line_no, {}, synergy)
 

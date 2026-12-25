@@ -18,7 +18,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import manage
 import sites
@@ -36,6 +38,7 @@ TOOLS = {  # a tool name the page may ask for -> where it lives in the panel
     "phpmyadmin": "/3rdparty/phpMyAdmin/index.php",
 }
 
+SYDNEY = ZoneInfo("Australia/Sydney")
 _SESSIONS: dict[str, tuple[float, Any]] = {}
 _RETRIED: dict[str, float] = {}
 _OPENING: dict[str, threading.Lock] = {}
@@ -233,7 +236,7 @@ def files_list(email: str, order_id: Any, line_no: Any, folder: Any, synergy: An
         isdir = str(f.get("type")) == "dir"
         name = str(f["file"])
         rows.append({"name": name, "dir": isdir, "size": "" if isdir else str(f.get("humansize") or ""),
-                     "when": time.strftime("%Y-%m-%d", time.gmtime(int(f.get("mtime") or 0))),
+                     "when": datetime.fromtimestamp(int(f.get("mtime") or 0), SYDNEY).strftime("%Y-%m-%d"),
                      "edit": (not isdir) and name.lower().endswith(EDITABLE)})
     rows.sort(key=lambda r: (not r["dir"], r["name"].lower()))
     return {"folder": path, "up": posixpath.dirname(path) if path != WEB else "", "files": rows}
