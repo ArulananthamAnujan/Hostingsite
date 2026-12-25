@@ -24,37 +24,48 @@ body.task-login #login-footer{position:absolute;left:40px;bottom:40px;margin:0;f
 body.task-login #login-footer a{color:#2F6BFF;font-weight:600}
 @media (max-width:480px){body.task-login #login-form{padding:108px 24px 26px;border-radius:20px}body.task-login #login-form::before,body.task-login #login-form::after{left:24px}body.task-login #login-footer{left:24px;bottom:36px}}
 
-/* ---------- inside the mailbox ---------- */
-body:not(.task-login) #layout{background:#F0F4F9}
-/* left rail: light, with a round Compose button */
-body:not(.task-login) #layout-menu{background:#F0F4F9;border-right:0}
+/* ---------- inside the mailbox ----------
+   Layout borrowed from the mail programs people already know: a brand bar
+   across the top, folders with their counts on the left, a dense list in the
+   middle (unread in bold on white, read on a soft tint) and the message on
+   the right. Hostral's own name, colours and logo throughout. */
+body:not(.task-login):not(.iframe) #layout{box-sizing:border-box;padding-top:52px;position:relative;background:#F6F8FC}
+body:not(.task-login):not(.iframe) #layout::before{content:"";position:absolute;top:0;left:0;right:0;height:52px;background:#2F6BFF url(https://hostral.com.au/vendor/hostral-mail-logo.svg) 18px center/118px auto no-repeat;z-index:2}
+body:not(.task-login):not(.iframe) #layout::after{content:"Mail";position:absolute;top:0;left:142px;height:52px;line-height:52px;color:#fff;font:600 19px/52px "Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:-.01em;z-index:3}
+
+/* left rail */
+body:not(.task-login) #layout-menu{background:#F6F8FC;border-right:0}
 body:not(.task-login) #layout-menu .popover-header{background:transparent;border:0}
+body:not(.task-login) #layout-menu #logo{display:none}
 body:not(.task-login) #taskmenu a{color:#444B59;border-radius:14px;margin:2px 8px}
 body:not(.task-login) #taskmenu a:hover{background:#E4E9F2;color:#1F2430}
 body:not(.task-login) #taskmenu a.selected{background:#DCE6FF;color:#1F56E0}
-body:not(.task-login) #taskmenu a.compose{background:#fff;color:#1F2430;box-shadow:0 1px 3px rgba(20,23,31,.18),0 4px 10px rgba(20,23,31,.08);margin:12px 8px 14px}
-body:not(.task-login) #taskmenu a.compose:hover{background:#F7F9FD;box-shadow:0 2px 6px rgba(20,23,31,.22),0 6px 16px rgba(20,23,31,.10)}
+body:not(.task-login) #taskmenu a.compose{background:#DCE6FF;color:#14337F;font-weight:600;border-radius:16px;box-shadow:0 1px 2px rgba(20,23,31,.12);margin:12px 8px 14px}
+body:not(.task-login) #taskmenu a.compose:hover{background:#CBD9FF;box-shadow:0 2px 6px rgba(20,23,31,.18)}
 body:not(.task-login) #taskmenu .special-buttons a{color:#5E6472}
-/* panes as white rounded sheets on the grey page */
-body:not(.task-login) #layout-sidebar,body:not(.task-login) #layout-list,body:not(.task-login) #layout-content{background:#fff}
-body:not(.task-login) #layout-sidebar{background:#F0F4F9;border-right:0}
-body:not(.task-login) #layout-sidebar .header,body:not(.task-login) #layout-sidebar .scroller{background:transparent}
-body:not(.task-login) #layout-list{border-radius:16px 0 0 16px;border-right:1px solid #E6EAF1}
+
+/* folders, with counts in blue on the right */
+body:not(.task-login) #layout-sidebar{background:#F6F8FC;border-right:0}
+body:not(.task-login) #layout-sidebar .header,body:not(.task-login) #layout-sidebar .scroller,body:not(.task-login) #layout-sidebar .footer{background:transparent;border:0}
+body:not(.task-login) .listing li a,body:not(.task-login) .treelist li a{border-radius:8px;margin:1px 8px;color:#2B3140}
+body:not(.task-login) .treelist li a:hover,body:not(.task-login) .listing li a:hover{background:#E9EEF6}
+body:not(.task-login) .listing li.selected>a,body:not(.task-login) .treelist li.selected>a,body:not(.task-login) .listing li.selected>div>a{background:#E1E9F7;color:#14171F;font-weight:600}
+body:not(.task-login) .unreadcount{background:transparent!important;color:#2F6BFF!important;font-weight:700}
+
+/* list and reading pane as white sheets */
+body:not(.task-login) #layout-list{background:#fff;border-radius:14px 0 0 0;border-right:1px solid #E6EAF1}
+body:not(.task-login) #layout-content{background:#fff}
 body:not(.task-login) .header{background:#fff;border-bottom:1px solid #EEF1F6;color:#1F2430}
-/* folders */
-body:not(.task-login) .listing li a,body:not(.task-login) .treelist li a{border-radius:0 999px 999px 0;color:#2B3140}
-body:not(.task-login) .listing li.selected>a,body:not(.task-login) .treelist li.selected>a,body:not(.task-login) .listing li.selected>div>a{background:#DCE6FF;color:#1F2430;font-weight:600}
-body:not(.task-login) .treelist li a:hover{background:#E4E9F2}
-body:not(.task-login) .unreadcount{background:#2F6BFF;color:#fff}
-/* search */
-body:not(.task-login) .searchbar{background:#EEF2F8;border-radius:999px;margin:8px 10px;border:0}
+body:not(.task-login) .searchbar{background:#EAF1FB;border-radius:999px;margin:8px 10px;border:0}
 body:not(.task-login) .searchbar input{background:transparent}
-/* message list */
-body:not(.task-login) .messagelist tr td{border-bottom:1px solid #F0F2F6}
-body:not(.task-login) .messagelist tr:hover td{background:#F5F8FF}
-body:not(.task-login) .messagelist tr.selected td{background:#E3ECFF}
+body:not(.task-login) .messagelist tr td{border-bottom:1px solid #EEF1F6}
+body:not(.task-login) .messagelist tr.message td{background:#F4F7FC}
+body:not(.task-login) .messagelist tr.message.unread td{background:#fff}
+body:not(.task-login) .messagelist tr.message:hover td{background:#EAF0FB;box-shadow:inset 0 1px 0 #DCE3EE,inset 0 -1px 0 #DCE3EE}
+body:not(.task-login) .messagelist tr.message.selected td{background:#DCE6FF}
 body:not(.task-login) .messagelist tr.unread td.subject .subject a,body:not(.task-login) .messagelist tr.unread td.subject .fromto{font-weight:700;color:#14171F}
-body:not(.task-login) .messagelist tr.focused td.subject{border-left:2px solid #2F6BFF}
+body:not(.task-login) .messagelist tr.focused td.subject{border-left:3px solid #2F6BFF}
+
 /* buttons and links in Hostral blue */
 body:not(.task-login) .btn-primary,body:not(.task-login) button.mainaction{background:#2F6BFF;border-color:#2F6BFF;border-radius:999px}
 body:not(.task-login) .btn-primary:hover,body:not(.task-login) button.mainaction:hover{background:#1F56E0;border-color:#1F56E0}
