@@ -1281,7 +1281,7 @@ var BACKEND = "";
 /* The signed-in customer. Declared here, ahead of start-up, because the
    page draws its header (Sign in / My account) as it boots. */
 var ACCT={token:"",email:"",name:"",portal:"",data:null};
-try{ ACCT.token=localStorage.getItem("hostral_acct")||""; ACCT.email=localStorage.getItem("hostral_email")||""; }catch(e){}
+try{ ACCT.token=localStorage.getItem("hostral_acct")||""; ACCT.email=localStorage.getItem("hostral_email")||""; ACCT.name=localStorage.getItem("hostral_name")||""; }catch(e){}
 var PUBLIC_API = ((document.querySelector('meta[name="hostral-api"]')||{}).content||"").replace(/\/+$/,"");
 var PUBLIC = !!PUBLIC_API;
 function rateFor(g){ for (var i=0;i<RATECARD.length;i++) if (g<=RATECARD[i].upTo) return RATECARD[i]; return RATECARD[3]; }
@@ -1882,7 +1882,7 @@ async function sendToBackend(lines, err, btn){
    being built and keep checking until the server says it is finished. */
 /* Customer accounts: Create account, Sign in, Sign out, Forgot password.
    The password goes to our server over HTTPS and is never kept in the page. */
-function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",ACCT.token); localStorage.setItem("hostral_email",ACCT.email||""); } else { localStorage.removeItem("hostral_acct"); } }catch(e){} }
+function acctKeep(){ try{ if (ACCT.token){ localStorage.setItem("hostral_acct",ACCT.token); localStorage.setItem("hostral_email",ACCT.email||""); localStorage.setItem("hostral_name",ACCT.name||""); } else { localStorage.removeItem("hostral_acct"); localStorage.removeItem("hostral_name"); } }catch(e){} }
 /* ---------------------------------------------------------------------------
    Customer accounts. Signing in and the account itself are full pages, not a
    panel over the shop: #/signin, #/signup, #/forgot, then #/account/<page>.
@@ -2352,7 +2352,7 @@ var PAGES={
     h+="<section class=\"pn flush\"><div class=\"pn-h pad\"><h3>Your orders</h3></div>";
     if (!od.length) h+="<p class=\"muted pad\" style=\"margin:0 0 20px\">No orders yet.</p>";
     else h+="<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Date</th><th>What you ordered</th><th>Billing</th><th class=\"r\">Amount</th><th>Status</th></tr></thead><tbody>"
-      + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td>"+esc(niceDate(o.date))+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref mono\">"+esc(o.id)+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
+      + od.map(function(o){ var bad=/overdue|Cancelled/.test(o.status); return "<tr><td>"+esc(niceDate(o.date))+"</td><td>"+esc((o.items||[]).join(", "))+"<div class=\"ref\">Reference "+esc(String(o.id).slice(4,12).toUpperCase())+"</div></td><td>"+esc(o.billing)+"</td><td class=\"r mono\">"+money(o.total)+"</td><td><span class=\"tag "+(bad?"bad":"ok")+"\">"+esc(o.status)+"</span></td></tr>"; }).join("")
       + "</tbody></table></div>";
     $("ds_b").innerHTML=h+"</section><section class=\"pn flush\" id=\"inv\"><div class=\"pn-h pad\"><h3>Invoices</h3></div><p class=\"muted pad\" style=\"margin:0 0 20px\">Loading your invoices\u2026</p></section>";
     acctApi("/account/invoices").then(function(x){

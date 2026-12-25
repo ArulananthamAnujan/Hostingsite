@@ -98,6 +98,9 @@ def _domain(email: str, order_id: Any, line_no: Any) -> str:
     return line["domain"]
 
 
+_SUPPLIER = re.compile(r"synergy\s*wholesale", re.I)
+
+
 def _records(reply: dict[str, Any]) -> list[dict[str, Any]]:
     rows = reply.get("records") or []
     if isinstance(rows, dict):
@@ -107,6 +110,13 @@ def _records(reply: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     for r in rows:
         if not isinstance(r, dict) or str(r.get("type", "")).upper() in ("SOA", "NS"):
+            continue
+        nm = str(r.get("hostName") or r.get("recordName") or r.get("name") or "")
+        kind = str(r.get("type") or r.get("recordType") or "").upper()
+        body = str(r.get("content") or r.get("recordContent") or "")
+        # Records our supplier keeps for its own use are not the customer's to
+        # see or remove, and they would show the supplier's name.
+        if _SUPPLIER.search(nm) or (kind == "CNAME" and _SUPPLIER.search(body)):
             continue
         out.append({"id": str(r.get("id") or ""), "name": r.get("hostName") or r.get("recordName") or r.get("name") or "",
                     "type": str(r.get("type") or r.get("recordType") or "").upper(),
