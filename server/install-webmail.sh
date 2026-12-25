@@ -33,10 +33,9 @@ $config['message_sort_col'] = 'date';
 $config['message_sort_order'] = 'DESC';
 $config['archive_mbox'] = 'Archive';
 $config['create_default_folders'] = true;
-// The server remembers folder and message lists between clicks instead of asking the mail platform every time.
-$config['imap_cache'] = 'db';
+// The server remembers message lists between clicks instead of asking the mail platform every time.
+// (Folder details are not remembered: with that on, the Sent folder dropped out of the "save a copy" choice.)
 $config['messages_cache'] = 'db';
-$config['imap_cache_ttl'] = '10d';
 $config['messages_cache_ttl'] = '10d';
 // Bold, lists and links when writing, as people expect.
 $config['htmleditor'] = 4;
@@ -74,7 +73,7 @@ docker run -d --name hostral-webmail --restart unless-stopped \
   -e ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=20M \
   -v "$DIR/config:/var/roundcube/config" \
   -v "$DIR/db:/var/roundcube/db" \
-  roundcube/roundcubemail:latest-apache >/dev/null
+  roundcube/roundcubemail:1.7.7-apache >/dev/null
 
 cat > /etc/nginx/sites-available/hostral-webmail <<NGINX
 server {
@@ -89,7 +88,7 @@ server {
     gzip_comp_level 5;
     gzip_min_length 512;
     gzip_types text/css application/javascript application/json image/svg+xml text/plain;
-    location ~* ^/(program|skins|plugins)/.+\.(js|css|png|gif|svg|ico|woff2?|ttf)\$ {
+    location ~* ^/static\\.php/(program|skins|plugins)/.+\.(js|css|png|gif|svg|ico|woff2?|ttf)\$ {
         proxy_pass http://127.0.0.1:8090;
         proxy_set_header Host \$host;
         expires 30d;
@@ -109,7 +108,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=5"><script src="https://hostral.com.au/vendor/webmail.js?v=5" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=6"><script src="https://hostral.com.au/vendor/webmail.js?v=6" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }

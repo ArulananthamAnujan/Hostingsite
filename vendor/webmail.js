@@ -138,8 +138,35 @@
     if (!head || document.getElementById('hm-send')) return;
     var send = el('a', { id: 'hm-send', href: '#', role: 'button' }, 'Send');
     send.addEventListener('click', function (ev) { ev.preventDefault(); rc.command('send', '', this, ev); });
+    var drop = el('a', { id: 'hm-discard', href: '#', role: 'button', title: 'Close this message without sending' }, 'Discard');
+    drop.addEventListener('click', function (ev) { ev.preventDefault(); rc.command('switch-task', 'mail', this, ev); });
+    head.insertBefore(drop, head.firstChild);
     head.insertBefore(send, head.firstChild);
     root.classList.add('hm-compose');
+
+    /* Cc and Bcc as plain words on the To line, the way other mail programs show them. */
+    var to = document.getElementById('compose_to') || (document.getElementById('_to') || {}).parentNode;
+    var group = to && (to.querySelector('.input-group') || to);
+    if (group) {
+      var more = el('span', { id: 'hm-ccs' });
+      ['cc', 'bcc'].forEach(function (k) {
+        var row = document.getElementById('compose_' + k);
+        if (!row) return;
+        var b = el('button', { type: 'button' }, k === 'cc' ? 'Cc' : 'Bcc');
+        function sync() { b.hidden = !row.classList.contains('hidden'); }
+        b.addEventListener('click', function () {
+          row.classList.remove('hidden');
+          var box = row.querySelector('.recipient-input input, textarea, input');
+          if (box) box.focus();
+          sync();
+        });
+        if (window.MutationObserver) new MutationObserver(sync).observe(row, { attributes: true, attributeFilter: ['class'] });
+        sync();
+        more.appendChild(b);
+      });
+      var tail = group.querySelector('.input-group-append');
+      if (tail) group.insertBefore(more, tail); else group.appendChild(more);
+    }
   }
 
   /* ---- who is signed in, with Settings and Sign out ---- */

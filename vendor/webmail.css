@@ -206,3 +206,18 @@ body.action-compose #composebodycontainer .tox-tinymce{border:0;border-radius:0}
 body.action-compose #composebodycontainer .tox .tox-toolbar,body.action-compose #composebodycontainer .tox .tox-toolbar__primary,body.action-compose #composebodycontainer .tox .tox-editor-header{background:#F6F8FC!important;border-radius:10px;box-shadow:none!important;border:0!important}
 body.action-compose #layout-sidebar{background:#F6F8FC}
 body.action-compose #layout-sidebar .header{font-weight:600}
+
+/* Discard, and Cc / Bcc on the To line */
+#hm-discard{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:8px;color:#444B59!important;font:600 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;text-decoration:none!important;flex:none}
+#hm-discard:hover{background:#EEF1F6;color:#14171F!important}
+#hm-ccs{display:flex;align-items:center;gap:2px;flex:none}
+#hm-ccs button{border:0;background:transparent;color:#5E6472;font:600 13.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;padding:8px 8px;border-radius:6px;cursor:pointer}
+#hm-ccs button:hover{background:#EEF3FF;color:#1F56E0}
+#hm-ccs button[hidden]{display:none}
+#hm-discard:focus-visible,#hm-ccs button:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+
+/* the quick actions the mail program shows over a row */
+html.hm .messagelist tr.message .listing-hover-menu{border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(20,23,31,.18)}
+html.hm .messagelist tr.message .listing-hover-menu a:hover{color:#1F56E0}
+html.hm .messagelist tr.message:hover td.subject .date{visibility:hidden}
+html.hm .messagelist td.subject .size{display:none!important}
