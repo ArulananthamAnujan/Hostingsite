@@ -69,7 +69,7 @@
     };
     /* Switching tabs is not a search, so skip the "N messages found" pop-up. */
     rc.display_message = function (msg, type) {
-      if (type === 'confirmation' && tab.applied && tab.applied !== 'ALL') {
+      if (type === 'confirmation') {
         var box = rc.gui_objects && rc.gui_objects.qsearchbox, found = '';
         try { found = rc.get_label('searchsuccessful') || ''; } catch (e) { /* label not loaded */ }
         var shape = found && new RegExp('^' + found.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\$nr/g, '\\d+') + '$');
