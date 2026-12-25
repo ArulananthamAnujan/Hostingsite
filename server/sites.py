@@ -14,6 +14,7 @@ from __future__ import annotations
 import html as htmllib
 import http.cookiejar
 import json
+import os
 import re
 import time
 import urllib.error
@@ -239,3 +240,69 @@ def publish(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, 
     with pipeline.db() as con:
         con.execute("UPDATE site_drafts SET published_at=? WHERE order_id=? AND line_no=?", (now, order["id"], int(line_no)))
     return {"published": _when(now), "domain": line.get("domain", ""), "kept": kept}
+
+
+# ------------------------------------------------------------ first draft
+# "Write it for me": the customer answers a few questions and gets a first
+# page in their own words to edit. With a key for Google's Gemini service on
+# the server (HOSTRAL_AI_KEY) the wording is written by that service; without
+# one, or if it does not answer, the built-in writer below is used instead,
+# so the feature never depends on the outside service being up.
+
+def _tidy(value: Any, limit: int) -> str:
+    text = re.sub(r"<[^>]*>", "", str(value or ""))
+    return re.sub(r"\s+", " ", text).strip()[:limit]
+
+
+def _plain_copy(f: dict[str, str]) -> dict[str, Any]:
+    items = [x.strip(" .") for x in re.split(r",|;|\n| and ", f["does"]) if len(x.strip(" .")) > 2][:3]
+    while len(items) < 3:
+        items.append(["Friendly, local service", "Clear prices", "Work done properly"][len(items)])
+    place = f" in {f['where']}" if f["where"] else ""
+    kind = f["kind"] or "Local business"
+    return {"headline": f"{kind}{place}", "intro": f"{f['name']}: {f['does'].rstrip('.')}.",
+            "services": [{"name": i[:1].upper() + i[1:], "text": "Tell us what you need and we will give you a straight answer and a clear price."} for i in items],
+            "about": f"{f['name']} is a {kind.lower()}{place}. Get in touch and you will deal with the people who do the work.",
+            "cta": "Get in touch", "by": "writer"}
+
+
+def _ai_copy(f: dict[str, str]) -> dict[str, Any] | None:
+    key = os.environ.get("HOSTRAL_AI_KEY", "").strip()
+    if not key:
+        return None
+    model = os.environ.get("HOSTRAL_AI_MODEL", "gemini-flash-latest").strip()
+    ask = ("Write the words for a small Australian business's one-page website. Use plain Australian English, "
+           "short sentences, no hype, no exclamation marks. Use only the facts given: do not invent years in business, "
+           "awards, prices, staff names, reviews or guarantees. Reply with JSON only, with exactly these keys: "
+           "headline (at most 9 words), intro (at most 35 words), services (a list of exactly 3 objects, each with "
+           "name (at most 4 words) and text (at most 24 words)), about (at most 55 words), cta (at most 4 words).\n\n"
+           f"Business name: {f['name']}\nKind of business: {f['kind']}\nWhat it does: {f['does']}\nWhere: {f['where']}")
+    body = json.dumps({"contents": [{"parts": [{"text": ask}]}],
+                       "generationConfig": {"responseMimeType": "application/json", "temperature": 0.6}}).encode()
+    req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model)}:generateContent",
+                                 data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            reply = json.loads(r.read().decode("utf-8", "replace"))
+        got = json.loads(reply["candidates"][0]["content"]["parts"][0]["text"])
+        services = [{"name": _tidy(x.get("name"), 60), "text": _tidy(x.get("text"), 240)} for x in got["services"][:3]]
+        out = {"headline": _tidy(got["headline"], 120), "intro": _tidy(got["intro"], 400), "services": services,
+               "about": _tidy(got["about"], 600), "cta": _tidy(got.get("cta") or "Get in touch", 40), "by": "ai"}
+        if len(services) == 3 and all(x["name"] and x["text"] for x in services) and out["headline"] and out["intro"]:
+            return out
+    except Exception as exc:                       # noqa: BLE001 - fall back to the built-in writer
+        print("first draft: the writing service did not answer:", type(exc).__name__, flush=True)
+    return None
+
+
+def draft(email: str, order_id: Any, line_no: Any, b: dict[str, Any]) -> dict[str, Any]:
+    _hosting(email, order_id, line_no)
+    f = {"name": _tidy(b.get("name"), 80), "kind": _tidy(b.get("kind"), 60), "does": _tidy(b.get("does"), 600),
+         "where": _tidy(b.get("where"), 80)}
+    if not f["name"]:
+        raise SiteError("Add your business name.")
+    if len(f["does"]) < 10:
+        raise SiteError("Tell us in a sentence what your business does.")
+    copy = _ai_copy(f) or _plain_copy(f)
+    copy["name"] = f["name"]
+    return copy

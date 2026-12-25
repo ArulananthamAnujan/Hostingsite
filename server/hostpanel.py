@@ -32,6 +32,7 @@ TOOLS = {  # a tool name the page may ask for -> where it lives in the panel
 
 _PRETEND: dict[str, dict[str, Any]] = {}
 _SESSIONS: dict[str, tuple[float, Any]] = {}
+_RETRIED: dict[str, float] = {}
 
 
 class _Pretend:
@@ -177,11 +178,23 @@ def view(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any
             return round(float(quota.get(key) or 0), 1)
         except (TypeError, ValueError):
             return 0.0
+    ssl = _ssl(panel)
+    # A brand-new address is often not visible to the hosting server for its
+    # first hour, so the first certificate request can fail. Ask again, at
+    # most every half hour, whenever the owner looks and it is still off.
+    key = f"ssl/{order_id}/{line_no}"
+    if ssl.get("state") == "off" and _RETRIED.get(key, 0) < time.time() - 1800:
+        _RETRIED[key] = time.time()
+        try:
+            if panel.uapi("SSL", "start_autossl_check").get("status"):
+                ssl = {"state": "working"}
+        except ManageError:
+            pass
     return {"domain": domain,
             "disk": {"used_mb": mb("megabytes_used"), "limit_mb": mb("megabyte_limit")},
             "mailboxes": [{"address": str(b.get("email") or ""), "used": str(b.get("humandiskused") or "")}
                           for b in boxes if isinstance(b, dict) and "@" in str(b.get("email") or "")],
-            "ssl": _ssl(panel)}
+            "ssl": ssl}
 
 
 def _box(b: dict[str, Any], domain: str, need_password: bool) -> tuple[str, str]:
@@ -497,3 +510,33 @@ def security(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str,
             skipped = skipped or bool(queue)
             break
     return {"checked": checked, "files": seen, "found": found[:40], "partial": skipped}
+
+
+# --------------------------------------------------------------- test copy
+# A copy of the site in a folder of its own, to try changes on before
+# touching the live pages. For sites made of files; a WordPress site keeps
+# its content in a database, which this does not copy.
+
+COPY = "test-copy"
+
+
+def test_copy(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    rows = [f for f in panel.uapi("Fileman", "list_files", dir=WEB, show_hidden="1").get("data") or [] if isinstance(f, dict) and f.get("file")]
+    names = [str(f["file"]) for f in rows]
+    if "wp-config.php" in names:
+        raise ManageError("This is a WordPress site, which keeps its pages in a database. Use the Install WordPress tool on the Overview tab to make a copy of it.")
+    home = f"/home/{user}/{WEB}"
+    if COPY in names:
+        panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"{home}/{COPY}", doubledecode="0")
+    made = panel.api2(user, "Fileman", "mkdir", path=home, name=COPY)
+    if made and not int(made[0].get("result") or 0):
+        raise ManageError("The test copy could not be made. Try again in a moment.")
+    copied = 0
+    for name in names:
+        if name in (COPY, ".well-known", "cgi-bin") or name.startswith(".trash"):
+            continue
+        done = panel.api2(user, "Fileman", "fileop", op="copy", sourcefiles=f"{home}/{name}", destfiles=f"{home}/{COPY}", doubledecode="0")
+        copied += 1 if (not done or int(done[0].get("result") or 0)) else 0
+    return {"url": f"http://{domain}/{COPY}/", "folder": f"{WEB}/{COPY}", "copied": copied}

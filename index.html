@@ -976,6 +976,11 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
 .hf-new{margin-bottom:16px}
 .hc-add{display:grid;grid-template-columns:200px 110px 1fr auto;gap:12px;align-items:end;margin-top:16px}.hc-add .f{margin:0}.hc-add .btn{height:46px}
 @media (max-width:860px){.hf-row{grid-template-columns:22px minmax(0,1fr) auto}.hf-s,.hf-d{display:none}.hf-a{grid-column:2/-1;justify-content:flex-start}.hc-add{grid-template-columns:1fr 1fr}.hc-cmd{grid-column:1/-1}}
+
+.bd-card-w{border-color:var(--text)!important;background:var(--paperw)!important}
+.bd-form{max-width:560px;text-align:left;margin-top:18px}
+.hf-tc{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--paperw)}
+.hf-tc b{display:block}.hf-tc span{display:block;color:var(--muted);font-size:13.5px;max-width:560px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -2573,7 +2578,9 @@ function filesLoad(){
             + (r.dir ? "<button class=\"hf-n lk\" data-act=\"hfgo\" data-f=\""+esc(p)+"\">"+esc(r.name)+"</button>" : (r.edit ? "<button class=\"hf-n lk\" data-act=\"hfopen\" data-f=\""+esc(p)+"\">"+esc(r.name)+"</button>" : "<span class=\"hf-n\">"+esc(r.name)+"</span>"))
             + "<span class=\"hf-s\">"+esc(r.size)+"</span><span class=\"hf-d\">"+esc(niceDate(r.when))+"</span><span class=\"hf-a\">"+(r.dir?"":(r.edit?"<button class=\"btn btn-o s\" data-act=\"hfopen\" data-f=\""+esc(p)+"\">Edit</button>":"")+"<button class=\"btn btn-o s\" data-act=\"hfdl\" data-f=\""+esc(p)+"\">Download</button>")+"<button class=\"btn btn-o s\" data-act=\"hfbin\" data-f=\""+esc(p)+"\" data-n=\""+esc(r.name)+"\">Remove</button></span></div>"; }).join("")+"</div>"
         : "<p class=\"hs-none\">This folder is empty. Upload a file or make a new one.</p>")
+      + (x.j.folder==="public_html" ? "<div class=\"hf-tc\"><div><b>Try changes on a copy first</b><span>Makes a copy of your site in a folder called test-copy, at its own address. Change the copy as much as you like; your live pages are not touched. Making a fresh copy replaces the old one.</span></div><button class=\"btn btn-o s\" id=\"hf_tc\" data-act=\"hftest\">Make a test copy</button></div><div id=\"hf_tm\" role=\"status\"></div>" : "")
       + "<p class=\"hint\" style=\"margin-top:14px\">This is your website folder: what is here is what visitors can load. Removed items go to the bin and can be brought back with the File manager tool. Uploads here are up to 3 MB each.</p>";
+    if (HS.note && $("hf_tm")){ $("hf_tm").innerHTML=HS.note; HS.note=""; }
     $("hf_up").addEventListener("change",function(){ var fl=this.files[0]; if (!fl) return; if (fl.size>3500000){ msg("hf_m","Files up to 3 MB can be uploaded here. For larger files, use the File manager tool on the Overview tab.",true); return; }
       msg("hf_m","Uploading "+fl.name+"\u2026"); hsRaw("files?upload="+encodeURIComponent(fl.name)+"&folder="+encodeURIComponent(HS.folder),"POST",fl).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); }).then(function(y){ if (!y.ok){ msg("hf_m",y.j.error||"That did not upload.",true); return; } toast(fl.name+" uploaded."); filesLoad(); }).catch(function(){ msg("hf_m","Could not reach us. Try again.",true); }); });
   }).catch(function(){ if ($("hf")) $("hf").innerHTML="<h3>Files</h3><p class=\"note bad\">Could not reach us. Try again.</p>"; });
@@ -2672,7 +2679,7 @@ function builderPage(o,l){
     if (!x.ok){ $("bd_m").innerHTML="<div class=\"bd-pick\"><p class=\"note bad\">"+esc(x.j.error||"The builder could not open.")+"</p><a class=\"btn btn-o\" href=\"#/account/services\">Back to services</a></div>"; return; }
     BD.domain=x.j.domain; $("bd_t").value=x.j.title||x.j.domain;
     if (x.j.project){ bdSay(x.j.published?(x.j.unpublished_changes?"Saved changes not yet published":"Published "+x.j.published):"Draft saved "+x.j.saved); bdOpen(x.j.project,null); }
-    else $("bd_m").innerHTML="<div class=\"bd-pick\"><h2>Start your site for "+esc(x.j.domain)+"</h2><p class=\"muted\">Pick a starting point. Everything on it can be changed, and nothing goes live until you press Publish.</p><div class=\"bd-tpl\">"+BD_TPL.map(function(t){ return "<button class=\"bd-card\" data-act=\"bdtpl\" data-t=\""+t.id+"\"><b>"+esc(t.name)+"</b><span>"+esc(t.say)+"</span></button>"; }).join("")+"</div></div>";
+    else $("bd_m").innerHTML="<div class=\"bd-pick\"><h2>Start your site for "+esc(x.j.domain)+"</h2><p class=\"muted\">Pick a starting point. Everything on it can be changed, and nothing goes live until you press Publish.</p><div class=\"bd-tpl\"><button class=\"bd-card bd-card-w\" data-act=\"bdwrite\"><b>Write it for me</b><span>Answer four short questions and get a first page in your own words, ready to edit.</span></button>"+BD_TPL.map(function(t){ return "<button class=\"bd-card\" data-act=\"bdtpl\" data-t=\""+t.id+"\"><b>"+esc(t.name)+"</b><span>"+esc(t.say)+"</span></button>"; }).join("")+"</div></div>";
   }).catch(function(){ if ($("bd_m")) $("bd_m").innerHTML="<div class=\"bd-pick\"><p class=\"note bad\">Could not reach us. Check your connection and reload.</p></div>"; });
 }
 function bdOpen(project,tpl){
@@ -2854,6 +2861,22 @@ var ACTS={
       if (!x.ok){ el.disabled=false; el.textContent="Change to "+n; el.classList.remove("btn-p"); msg("pl_n",x.j.error||"That did not work.",true); return; }
       ACCT.data=null; APP.note="Your plan is now "+x.j.name+", at "+money(x.j.price)+" a month."; acctLoad();
     }).catch(function(){ el.disabled=false; el.textContent="Change to "+n; msg("pl_n","Could not reach us. Try again.",true); }); },
+  bdwrite:function(){ $("bd_m").innerHTML="<div class=\"bd-pick\"><h2>Tell us about your business</h2><p class=\"muted\">Four short answers and we write your first page. You can change every word afterwards, and nothing goes live until you press Publish.</p><div class=\"bd-form\">"
+      + fld("dr_n","Business name","text","Anna's Bakery") + fld("dr_k","What kind of business is it?","text","Bakery, electrician, physio\u2026")
+      + "<div class=\"f\"><label for=\"dr_d\">What do you do or sell?</label><textarea id=\"dr_d\" rows=\"3\" placeholder=\"Sourdough bread, birthday cakes and coffee. Open early for the school run.\"></textarea></div>"
+      + fld("dr_w","Suburb or town","text","Noble Park") + "<div id=\"dr_m\" role=\"status\"></div><div class=\"hs-act\"><button class=\"btn btn-p\" id=\"dr_go\" data-act=\"bdwrite2\">Write my page</button><button class=\"btn btn-o\" data-act=\"bdwriteno\">Back to layouts</button></div></div></div>"; $("dr_n").focus(); },
+  bdwriteno:function(){ builderPage(BD.o,BD.l); },
+  bdwrite2:function(){ var n=val("dr_n"), d=val("dr_d"); if (!n){ msg("dr_m","Add your business name.",true); $("dr_n").focus(); return; } if (d.length<10){ msg("dr_m","Tell us in a sentence what your business does.",true); $("dr_d").focus(); return; }
+    busy("dr_go",true,"Writing your page\u2026");
+    svcApi(BD.o,BD.l,"draft","POST",{name:n,kind:val("dr_k"),does:d,where:val("dr_w")}).then(function(x){ if (!x.ok){ busy("dr_go",false,"Write my page"); msg("dr_m",x.j.error||"That did not work. Try again.",true); return; }
+      var c=x.j; $("bd_t").value=c.name;
+      bdOpen("",{id:"draft",html:function(){ return bdBar(esc(c.name))+"<section class=\"band\"><div class=\"wrap\"><h1>"+esc(c.headline)+"</h1><p class=\"lead\">"+esc(c.intro)+"</p><a class=\"btn\" href=\"#contact\">"+esc(c.cta)+"</a></div></section><section class=\"band band-tint\" id=\"services\"><div class=\"wrap\"><h2>What we do</h2><div class=\"cols\">"
+        + c.services.map(function(s){ return "<div class=\"col\"><h3>"+esc(s.name)+"</h3><p>"+esc(s.text)+"</p></div>"; }).join("")
+        + "</div></div></section><section class=\"band\" id=\"about\"><div class=\"wrap cols\"><div class=\"col\"><h2>About us</h2><p>"+esc(c.about)+"</p></div><div class=\"col\"><div class=\"pic\"></div></div></div></section><section class=\"band band-dark\" id=\"contact\"><div class=\"wrap\"><h2>Contact</h2><p class=\"lead\">Phone: your number<br>Email: your address<br>Open: your hours</p></div></section>"+bdFoot(esc(c.name)); }});
+      bdSay("First draft written. Read it through and make it yours."); }).catch(function(){ busy("dr_go",false,"Write my page"); msg("dr_m","Could not reach us. Try again.",true); }); },
+  hftest:function(el){ if (el.getAttribute("data-sure")!=="1"){ el.setAttribute("data-sure","1"); el.textContent="Confirm: make the copy"; return; } busy("hf_tc",true,"Copying your site\u2026");
+    svcApi(HS.o,HS.l,"testcopy","POST",{}).then(function(x){ busy("hf_tc",false,"Make a fresh test copy"); $("hf_tc").removeAttribute("data-sure"); if (!x.ok){ msg("hf_tm",x.j.error||"That did not work.",true); return; }
+      HS.note="<p class=\"note good\">Your test copy is ready at <a href=\""+esc(x.j.url)+"\" target=\"_blank\" rel=\"noopener\">"+esc(x.j.url.replace(/^http:\/\//,""))+"</a>. Its files are in the <b>test-copy</b> folder above.</p>"; filesLoad(); }).catch(function(){ busy("hf_tc",false,"Make a test copy"); msg("hf_tm","Could not reach us. Try again.",true); }); },
   bdtpl:function(el){ var t=BD_TPL.filter(function(x){ return x.id===el.getAttribute("data-t"); })[0]; if (t) bdOpen("",t); },
   bddev:function(el){ if (!BD.ed) return; BD.ed.setDevice(el.getAttribute("data-d")); Array.prototype.forEach.call(document.querySelectorAll(".bd-dev button[data-d]"),function(b){ b.classList.toggle("on",b===el); }); },
   bdsave:function(){ bdSave(); },

@@ -745,6 +745,12 @@ def account_service(order_id: str, line_no: str, what: str):
             elif request.method == "DELETE":
                 hostpanel.cron_remove(email, order_id, line_no, cb.get("id"), syn)
             return jsonify(hostpanel.cron_list(email, order_id, line_no, syn)), 200
+        if what == "testcopy" and request.method == "POST":
+            return jsonify(hostpanel.test_copy(email, order_id, line_no, syn)), 200
+        if what == "draft" and request.method == "POST":
+            if _rate_limited("draft:" + email, limit=12, window=3600):
+                return jsonify(error="That is a lot of drafts; try again in an hour."), 429
+            return jsonify(sites.draft(email, order_id, line_no, request.get_json(silent=True) or {})), 200
         if what == "stats" and request.method == "GET":
             return jsonify(hostpanel.stats(email, order_id, line_no, syn)), 200
         if what == "speed" and request.method == "POST":
