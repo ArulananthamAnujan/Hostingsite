@@ -57,6 +57,7 @@ def _store() -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS tool_tickets (code TEXT PRIMARY KEY, expires INTEGER NOT NULL, held TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_overviews (site TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_mail_names (domain TEXT PRIMARY KEY, site TEXT NOT NULL, server TEXT NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS tool_mail_servers (id INTEGER PRIMARY KEY AUTOINCREMENT, server TEXT NOT NULL UNIQUE)")
     con.execute("CREATE TABLE IF NOT EXISTS tool_notes (site TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (site, name))")
     return con
 
@@ -1430,27 +1431,33 @@ def _bought_boxes() -> set[str]:
 
 def write_mail_map() -> None:
     """The list Hostral Mail reads at sign-in: which server each website's
-    domain is on, and which addresses are not there. No passwords, no names."""
+    domain is on, and which addresses are not there. A second, plainer list
+    tells its relay which servers to hold connections to. No passwords."""
     folder = os.path.join(os.path.dirname(pipeline.DB_PATH) or ".", "webmail")
-    path = os.path.join(folder, "domains.json")
-    with _store() as con:
-        domains = {r["domain"]: r["server"] for r in con.execute("SELECT domain, server FROM tool_mail_names").fetchall()}
-    fresh = json.dumps({"domains": domains, "platform": sorted(a for a in _bought_boxes() if a.partition("@")[2] in domains)}, sort_keys=True)
-    try:
-        with _TELLING:
+    with _TELLING:
+        with _store() as con:
+            domains = {r["domain"]: r["server"] for r in con.execute("SELECT domain, server FROM tool_mail_names").fetchall()}
+            con.executemany("INSERT OR IGNORE INTO tool_mail_servers (server) VALUES (?)", [(x,) for x in sorted(set(domains.values()))])
+            ports = {r["server"]: 1200 + r["id"] for r in con.execute("SELECT id, server FROM tool_mail_servers").fetchall() if r["server"] in domains.values()}
+        lists = {"domains.json": json.dumps({"domains": domains, "ports": ports,
+                                             "platform": sorted(a for a in _bought_boxes() if a.partition("@")[2] in domains)}, sort_keys=True),
+                 "servers.txt": "".join(f"{port} {server}\n" for server, port in sorted(ports.items(), key=lambda x: x[1]))}
+        try:
             os.makedirs(folder, mode=0o755, exist_ok=True)
-            try:
-                with open(path, encoding="utf-8") as f:
-                    if f.read() == fresh:
-                        return
-            except OSError:
-                pass
-            with open(path + ".new", "w", encoding="utf-8") as f:
-                f.write(fresh)
-            os.chmod(path + ".new", 0o644)                        # the webmail runs as another user
-            os.replace(path + ".new", path)
-    except OSError as exc:
-        log.warning("webmail list not written: %s", type(exc).__name__)
+            for name, fresh in lists.items():
+                path = os.path.join(folder, name)
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        if f.read() == fresh:
+                            continue
+                except OSError:
+                    pass
+                with open(path + ".new", "w", encoding="utf-8") as f:
+                    f.write(fresh)
+                os.chmod(path + ".new", 0o644)                    # the webmail and the relay run as other users
+                os.replace(path + ".new", path)
+        except OSError as exc:
+            log.warning("webmail list not written: %s", type(exc).__name__)
 
 
 def mail_home(address: str) -> tuple[str, Callable[[str], None]] | None:

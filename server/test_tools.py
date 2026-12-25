@@ -247,6 +247,7 @@ print("\n-- reading website mail in Hostral Mail --")
 listed = lambda: json.load(open(os.path.join(os.path.dirname(os.environ["PROVISION_DB"]), "webmail", "domains.json")))      # noqa: E731
 check("Hostral Mail is told which server holds each domain", listed()["domains"] == {"annasbakery.com.au": "mail.example.net", "annascakes.com.au": "mail.example.net"} and listed()["platform"] == [], listed())
 M = buy([{"type": "item", "item_id": "mail-m", "address": "Accounts@annascakes.com.au"}])
+check("and which door of its relay leads there", listed()["ports"] == {"mail.example.net": 1201} and open(os.path.join(os.path.dirname(os.environ["PROVISION_DB"]), "webmail", "servers.txt")).read() == "1201 mail.example.net\n", listed())
 check("a mailbox bought on its own at the same domain is still looked for in the right place", listed()["platform"] == ["accounts@annascakes.com.au"], listed())
 import mailpw                                     # noqa: E402
 check("each address knows where it lives", T.mail_home("Hello@annasbakery.com.au")[0] == "mail.example.net" and T.mail_home("accounts@annascakes.com.au") is None and T.mail_home("x@elsewhere.com") is None)

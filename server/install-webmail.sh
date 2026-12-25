@@ -11,12 +11,20 @@ MAIL="${WEBMAIL_MAIL_SERVER:-ax.email}"
 # Reading mail goes through the local relay when it is installed (install-mailproxy.sh),
 # and straight to the mail platform when it is not.
 if [ -n "$(docker ps -q -f name=^hostral-mailrelay$ 2>/dev/null)" ] && [ "${WEBMAIL_DIRECT:-0}" != 1 ]; then
-  IMAP_HOST="hostral-mailrelay"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"; NET="--network hostral-mail"
+  IMAP_HOST="hostral-mailrelay"; IMAP_PORT=1144; NET="--network hostral-mail"
+  IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';
+\$config['hostral_relay'] = 'hostral-mailrelay';"
 else
   IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""; NET=""
 fi
 DIR=/opt/hostral-webmail
 mkdir -p "$DIR/config" "$DIR/db"
+
+# Mailboxes that come with a website live on that website's server. Hostral's
+# service writes down which domain is where; this add-on reads it at sign-in.
+LIST=/var/lib/hostral/webmail
+install -d -o hostral -g hostral -m 755 "$LIST"
+rm -rf "$DIR/hostral_home" && cp -r "$(dirname "$0")/webmail/hostral_home" "$DIR/hostral_home" && chmod -R a+rX "$DIR/hostral_home"
 
 # The logo the sign-in page and the header show.
 install -m 644 "$(dirname "$0")/drive-logo.svg" /var/www/hostral/vendor/hostral-mail-logo.svg
@@ -85,10 +93,12 @@ docker run -d --name hostral-webmail --restart unless-stopped $NET \
   -e ROUNDCUBEMAIL_SMTP_PORT=465 \
   -e ROUNDCUBEMAIL_DB_TYPE=sqlite \
   -e ROUNDCUBEMAIL_SKIN=elastic \
-  -e ROUNDCUBEMAIL_PLUGINS=archive,markasjunk,password \
+  -e ROUNDCUBEMAIL_PLUGINS=archive,markasjunk,password,hostral_home \
   -e ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=20M \
   -v "$DIR/config:/var/roundcube/config" \
   -v "$DIR/db:/var/roundcube/db" \
+  -v "$DIR/hostral_home:/var/www/html/plugins/hostral_home:ro" \
+  -v "$LIST:/var/roundcube/home:ro" \
   roundcube/roundcubemail:1.7.7-apache >/dev/null
 
 cat > /etc/nginx/sites-available/hostral-webmail <<NGINX
