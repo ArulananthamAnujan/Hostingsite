@@ -464,6 +464,10 @@ def place_order():
     return jsonify(result), 201
 
 
+_BUILDING: set[str] = set()
+_BUILDING_LOCK = threading.Lock()
+
+
 @app.post("/webhooks/stripe")
 def stripe_webhook():
     """Stripe's word that the money arrived. Unsigned bodies are ignored.
@@ -497,14 +501,36 @@ def stripe_webhook():
         return jsonify(status=order["state"]), 200
 
     session_ref = session.get("payment_intent") or session.get("subscription")
-    try:
-        done = order_pipeline.fulfil(order_id, Synergy.from_env(), b2_provision=_b2_for_orders)
-    except (SynergyError, OrderError, B2Error) as e:
-        log.exception("fulfilment failed for %s", order_id)
-        _tell_owner(order_id, session_ref, crashed=str(e))
-        return jsonify(status="failed", error=str(e)), 200
-    _tell_owner(order_id, session_ref)
-    return jsonify(status=done["state"]), 200
+
+    def build() -> str:
+        try:
+            done = order_pipeline.fulfil(order_id, Synergy.from_env(), b2_provision=_b2_for_orders)
+        except (SynergyError, OrderError, B2Error) as e:
+            log.exception("fulfilment failed for %s", order_id)
+            _tell_owner(order_id, session_ref, crashed=str(e))
+            return "failed"
+        except Exception:
+            log.exception("fulfilment crashed for %s", order_id)
+            _tell_owner(order_id, session_ref, crashed="unexpected error, see the server log")
+            return "failed"
+        finally:
+            with _BUILDING_LOCK:
+                _BUILDING.discard(order_id)
+        _tell_owner(order_id, session_ref)
+        return done["state"]
+
+    with _BUILDING_LOCK:
+        if order_id in _BUILDING:
+            return jsonify(status="provisioning"), 200
+        _BUILDING.add(order_id)
+    # Creating a hosting account can take the supplier longer than Stripe (or
+    # this server's worker) will wait, and a request cut off part-way leaves
+    # the order half built. So Stripe is answered at once and the building
+    # happens behind it; the customer's page polls the order until it is done.
+    if os.environ.get("HOSTRAL_NO_WATCHERS") == "1":
+        return jsonify(status=build()), 200
+    threading.Thread(target=build, name="build-" + order_id, daemon=True).start()
+    return jsonify(status="provisioning"), 200
 
 
 def _subscription_changed(ev: dict):

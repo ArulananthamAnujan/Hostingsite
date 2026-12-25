@@ -297,7 +297,7 @@ class Synergy:
                 continue
             if username and str(row.get("username", "")).lower() != username.lower():
                 continue
-            return {"hoid": row.get("hoid"), "status": row.get("serviceStatus"),
+            return {"hoid": row.get("hoid"), "username": row.get("username"), "status": row.get("serviceStatus"),
                     "plan": row.get("plan"), "server": row.get("server")}
         return None
 

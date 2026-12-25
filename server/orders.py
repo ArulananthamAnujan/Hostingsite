@@ -579,13 +579,27 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
 
     if kind == "hosting":
         plan = PLANS[line["plan_id"]]
-        account = synergy.hosting_purchase(
-            plan_name=plan.synergy_plan,
-            domain=line["domain"],
-            email=order["email"],
-            first_name=contact.get("first_name"),
-            last_name=contact.get("last_name"),
-        )
+        try:
+            account = synergy.hosting_purchase(
+                plan_name=plan.synergy_plan,
+                domain=line["domain"],
+                email=order["email"],
+                first_name=contact.get("first_name"),
+                last_name=contact.get("last_name"),
+            )
+        except SynergyError as exc:
+            # An earlier attempt that was cut off part-way can have created the
+            # account already (seen live, 25 Dec 2026). Pick that account up
+            # rather than fail the line; its password was never seen, so the
+            # customer sets one from their account.
+            if "already exists" not in str(exc).lower():
+                raise
+            found = synergy.find_service(line["domain"])
+            if not found or not found.get("hoid"):
+                raise
+            log.warning("order %s: hosting for %s already existed, adopting it", order["id"], line["domain"])
+            account = {"username": found.get("username"), "domain": line["domain"], "email": order["email"],
+                       "password": None, "hoid": found.get("hoid"), "server": found.get("server"), "adopted": True}
         if line.get("temp"):
             account["temp"] = True
             account["temp_ready"] = _point_temp(synergy, line["domain"], account)
