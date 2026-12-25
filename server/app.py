@@ -21,7 +21,7 @@ import threading
 import sqlite3
 from functools import wraps
 
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 
 from b2 import B2Client, B2Error, Tenant
 
@@ -358,6 +358,10 @@ def domain_check():
     now = _time.time()
     hit = _domain_cache.get(name)
     if hit and now - hit[0] < 120:
+        if request.args.get("stream"):
+            import json as _j
+            return Response("".join(_j.dumps(r) + "\n" for r in hit[1]["results"]), mimetype="application/x-ndjson",
+                            headers={"Cache-Control": "no-store"})
         return jsonify(hit[1])
     if _rate_limited("dom:" + _client_ip(), limit=30, window=300):
         return jsonify(error="too many searches; try again in a few minutes"), 429
@@ -370,6 +374,32 @@ def domain_check():
         except Exception as exc:  # could not ask: say so, never guess
             log.warning("domain check failed for %s: %s", full, exc)
             return {"domain": full, "tld": tld, "available": None}
+
+    if request.args.get("stream"):
+        # Each ending is sent the moment the registry answers for it, so the
+        # visitor sees the fast ones without waiting for the slowest.
+        import json as _json
+        from concurrent.futures import as_completed
+
+        def lines():
+            results = []
+            pool = ThreadPoolExecutor(max_workers=6)
+            try:
+                for done in as_completed([pool.submit(one, t) for t in catalogue.TLDS.keys()]):
+                    r = done.result()
+                    results.append(r)
+                    yield _json.dumps(r) + "\n"
+            finally:
+                pool.shutdown(wait=False)
+            if len(results) == len(catalogue.TLDS) and all(r["available"] is not None for r in results):
+                if len(_domain_cache) > 2000:
+                    _domain_cache.clear()
+                order = list(catalogue.TLDS.keys())
+                results.sort(key=lambda r: order.index(r["tld"]))
+                _domain_cache[name] = (_time.time(), {"name": name, "results": results})
+
+        return Response(lines(), mimetype="application/x-ndjson",
+                        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"})
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(one, list(catalogue.TLDS.keys())))

@@ -18,6 +18,11 @@ SUPPLIERS = r"Synergy Wholesale|Synergy|Backblaze B2|Backblaze|Wasabi|Nextcloud"
 
 def build(src: str, api: str) -> str:
     out = src
+    # The internal demo screens are not reachable on the public site, so the
+    # public page does not carry them at all.
+    out, n = re.subn(r"/\*CUT-FOR-PUBLIC\*/.*?/\*END-CUT-FOR-PUBLIC\*/", "", out, flags=re.S)
+    if n != 1:
+        raise SystemExit("the internal screens were not found to cut out")
     # Comments that explain supply and margin are for us, not for the page.
     out = re.sub(r"/\*.*?\*/", lambda m: "" if re.search(
         SUPPLIERS + r"|[Ww]holesale|margin|cost", m.group(0)) else m.group(0), out, flags=re.S)
