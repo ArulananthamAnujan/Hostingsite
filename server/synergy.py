@@ -276,7 +276,11 @@ class Synergy:
         as a hosting account: the plan is an Email Hosting plan, the domain
         is the part after the @ and the username is the part before it."""
         local, _, domain = address.partition("@")
-        return self.hosting_purchase(plan_name=plan_name, domain=domain, email=contact_email,
+        # For a mailbox the supplier takes the address from `email`, not from
+        # `username`: sending the buyer's own address there created a mailbox
+        # named after the buyer (seen live, 25 Dec 2026). So the mailbox's own
+        # address goes in `email`; the buyer is told by our welcome email.
+        return self.hosting_purchase(plan_name=plan_name, domain=domain, email=address,
                                      username=local, password=password,
                                      first_name=first_name, last_name=last_name)
 

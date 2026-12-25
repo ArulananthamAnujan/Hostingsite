@@ -904,6 +904,13 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
 .ostat-ic.ok{background:#E4F6EC;color:#12814A}.ostat-ic svg{width:22px;height:22px}
 .ostat-ic i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--blue);animation:ospin .8s linear infinite}
 @keyframes ospin{to{transform:rotate(360deg)}}
+
+.how3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
+.how3>div{background:var(--paperw);border-radius:14px;padding:16px 18px}
+.how3 ol{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}
+.copyrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.copyrow code{background:var(--paperw);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13.5px;overflow-wrap:anywhere}
+@media (max-width:820px){.how3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -2342,6 +2349,11 @@ var PAGES={
     if (!teams.length && !other.length){ $("ds_b").innerHTML=emptyState("You do not have Hostral Drive yet","Drive is a shared space for your business files. You add your staff, each with their own login, and everyone works from the same folders.","See Drive plans","storage"); return; }
     $("ds_b").innerHTML = other.map(function(s){ return "<div class=\"pn\"><div class=\"pn-h\"><h3>"+esc(s.name)+"</h3><span class=\"tag "+(svcKind(s)==="bad"?"bad":"")+"\">"+esc(s.status)+"</span></div><p class=\"muted\" style=\"margin:0\">"+(svcKind(s)==="bad"?"This Drive is switched off until the account is paid. Your files are kept.":"Your Drive is being set up. Team management appears here as soon as it is ready.")+"</p></div>"; }).join("")
       + teams.map(function(s){ return "<section class=\"pn\" id=\"tm_"+esc(s.order_id)+"\"><p class=\"muted\">Loading your team\u2026</p></section>"; }).join("")
+      + (teams.length?"<section class=\"pn\"><h3>Use Drive from your computer</h3><p class=\"muted\">Drive can sit beside your other drives, so you open and save files straight from Word, Excel or any other program. Nothing to install. Each person uses their own Drive email and password.</p>"
+        + "<div class=\"how3\"><div><b>Windows</b><ol><li>Open File Explorer and right-click <i>This PC</i>.</li><li>Choose <i>Map network drive</i>.</li><li>Paste the address below, tick <i>Connect using different credentials</i>, and sign in.</li></ol></div>"
+        + "<div><b>Mac</b><ol><li>In Finder, open the <i>Go</i> menu.</li><li>Choose <i>Connect to Server</i>.</li><li>Paste the address below, press Connect, and sign in.</li></ol></div>"
+        + "<div><b>Phone or tablet</b><ol><li>Open drive.hostral.com.au in your browser.</li><li>Sign in with your Drive email and password.</li><li>Add the page to your home screen to open it like an app.</li></ol></div></div>"
+        + "<div class=\"copyrow\"><code id=\"dv_url\">https://drive.hostral.com.au/remote.php/webdav/</code><button class=\"btn btn-o s\" data-act=\"dvcopy\">Copy address</button><span id=\"dv_c\" class=\"xs muted\"></span></div></section>":"")
       + (teams.length?"<section class=\"pn quiet\"><h3>How your people get in</h3><p class=\"muted\">Each person you add is emailed a link to choose their own password. After that they sign in at <b>drive.hostral.com.au</b> with their email address, from any browser or phone. Everyone shares the space you bought; adding people never adds cost.</p></section>":"");
     teams.forEach(function(s){ teamLoad(s.order_id); });
   },
@@ -2581,6 +2593,7 @@ var ACTS={
   ordsearch:function(){ searchDomain("od_q","od_res"); },
   ordtransfer:function(){ orderTransfer("od_tr","od_trn"); },
   reload:function(){ acctLoad(); },
+  dvcopy:function(){ var t=$("dv_url").textContent; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ msg("dv_c","Copied."); },function(){ var r=document.createRange(); r.selectNode($("dv_url")); var g=getSelection(); g.removeAllRanges(); g.addRange(r); msg("dv_c","Selected. Press Ctrl+C to copy."); }); },
   signout:function(){ acctOut(); },
   cert:function(el){
     var id=el.getAttribute("data-c"); el.disabled=true; el.textContent="Preparing\u2026";
