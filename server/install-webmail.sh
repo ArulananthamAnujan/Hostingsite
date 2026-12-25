@@ -8,6 +8,13 @@ set -euo pipefail
 
 HOST="${WEBMAIL_HOST:-webmail.hostral.com.au}"
 MAIL="${WEBMAIL_MAIL_SERVER:-ax.email}"
+# Reading mail goes through the local relay when it is installed (install-mailproxy.sh),
+# and straight to the mail platform when it is not.
+if systemctl is-active -q imapproxy 2>/dev/null && systemctl is-active -q stunnel4 2>/dev/null && [ "${WEBMAIL_DIRECT:-0}" != 1 ]; then
+  IMAP_HOST="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')"; IMAP_PORT=1144; IMAP_AUTH="\$config['imap_auth_type'] = 'LOGIN';"
+else
+  IMAP_HOST="ssl://$MAIL"; IMAP_PORT=993; IMAP_AUTH=""
+fi
 DIR=/opt/hostral-webmail
 mkdir -p "$DIR/config" "$DIR/db"
 
@@ -29,7 +36,8 @@ $config['draft_autosave'] = 60;
 $config['mime_param_folding'] = 0;
 $config['identities_level'] = 3;
 $config['useragent'] = 'Hostral Mail';
-$config['message_sort_col'] = 'date';
+// Newest first by arrival: this mail platform cannot sort by date itself, so asking for that is slow.
+$config['message_sort_col'] = '';
 $config['message_sort_order'] = 'DESC';
 $config['archive_mbox'] = 'Archive';
 $config['create_default_folders'] = true;
@@ -63,13 +71,14 @@ fi
 ( umask 077
   printf "<?php\n\$config['password_httpapi_url'] = 'https://api.hostral.com.au/webmail/password/%s';\n" \
     "$(grep '^HOSTRAL_WEBMAIL_KEY=' /etc/hostral.env | tail -1 | cut -d= -f2)" > "$DIR/config/hostral-password.inc.php" )
+printf "<?php\n%s\n" "$IMAP_AUTH" > "$DIR/config/hostral-imap.inc.php"
 chown 33:33 "$DIR/config/hostral-password.inc.php"   # the web server user inside the container
 
 docker rm -f hostral-webmail >/dev/null 2>&1 || true
 docker run -d --name hostral-webmail --restart unless-stopped \
   -p 127.0.0.1:8090:80 \
-  -e ROUNDCUBEMAIL_DEFAULT_HOST="ssl://$MAIL" \
-  -e ROUNDCUBEMAIL_DEFAULT_PORT=993 \
+  -e ROUNDCUBEMAIL_DEFAULT_HOST="$IMAP_HOST" \
+  -e ROUNDCUBEMAIL_DEFAULT_PORT="$IMAP_PORT" \
   -e ROUNDCUBEMAIL_SMTP_SERVER="ssl://$MAIL" \
   -e ROUNDCUBEMAIL_SMTP_PORT=465 \
   -e ROUNDCUBEMAIL_DB_TYPE=sqlite \
@@ -113,7 +122,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=7"><script src="https://hostral.com.au/vendor/webmail.js?v=7" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=8"><script src="https://hostral.com.au/vendor/webmail.js?v=8" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }

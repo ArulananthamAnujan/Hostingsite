@@ -222,3 +222,43 @@ html.hm .messagelist tr.message .listing-hover-menu a:hover{color:#1F56E0}
 html.hm .messagelist tr.message:hover td.subject .date{visibility:hidden}
 html.hm .messagelist td.subject .size{display:none!important}
 body.action-compose #composebodycontainer:not(.html-editor) #composebody{padding-top:40px}
+
+/* ---------- phones and narrow windows: tabs and initials too ---------- */
+html.hm-s #hm-tabs{display:flex;gap:2px;height:42px;padding:0 10px;background:#fff;border-bottom:1px solid #EEF1F6}
+html.hm-s #hm-tabs button{flex:1;font-size:15px}
+html.hm-s #messagelist-header.hm-plain~#hm-tabs{display:none}
+html.hm-s .messagelist td.subject{position:relative;padding-left:58px}
+html.hm-s .hm-av{display:flex;align-items:center;justify-content:center;position:absolute;left:12px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;color:#fff;font:600 13px/1 "Segoe UI",Roboto,system-ui,sans-serif}
+html.hm-s .messagelist td.subject .msgicon.status{display:none}
+html.hm-s .messagelist td.subject .fromto{padding-left:0;margin-left:0}
+html.hm-s .messagelist tr.unread td.subject .date{color:#1F56E0;font-weight:600}
+html.hm-s #hm-acct .hm-mail{display:none}
+
+/* ---------- the open message ---------- */
+#message-header .hm-av-lg{display:flex!important;align-items:center;justify-content:center;position:static;transform:none;flex:none;width:44px;height:44px;margin:2px 12px 0 0;border-radius:50%;color:#fff;font:600 15px/1 "Segoe UI",Roboto,system-ui,sans-serif;float:left}
+#message-header h2.subject{font-weight:600;letter-spacing:-.01em}
+#hm-quick{display:flex;flex-wrap:wrap;gap:10px;margin:22px 16px 28px;padding-top:18px;border-top:1px solid #EEF1F6}
+.hm-q{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px 0 14px;border:1px solid #C7CDD8;border-radius:999px;background:#fff;color:#2B3140;font:600 14px/1 "Segoe UI",Roboto,system-ui,sans-serif;cursor:pointer}
+.hm-q::before{content:"";width:16px;height:16px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.hm-q:hover{border-color:#2F6BFF;color:#1F56E0;background:#F4F7FF}
+.hm-q:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+.hm-q-reply{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 5v4c6 0 10 3 11 10-2-4-5-6-11-6v4l-8-6z'/%3E%3C/svg%3E")}
+.hm-q-reply-all{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 5v4c5 0 8 3 9 10-2-4-4-6-9-6v4l-8-6zM7 7v2.5L3.7 11 7 14.5V17l-6-6z'/%3E%3C/svg%3E")}
+.hm-q-forward{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 5v4C8 9 4 12 3 19c2-4 5-6 11-6v4l8-6z'/%3E%3C/svg%3E")}
+
+/* ---------- conversations ---------- */
+html.hm .messagelist tr.thread td.subject .threads,html.hm-s .messagelist tr.thread td.subject .threads{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+
+/* ---------- contacts and settings share the mailbox look ---------- */
+body.task-addressbook #layout-list,body.task-settings #layout-list{background:#fff;border-radius:14px 0 0 0;border-right:1px solid #E6EAF1}
+body.task-addressbook #layout-content,body.task-settings #layout-content{background:#fff}
+body.task-addressbook #layout-sidebar .header,body.task-settings #layout-sidebar .header{font-weight:600;font-size:15px;justify-content:flex-start;padding-left:20px}
+body.task-addressbook .header,body.task-settings .header{background:#fff}
+body.task-addressbook #layout-sidebar .header,body.task-settings #layout-sidebar .header{background:transparent}
+body.task-addressbook .toolbar a,body.task-settings .toolbar a{color:#2B3140}
+body.task-addressbook .toolbar a.disabled,body.task-settings .toolbar a.disabled{color:#A6ADBA;opacity:1}
+body.task-addressbook .toolbar a:not(.disabled):hover,body.task-settings .toolbar a:not(.disabled):hover{color:#1F56E0}
+body.task-addressbook #taskmenu a.compose,body.task-settings #taskmenu a.compose{background:#2F6BFF;color:#fff}
+body.task-settings .formcontent,body.task-addressbook .formcontent{font-size:14.5px}
+body.task-settings .propform .form-control,body.task-settings .propform .custom-select{border-radius:8px}
+body.task-settings legend,body.iframe legend{font-weight:600;color:#14171F}

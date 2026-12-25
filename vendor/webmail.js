@@ -7,9 +7,22 @@
    message frame. If anything here fails, the stock layout carries on working. */
 (function () {
   'use strict';
-  if (window.self !== window.top) return;
   var rc = window.rcmail;
   if (!rc || !rc.addEventListener) return;
+  var INK = ['#2F6BFF', '#0E8A6A', '#B4541A', '#8A3FD1', '#C2255C', '#1B7A99', '#5B6B12', '#7A4B2A'];
+  function initials(name) {
+    var parts = String(name || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+    return ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+  }
+  function ink(name) {
+    var n = 0, i;
+    for (i = 0; i < name.length; i++) n = (n * 31 + name.charCodeAt(i)) >>> 0;
+    return INK[n % INK.length];
+  }
+  if (window.self !== window.top) {
+    rc.addEventListener('init', function () { setTimeout(function () { try { reading(); } catch (e) { /* stock view stays */ } }, 0); });
+    return;
+  }
   var root = document.documentElement, started = false;
 
   function el(tag, attrs, text) {
@@ -38,14 +51,8 @@
   var TABS = [['focused', 'Focused', 'NOT ' + LIST], ['other', 'Other', LIST], ['all', 'All', 'ALL']];
   var tab = { cur: keep('hm_tab') || 'focused', applied: null, quiet: false };
   if (!TABS.some(function (t) { return t[0] === tab.cur; })) tab.cur = 'focused';
-  function wide() {
-    var c = root.classList;
-    if (c.contains('layout-small') || c.contains('layout-phone')) return false;
-    if (c.contains('layout-normal') || c.contains('layout-large')) return true;
-    return window.innerWidth > 768;
-  }
   function wantFor(folder) {
-    if (folder !== 'INBOX' || !wide()) return 'ALL';
+    if (folder !== 'INBOX') return 'ALL';
     return TABS.filter(function (t) { return t[0] === tab.cur; })[0][2];
   }
   if (typeof rc.list_mailbox === 'function' && typeof rc.filter_mailbox === 'function') {
@@ -78,6 +85,37 @@
       return say.apply(rc, arguments);
     };
 
+  }
+
+  /* ---- the open message: sender's initials, and reply buttons under the text ---- */
+  function reading() {
+    if (rc.env.task !== 'mail' || (rc.env.action !== 'preview' && rc.env.action !== 'show')) return;
+    var head = document.getElementById('message-header');
+    if (!head || document.getElementById('hm-quick')) return;
+    var pic = head.querySelector('img.contactphoto'), who = head.querySelector('.header-summary .rcmContactAddress, .rcmContactAddress');
+    var name = who ? who.textContent.trim() : '';
+    if (pic && name && /contactpic/.test(pic.getAttribute('src') || '')) {
+      var av = document.createElement('span');
+      av.className = 'hm-av hm-av-lg';
+      av.setAttribute('aria-hidden', 'true');
+      av.textContent = initials(name);
+      av.style.background = ink(name);
+      pic.parentNode.replaceChild(av, pic);
+    }
+    var top = window.parent && window.parent !== window ? window.parent.rcmail : rc;
+    var body = document.getElementById('messagebody') || document.querySelector('#layout-content .content, #layout-content');
+    if (!top || !body) return;
+    var bar = document.createElement('div');
+    bar.id = 'hm-quick';
+    [['reply', 'Reply'], ['reply-all', 'Reply all'], ['forward', 'Forward']].forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hm-q hm-q-' + c[0];
+      b.textContent = c[1];
+      b.addEventListener('click', function (ev) { top.command(c[0], '', this, ev); });
+      bar.appendChild(b);
+    });
+    body.parentNode.insertBefore(bar, body.nextSibling);
   }
 
   function go() {
@@ -228,12 +266,21 @@
     ribbon.appendChild(slot);
     layout.appendChild(ribbon);
 
-    /* Phones and narrow windows keep the stock layout, which is built for them. */
+    /* Wide windows get the ribbon and the search in the bar. Phones and narrow
+       windows keep the stock buttons, which are built for touch, and get the
+       tabs as a row of their own under the search box. */
+    var listBox = document.getElementById('layout-list');
     function place() {
       var c = root.classList, wide = !(c.contains('layout-small') || c.contains('layout-phone'));
       if (wide !== c.contains('hm')) c.toggle('hm', wide);
+      if (wide === c.contains('hm-s')) c.toggle('hm-s', !wide);
       if (wide && tools.parentNode !== slot) slot.appendChild(tools);
       if (!wide && tools.parentNode === slot) home.insertBefore(tools, mark);
+      if (typeof bar !== 'undefined' && bar) {
+        var find = listBox && listBox.querySelector('.searchbar');
+        if (wide && bar.parentNode !== head) head.insertBefore(bar, head.firstChild);
+        if (!wide && find && bar.parentNode !== listBox) listBox.insertBefore(bar, find.nextSibling);
+      }
     }
     place();
 
@@ -262,33 +309,26 @@
       });
       bar.appendChild(b);
     });
-    head.insertBefore(bar, head.firstChild);
+    place();
     paint();
     rc.addEventListener('listupdate', function () { setTimeout(function () { tab.quiet = false; paint(); }, 0); });
     /* When the window is resized across the phone/desktop line, move the
        buttons and drop or restore the tab's filter to match. */
     if (window.MutationObserver) {
       new MutationObserver(function () {
-        var was = root.classList.contains('hm');
         place();
-        if (was !== root.classList.contains('hm') && tab.applied !== null) apply();
       }).observe(root, { attributes: true, attributeFilter: ['class'] });
     }
 
     /* ---- a coloured initial beside each sender ---- */
-    var INK = ['#2F6BFF', '#0E8A6A', '#B4541A', '#8A3FD1', '#C2255C', '#1B7A99', '#5B6B12', '#7A4B2A'];
     rc.addEventListener('insertrow', function (p) {
       var tr = p && p.row && (p.row.obj || document.getElementById(p.row.id));
       if (!tr && p && p.uid && rc.message_list && rc.message_list.rows[p.uid]) tr = rc.message_list.rows[p.uid].obj;
       var cell = tr && tr.querySelector('td.subject');
       if (!cell || cell.querySelector('.hm-av')) return;
       var from = cell.querySelector('.fromto'), name = from ? from.textContent.trim() : '';
-      var parts = name.replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).filter(Boolean);
-      var ini = ((parts[0] || '?').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
-      var n = 0, i;
-      for (i = 0; i < name.length; i++) n = (n * 31 + name.charCodeAt(i)) >>> 0;
-      var av = el('span', { 'class': 'hm-av', 'aria-hidden': 'true' }, ini);
-      av.style.background = INK[n % INK.length];
+      var av = el('span', { 'class': 'hm-av', 'aria-hidden': 'true' }, initials(name));
+      av.style.background = ink(name);
       cell.insertBefore(av, cell.firstChild);
     });
   }
