@@ -139,6 +139,14 @@ elif what == "tidy":
     for row in T.backup_list(*at, {}, syn)["backups"]:
         T.backup_remove(*at, {"id": row["id"]}, syn)
         print("   binned backup", row["id"])
+    dom = pipeline.get_order(order_id)["lines"][line]["domain"]
+    look = lambda: [r["name"] for r in manage._records(syn.call("listDNSZone", domainName="hostral.com.au")) if "hstest" in str(r["name"])]      # noqa: E731
+    print("   test records before:", look())
+    T._unpoint_temp_name("hstest1." + dom, syn)
+    print("   test records after:", look())
+    T.php_save(*at, {"standard": True}, syn)
+    print("   add-ons on:", sum(1 for x in T._php_known(T._php_raw(*at, syn, True), "8.3").values() if x == "enabled"))
+    print("   website folder:", [f["name"] for f in hostpanel.files_list(*at, "public_html", syn)["files"]])
 elif what == "wordpress":
     show("install", lambda: T.wp_install(*at, {"title": "Hostral test", "user": "hstester", "password": PW, "folder": "hstest-wp"}, syn))
     if (wait() or {}).get("state") == "done":

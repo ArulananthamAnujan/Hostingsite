@@ -385,7 +385,7 @@ class Pretend:
             which, db = f"26_{10000 + len(self.s['wp'])}", "demo_" + fields["softdb"]
             self.s["dbs"][db] = {db}
             url = ("https://" if fields["softproto"] == "3" else "http://") + self.domain + ("/" + fields["softdirectory"] if fields["softdirectory"] else "")
-            self.s["wp"][which] = {"insid": which, "sid": "26", "softurl": url, "ver": "7.2", "softdirectory": fields["softdirectory"], "softdb": db, "itime": str(int(time.time()))}
+            self.s["wp"][which] = {"insid": which, "sid": "26", "softurl": url, "ver": "7.2", "softpath": "/home/demo/" + base, "softdirectory": fields["softdirectory"], "softdb": db, "itime": str(int(time.time()))}
             return {"done": 1, "insid": which}
         return {}
 

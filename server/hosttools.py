@@ -387,7 +387,7 @@ PHP_OPTIONS = [
 ]
 PHP_FREE = {"max_execution_time": ["30", "60", "120", "300", "600"], "max_input_vars": ["1000", "3000", "5000", "10000"]}      # any number is allowed; these are the useful ones
 # What nearly every site and WordPress needs. Used to repair a set someone has emptied.
-PHP_STANDARD = ["bcmath", "dom", "fileinfo", "gd", "imap", "intl", "mbstring", "mysqlnd", "nd_mysqli", "nd_pdo_mysql", "opcache", "pdo", "pdo_sqlite",
+PHP_STANDARD = ["bcmath", "dom", "fileinfo", "gd", "imap", "intl", "mbstring", "monarxprotect", "mysqlnd", "nd_mysqli", "nd_pdo_mysql", "opcache", "pdo", "pdo_sqlite",
                 "phar", "posix", "soap", "sockets", "tidy", "xmlreader", "xmlwriter", "xsl", "zip"]
 PHP_EXTRAS = ["bcmath", "exif", "fileinfo", "gd", "imagick", "intl", "ionCube_Loader", "ioncube_loader", "memcached", "opcache", "redis", "soap", "sodium", "zip"]
 
@@ -510,13 +510,22 @@ def _installs(panel: Any) -> list[dict[str, Any]]:
     return found
 
 
+def _wp_folder(row: dict[str, Any]) -> str:
+    """The folder inside the website a copy of WordPress lives in; empty when
+    it is the website itself."""
+    path = str(row.get("softpath") or "")
+    if "/public_html" in path:
+        return path.split("/public_html", 1)[1].strip("/")
+    return urllib.parse.urlsplit(str(row.get("softurl") or "")).path.strip("/")
+
+
 def wp_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
     panel, domain = _open(email, order_id, line_no, synergy)
     got = _together({"apps": lambda: _installs(panel), "made": lambda: _made_of(panel)})
     if got["apps"] is None:
         raise ManageError("We could not reach the WordPress installer just now. Try again in a moment.")
     sites_ = [{"id": str(i["insid"]), "url": str(i.get("softurl") or ""), "version": str(i.get("ver") or ""),
-               "folder": str(i.get("softdirectory") or ""), "since": time.strftime("%Y-%m-%d", time.gmtime(_int(i.get("itime")))) if i.get("itime") else ""}
+               "folder": _wp_folder(i), "since": time.strftime("%Y-%m-%d", time.gmtime(_int(i.get("itime")))) if i.get("itime") else ""}
               for i in got["apps"] if str(i.get("sid") or str(i["insid"]).split("_")[0]) == "26"]
     return {"sites": sites_, "domain": domain, "kind": (got["made"] or {}).get("kind", "unknown"), "job": _job(order_id, line_no)}
 
@@ -603,7 +612,7 @@ def wp_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synerg
         raise ManageError("That WordPress was not found.")
     if str(b.get("confirm") or "").strip().lower() != "remove":
         raise ManageError("Type the word remove to confirm.")
-    root = not str(row.get("softdirectory") or "")
+    root = not _wp_folder(row)
 
     def job() -> str:
         _make(panel, user, _stamp() + "-before-removing")
