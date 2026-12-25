@@ -105,3 +105,19 @@ the line cannot be sold at a profit.
 None are in this repository and none belong here. The Synergy API key registers
 domains against a prepaid balance and the Stripe secret key charges cards; both
 live only in `/etc/hostral.env` on the server, mode 600, owned by root.
+
+## Photographs
+
+The site's photographs are not in this repository. They live on the server in
+`/var/www/hostral/vendor/photos/` (backup: `/opt/hostral-photos/`) and the
+deploy command never removes them. All six are free-licence photos from
+Unsplash, fetched as 1600px WebP:
+
+| File | Unsplash photo id |
+|---|---|
+| servers.webp | photo-1558494949-ef010cbdcc31 |
+| sydney.webp | photo-1506973035872-a4ec16b8e8d9 |
+| desk.webp | photo-1499750310107-5fef28a66643 |
+| team.webp | photo-1522071820081-009f0129c71c |
+| shop.webp | photo-1753351052363-53ce102830eb |
+| hands.webp | photo-1516321318423-f06f85e504b3 |
