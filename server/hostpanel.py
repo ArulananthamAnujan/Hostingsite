@@ -8,8 +8,13 @@ hosting and are stored nowhere.
 """
 from __future__ import annotations
 
+import os
 import posixpath
 import re
+import shutil
+import subprocess
+import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -476,40 +481,94 @@ SIGNS = [
 SCAN_TYPES = (".php", ".phtml", ".js", ".html", ".htm", ".htaccess")
 
 
+_SCANNING = threading.Lock()
+
+
+def _antivirus(folder: str) -> dict[str, str] | None:
+    """Runs the ClamAV engine over a folder of copies. Returns the files it
+    names and what it called them, or None when the engine is not installed
+    or did not finish."""
+    engine = shutil.which("clamscan")
+    if not engine:
+        return None
+    try:
+        done = subprocess.run([engine, "-r", "--infected", "--no-summary", "--max-filesize=4M", folder],
+                              capture_output=True, text=True, timeout=75)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if done.returncode not in (0, 1):            # 0 clean, 1 something found, anything else an error
+        return None
+    hits = {}
+    for row in done.stdout.splitlines():
+        if row.endswith(" FOUND") and ": " in row:
+            path, name = row[:-6].rsplit(": ", 1)
+            hits[os.path.relpath(path, folder)] = name
+    return hits
+
+
 def security(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
     panel, _ = _open(email, order_id, line_no, synergy)
-    began, checked, found, skipped = time.time(), 0, [], False
-    queue, seen = [WEB], 0
-    while queue:
-        folder = queue.pop(0)
-        for f in panel.uapi("Fileman", "list_files", dir=folder, show_hidden="1").get("data") or []:
-            if not isinstance(f, dict) or not f.get("file"):
-                continue
-            name, path = str(f["file"]), f"{folder}/{f['file']}"
-            if str(f.get("type")) == "dir":
-                if path.count("/") < 5 and name not in ("node_modules", ".git", "cache"):
-                    queue.append(path)
-                continue
-            seen += 1
-            if not name.lower().endswith(SCAN_TYPES):
-                continue
-            try:
-                size = int(f.get("size") or 0)
-            except (TypeError, ValueError):
-                size = 0
-            if size > 300_000 or checked >= 150 or time.time() - began > 45:
-                skipped = True
-                continue
-            body = str((panel.uapi("Fileman", "get_file_content", dir=folder, file=name).get("data") or {}).get("content") or "")
-            checked += 1
-            for pattern, why in SIGNS:
-                if pattern.search(body):
-                    found.append({"file": path[len(WEB) + 1:], "why": why})
-                    break
-        if time.time() - began > 45:
-            skipped = skipped or bool(queue)
-            break
-    return {"checked": checked, "files": seen, "found": found[:40], "partial": skipped}
+    user = _user(email, order_id, line_no, synergy)
+    if not _SCANNING.acquire(blocking=False):
+        raise ManageError("Another check is running right now. Try again in a minute.")
+    work = tempfile.mkdtemp(prefix="hostral-scan-")
+    try:
+        began, checked, found, skipped, total = time.time(), 0, [], False, 0
+        queue, seen = [WEB], 0
+        while queue:
+            folder = queue.pop(0)
+            for f in panel.uapi("Fileman", "list_files", dir=folder, show_hidden="1").get("data") or []:
+                if not isinstance(f, dict) or not f.get("file"):
+                    continue
+                name, path = str(f["file"]), f"{folder}/{f['file']}"
+                if str(f.get("type")) == "dir":
+                    if path.count("/") < 5 and name not in ("node_modules", ".git", "cache", ".trash"):
+                        queue.append(path)
+                    continue
+                seen += 1
+                if not name.lower().endswith(SCAN_TYPES):
+                    continue
+                try:
+                    size = int(f.get("size") or 0)
+                except (TypeError, ValueError):
+                    size = 0
+                if size > 1_000_000 or checked >= 200 or total > 30_000_000 or time.time() - began > 35:
+                    skipped = True
+                    continue
+                try:
+                    raw = panel.fetch(f"/home/{user}/{path}", 1_000_000)
+                except ManageError:
+                    skipped = True
+                    continue
+                checked += 1
+                total += len(raw)
+                rel = path[len(WEB) + 1:]
+                spot = os.path.join(work, f"{checked:04d}")
+                os.makedirs(spot)
+                with open(os.path.join(spot, os.path.basename(rel) or "file"), "wb") as out:
+                    out.write(raw)
+                body = raw.decode("utf-8", "replace")
+                for pattern, why in SIGNS:
+                    if pattern.search(body):
+                        found.append({"file": rel, "why": why, "spot": f"{checked:04d}"})
+                        break
+                else:
+                    found.append({"file": rel, "why": "", "spot": f"{checked:04d}"})
+            if time.time() - began > 35:
+                skipped = skipped or bool(queue)
+                break
+        hits = _antivirus(work)
+        out = []
+        for item in found:
+            named = next((v for k, v in (hits or {}).items() if k.split(os.sep)[0] == item["spot"]), "")
+            if named:
+                out.append({"file": item["file"], "why": f"Known malware ({named})"})
+            elif item["why"]:
+                out.append({"file": item["file"], "why": item["why"]})
+        return {"checked": checked, "files": seen, "found": out[:40], "partial": skipped, "antivirus": hits is not None}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        _SCANNING.release()
 
 
 # --------------------------------------------------------------- test copy
