@@ -610,6 +610,7 @@ body:not(.public) #sec-more{display:none}
 @media (max-width:1100px){.ocg.c4{grid-template-columns:1fr 1fr}}
 @media (max-width:900px){.ds-add{display:none}.ocg.c4,.ocg.c3,.ocg.c2{grid-template-columns:1fr}.otabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.otabs button{white-space:nowrap}}
 .dns-h{font:600 15px var(--b);margin:22px 0 10px}
+#d_hint{margin-bottom:6px}
 .dnsadd{display:grid;grid-template-columns:120px 1fr 1.6fr 110px auto;gap:12px;align-items:end}
 .dnsadd .f{margin:0;min-width:0}
 .dnsadd input,.dnsadd select,.add input,.add select{height:48px}
@@ -2194,14 +2195,15 @@ function domDraw(o,l,x){
   if (!d.dns) h+="<p class=\"muted\">DNS for this domain is not managed here yet. Send us a message from Support and we will switch it on.</p>";
   else {
     h+="<p class=\"muted\">These decide where your website and email go. Changes can take up to an hour to reach everyone.</p>"
-      + ((d.records||[]).length?"<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Name</th><th>Type</th><th>Points to</th><th>TTL</th><th class=\"r\"></th></tr></thead><tbody>"
-        + d.records.map(function(r){ return "<tr><td class=\"mono\">"+esc(r.name)+"</td><td>"+esc(r.type)+"</td><td class=\"mono\" style=\"overflow-wrap:anywhere\">"+(r.type==="MX"||r.type==="SRV"?esc(String(r.prio))+" ":"")+esc(r.content)+"</td><td class=\"mono\">"+esc(String(r.ttl))+"</td><td class=\"r\"><button class=\"btn btn-o xs\" data-act=\"mgdel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-r=\""+esc(r.id)+"\">"+(APP.confirm==="dns|"+r.id?"Confirm remove":"Remove")+"</button></td></tr>"; }).join("")+"</tbody></table></div>"
-        : "<p class=\"muted\">No records yet.</p>")
       + "<h4 class=\"dns-h\">Add a record</h4><div class=\"dnsadd\"><div class=\"f\"><label for=\"d_type\">Type</label><select id=\"d_type\" onchange=\"dnsHint()\">"+(d.types||[]).map(function(t){ return "<option>"+t+"</option>"; }).join("")+"</select></div>"
       + "<div class=\"f\"><label for=\"d_name\">Name</label><input id=\"d_name\" type=\"text\" placeholder=\"www\"></div>"
       + "<div class=\"f\"><label for=\"d_content\" id=\"d_cl\">Points to</label><input id=\"d_content\" type=\"text\"></div>"
       + "<div class=\"f\" id=\"d_pf\"><label for=\"d_prio\">Priority</label><input id=\"d_prio\" type=\"text\" inputmode=\"numeric\" placeholder=\"10\"></div>"
-      + "<button class=\"btn btn-p\" id=\"d_add\" data-act=\"mgadd\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Add record</button></div><p class=\"hint\" id=\"d_hint\"></p>";
+      + "<button class=\"btn btn-p\" id=\"d_add\" data-act=\"mgadd\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Add record</button></div><p class=\"hint\" id=\"d_hint\"></p>"
+      + "<h4 class=\"dns-h\">Your records</h4>"
+      + ((d.records||[]).length?"<div class=\"tw\"><table class=\"tb\"><thead><tr><th>Name</th><th>Type</th><th>Points to</th><th>TTL</th><th class=\"r\"></th></tr></thead><tbody>"
+        + d.records.map(function(r){ return "<tr><td class=\"mono\">"+esc(r.name)+"</td><td>"+esc(r.type)+"</td><td class=\"mono\" style=\"overflow-wrap:anywhere\">"+(r.type==="MX"||r.type==="SRV"?esc(String(r.prio))+" ":"")+esc(r.content)+"</td><td class=\"mono\">"+esc(String(r.ttl))+"</td><td class=\"r\"><button class=\"btn btn-o xs\" data-act=\"mgdel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\" data-r=\""+esc(r.id)+"\">"+(APP.confirm==="dns|"+r.id?"Confirm remove":"Remove")+"</button></td></tr>"; }).join("")+"</tbody></table></div>"
+        : "<p class=\"muted\">No records yet.</p>");
   }
   box.innerHTML=h; dnsHint();
 }
