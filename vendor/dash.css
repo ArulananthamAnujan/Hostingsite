@@ -377,3 +377,15 @@ dialog.dg.wide{width:min(980px,calc(100vw - 28px))}
 }
 @media (max-width:480px){.health{grid-template-columns:1fr}.app .hd .health a{border-left:0;border-top:1px solid var(--line2)}.app .hd .health a:first-child{border-top:0}.jobs{grid-template-columns:1fr}.figs{gap:20px}.bars{gap:2px}}
 @media (prefers-reduced-motion:reduce){.skl,.spin{animation-duration:3s}.hd-side,.tog,.tog::after,.prog i{transition:none}}
+/* DNS records: a table where there is room, a list on a phone */
+.tb2.dn th:first-child{min-width:206px}
+@media (max-width:640px){
+  .tb2.dn,.tb2.dn tbody{display:block}.tb2.dn thead{display:none}
+  .tb2.dn tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:12px 10px 12px 18px;border-bottom:1px solid var(--line2)}
+  .tb2.dn tr:last-child{border-bottom:0}
+  .tb2.dn td,.tb2.dn td:first-child,.tb2.dn td:last-child{display:block;border:0;padding:0}
+  .tb2.dn td:nth-child(1){grid-area:1/1}.tb2.dn td:nth-child(1) code{font-weight:600;color:#101828}
+  .tb2.dn td:nth-child(2){grid-area:2/1;font-size:13px;color:#5B6577}
+  .tb2.dn td:nth-child(3){grid-area:3/1}
+  .tb2.dn td:nth-child(4){grid-area:1/2/4/3;display:flex;flex-direction:column;align-items:flex-end}
+}
