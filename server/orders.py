@@ -266,18 +266,62 @@ def _point_temp(synergy: Synergy, domain: str, account: dict[str, Any]) -> bool:
     return True
 
 
+def _certificate_on(panel: Any) -> bool:
+    for h in panel.uapi("SSL", "installed_hosts").get("data") or []:
+        cert = (h or {}).get("certificate") or {}
+        if not int(cert.get("is_self_signed") or 0) and int(cert.get("not_after") or 0) > time.time():
+            return True
+    return False
+
+
+def _certificate_try(synergy: Synergy, hoid: str, domain: str) -> bool:
+    """One request for the free certificate. True once the site has it."""
+    import sites
+    url = str(synergy.call("hostingGetLogin", identifier=hoid, hoid=hoid).get("url") or "")
+    panel = sites.Panel(url)
+    if _certificate_on(panel):
+        return True
+    panel.uapi("SSL", "start_autossl_check")
+    return False
+
+
 def _start_certificate(synergy: Synergy, account: dict[str, Any]) -> None:
-    """Ask the new hosting account for its free certificate straight away
-    rather than waiting for the nightly run. Never fails the order."""
+    """Ask the new hosting account for its free certificate straight away,
+    and keep asking behind the scenes. A brand-new address is often not
+    visible to the hosting server for its first hour, so the first request
+    commonly fails (seen live, 25 Dec 2026); the later ones are what get the
+    padlock on without the customer having to do anything. Never fails the
+    order."""
     if getattr(synergy, "dry_run", False) or not account.get("hoid"):
         return
-    try:
-        import sites
-        hoid = str(account["hoid"])
-        url = str(synergy.call("hostingGetLogin", identifier=hoid, hoid=hoid).get("url") or "")
-        account["ssl_started"] = bool(sites.Panel(url).uapi("SSL", "start_autossl_check").get("status"))
-    except Exception as exc:                      # noqa: BLE001 - best effort only
-        log.warning("certificate for %s not started: %s", account.get("domain"), exc)
+    hoid, domain = str(account["hoid"]), str(account.get("domain") or "")
+
+    def keep_asking() -> None:
+        for wait in (0, 600, 1800, 3600, 7200, 14400):
+            time.sleep(wait)
+            try:
+                if _certificate_try(synergy, hoid, domain):
+                    log.info("certificate for %s is on", domain)
+                    return
+            except Exception as exc:              # noqa: BLE001 - best effort only
+                log.warning("certificate for %s not started: %s", domain, exc)
+        log.error("certificate for %s still not issued after eight hours", domain)
+
+    if os.environ.get("HOSTRAL_NO_WATCHERS") == "1":
+        return
+    import threading
+    threading.Thread(target=keep_asking, name="cert-" + hoid, daemon=True).start()
+    account["ssl_started"] = True
+
+
+def temp_sites_this_week() -> int:
+    """Temporary addresses all draw on one weekly allowance of new
+    certificates for our own domain (the issuer allows about 50), so the
+    count is watched and the owner is told well before it runs out."""
+    with db() as conn:
+        rows = conn.execute("SELECT lines_json FROM orders WHERE state IN ('active','partial','provisioning','paid') "
+                            "AND created > datetime('now','-7 days')").fetchall()
+    return sum(1 for r in rows for line in json.loads(r[0] or "[]") if line.get("temp"))
 
 
 def _clean_domain(value: Any) -> str:

@@ -517,6 +517,16 @@ def stripe_webhook():
             with _BUILDING_LOCK:
                 _BUILDING.discard(order_id)
         _tell_owner(order_id, session_ref)
+        try:
+            used = order_pipeline.temp_sites_this_week()
+            if used >= 35 and any(line.get("temp") for line in done.get("lines", [])):
+                mailer.owner_notice(f"Temporary addresses: {used} used this week",
+                                    f"{used} new sites have been given a temporary address in the last seven days. "
+                                    "The certificate issuer allows about 50 new certificates a week for hostral.com.au; "
+                                    "past that, new temporary sites get no padlock until the week rolls over. "
+                                    "Customers with their own domain are not affected.")
+        except Exception:
+            log.exception("could not check the temporary address count")
         return done["state"]
 
     with _BUILDING_LOCK:
