@@ -109,6 +109,29 @@ elif what == "backup":
         wait()
         show("list", lambda: T.backup_list(*at, {}, syn))
         hostpanel.file_bin(*at, "public_html/test-copy/hstest-after.txt", syn)
+elif what == "restore":
+    note = lambda text: hostpanel.file_write(*at, {"folder": "public_html/test-copy", "name": "hstest-r.txt", "content": text}, syn)      # noqa: E731
+    note("one")
+    T.backup_make(*at, {}, syn)
+    wait()
+    note("two")
+    one = T.backup_list(*at, {}, syn)["backups"][0]
+    T.backup_restore(*at, {"id": one["id"], "file": "website.tar.gz"}, syn)
+    wait()
+    print("   after restoring the file says:", hostpanel.file_read(*at, "public_html/test-copy/hstest-r.txt", syn)["content"])
+    panel, _ = hostpanel._open(*at, syn)
+    print("   home folder:", sorted(str(f.get("file")) for f in panel.uapi("Fileman", "list_files", dir="", show_hidden="0").get("data") or []))
+    hostpanel.file_bin(*at, "public_html/test-copy/hstest-r.txt", syn)
+elif what == "tidy":
+    panel, _ = hostpanel._open(*at, syn)
+    user = hostpanel._user(*at, syn)
+    for f in panel.uapi("Fileman", "list_files", dir="public_html", show_hidden="0").get("data") or []:
+        if str(f.get("file")).startswith("hstest"):
+            hostpanel.file_bin(*at, "public_html/" + f["file"], syn)
+            print("   binned", f["file"])
+    for row in T.backup_list(*at, {}, syn)["backups"]:
+        T.backup_remove(*at, {"id": row["id"]}, syn)
+        print("   binned backup", row["id"])
 elif what == "wordpress":
     show("install", lambda: T.wp_install(*at, {"title": "Hostral test", "user": "hstester", "password": PW, "folder": "hstest-wp"}, syn))
     if (wait() or {}).get("state") == "done":
