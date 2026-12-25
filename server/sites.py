@@ -12,10 +12,12 @@ beside it, so it can always be put back.
 from __future__ import annotations
 
 import html as htmllib
+import http.client
 import http.cookiejar
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -29,7 +31,6 @@ MAX_PROJECT = 3_000_000      # the editor's own record of the design
 MAX_HTML = 1_000_000
 MAX_CSS = 400_000
 MARK = '<meta name="generator" content="Hostral Site Builder">'
-_PRETEND: dict[str, dict[str, str]] = {}      # dry run: what "hosting" holds
 
 
 class SiteError(manage.ManageError):
@@ -116,10 +117,17 @@ def secrets_hex() -> str:
 
 class Panel:
     """A signed-in session on one hosting account's control panel, opened with
-    the one-time link the supplier hands out. It can read and write files in
-    the account's web folder, and nothing else is asked of it."""
+    the one-time link the supplier hands out.
 
-    def __init__(self, login_url: str) -> None:
+    The hosting is in Sydney and this server is not, so a new secure connection
+    costs most of a second. Connections are therefore kept open and reused, and
+    a session that has run out is opened again without the customer noticing."""
+
+    def __init__(self, login_url: str, again: Any = None) -> None:
+        self._again, self._gate, self._idle, self._entered = again, threading.Lock(), [], 0.0
+        self._enter(login_url)
+
+    def _enter(self, login_url: str) -> None:
         if not login_url.startswith("https://"):
             raise SiteError("We could not reach your hosting just now. Try again in a moment.")
         jar = http.cookiejar.CookieJar()
@@ -131,46 +139,108 @@ class Panel:
             raise SiteError("We could not reach your hosting just now. Try again in a moment.") from exc
         m = re.search(r"/cpsess\d+", landed) or re.search(r"/cpsess\d+", login_url)
         if not m:
-            raise SiteError("Your hosting did not let the builder in. Send us a message from Support and we will publish it for you.")
-        u = urllib.parse.urlsplit(landed)
-        self._root = f"https://{u.netloc}{m.group(0)}/execute/"
-        self._base = self._root + "Fileman/"
+            raise SiteError("Your hosting did not let us in. Send us a message from Support and we will sort it out.")
+        self._host, self._token = urllib.parse.urlsplit(landed).netloc, m.group(0)
+        self._cookie = "; ".join(f"{c.name}={c.value}" for c in jar)
+        self._root = f"https://{self._host}{self._token}/execute/"
+        self._entered = time.time()
+
+    def _renew(self) -> None:
+        with self._gate:
+            if time.time() - self._entered < 20:      # another request has just done it
+                return
+            for conn in self._idle:
+                conn.close()
+            self._idle = []
+            self._enter(self._again())
+
+    def _ask(self, path: str, data: bytes | None = None, kind: str = "application/x-www-form-urlencoded",
+             timeout: int = 60) -> tuple[int, str, bytes]:
+        """One request inside the session. Returns status, content type, body."""
+        for last in (False, True):
+            with self._gate:
+                conn = self._idle.pop() if (self._idle and not last) else None
+            if conn is None:
+                conn, last = http.client.HTTPSConnection(self._host, timeout=timeout), True
+            elif conn.sock:
+                conn.sock.settimeout(timeout)
+            headers = {"Cookie": self._cookie, "Accept": "*/*", "User-Agent": "Hostral"}
+            if data is not None:
+                headers["Content-Type"] = kind
+            try:
+                conn.request("POST" if data is not None else "GET", self._token + path, body=data, headers=headers)
+                r = conn.getresponse()
+                body = r.read()
+            except TimeoutError as exc:
+                conn.close()
+                raise SiteError("Your hosting took too long to answer. Try again in a moment.") from exc
+            except (http.client.HTTPException, OSError) as exc:
+                conn.close()
+                if last:
+                    raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
+                continue                               # a kept connection had been closed; once more on a new one
+            if r.will_close:
+                conn.close()
+            else:
+                with self._gate:
+                    if len(self._idle) < 6:
+                        self._idle.append(conn)
+                    else:
+                        conn.close()
+            return r.status, r.headers.get("Content-Type") or "", body
+        raise SiteError("Your hosting did not answer. Try again in a moment.")
+
+    def _json(self, path: str, fields: dict[str, str] | None = None, timeout: int = 60) -> dict[str, Any]:
+        data = urllib.parse.urlencode(fields).encode() if fields is not None else None
+        for turn in (1, 2):
+            status, _, body = self._ask(path, data, timeout=timeout)
+            try:
+                reply = json.loads(body.decode("utf-8", "replace"))
+            except ValueError:
+                reply = None
+            if isinstance(reply, dict) and status < 400:
+                return reply
+            if turn == 1 and self._again and (reply is None or status in (301, 302, 303, 307, 401, 403)):
+                self._renew()
+                continue
+            break
+        raise SiteError("Your hosting did not answer. Try again in a moment.")
 
     def uapi(self, module: str, function: str, **fields: str) -> dict[str, Any]:
         """Any control-panel function, e.g. uapi("Email", "list_pops_with_disk")."""
-        data = urllib.parse.urlencode(fields).encode()
-        try:
-            with self._open(urllib.request.Request(f"{self._root}{module}/{function}", data=data), timeout=60) as r:
-                reply = json.loads(r.read().decode("utf-8", "replace"))
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
-        return reply if isinstance(reply, dict) else {}
-
-    def _do(self, function: str, **fields: str) -> dict[str, Any]:
-        data = urllib.parse.urlencode(fields).encode()
-        try:
-            with self._open(urllib.request.Request(self._base + function, data=data), timeout=60) as r:
-                reply = json.loads(r.read().decode("utf-8", "replace"))
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
-        return reply if isinstance(reply, dict) else {}
+        return self._json(f"/execute/{module}/{function}", fields)
 
     def api2(self, user: str, module: str, function: str, **fields: str) -> list[dict[str, Any]]:
         """The older call style, still the only way to reach a few tools
         (scheduled tasks, moving a file to the bin, new folders)."""
         q = {"cpanel_jsonapi_user": user, "cpanel_jsonapi_apiversion": "2",
              "cpanel_jsonapi_module": module, "cpanel_jsonapi_func": function, **fields}
-        url = self._root.replace("/execute/", "/json-api/cpanel")
-        try:
-            with self._open(urllib.request.Request(url, data=urllib.parse.urlencode(q).encode()), timeout=60) as r:
-                reply = json.loads(r.read().decode("utf-8", "replace"))
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
-        result = (reply or {}).get("cpanelresult") or {}
+        result = self._json("/json-api/cpanel", q, timeout=600 if fields.get("op") in ("compress", "extract", "copy") else 60).get("cpanelresult") or {}
         if result.get("error"):
             raise SiteError(str(result["error"])[:200])
         data = result.get("data")
         return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    def php(self, method: str, **params: str) -> dict[str, Any]:
+        """The PHP version tool."""
+        fields = {"command": "cloudlinux-selector", "method": method, "params[interpreter]": "php"}
+        fields.update({f"params[{k.replace('_', '-')}]": v for k, v in params.items()})
+        return self._json("/frontend/jupiter/lveversion/php_selector.live.pl?cgiaction=sendRequest", fields, timeout=90)
+
+    def apps(self, query: str, fields: dict[str, str] | None = None) -> dict[str, Any]:
+        """The one-click installer."""
+        return self._json("/frontend/jupiter/softaculous/index.live.php?" + query + "&api=json", fields, timeout=180)
+
+    def raw(self, path: str, limit: int, missing: bool = False) -> bytes:
+        """A file the panel hands out: a database copy, a visitor log."""
+        status, _, body = self._ask(path, timeout=180)
+        if status >= 400:
+            if missing:
+                return b""
+            raise SiteError("Your hosting did not send that file. Try again in a moment.")
+        if len(body) > limit:
+            raise SiteError("That file is too large to handle here.")
+        return body
 
     def upload(self, folder: str, name: str, body: bytes) -> dict[str, Any]:
         edge = "----hostral" + secrets_hex()
@@ -178,48 +248,62 @@ class Panel:
                  f"--{edge}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\n1\r\n"
                  f"--{edge}\r\nContent-Disposition: form-data; name=\"file-1\"; filename=\"{name}\"\r\n"
                  "Content-Type: application/octet-stream\r\n\r\n").encode() + body + f"\r\n--{edge}--\r\n".encode()
-        req = urllib.request.Request(self._root + "Fileman/upload_files", data=parts,
-                                     headers={"Content-Type": f"multipart/form-data; boundary={edge}"})
+        status, _, answer = self._ask("/execute/Fileman/upload_files", parts, f"multipart/form-data; boundary={edge}", timeout=600)
         try:
-            with self._open(req, timeout=120) as r:
-                reply = json.loads(r.read().decode("utf-8", "replace"))
-        except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise SiteError("Your hosting did not take that file. Try again in a moment.") from exc
-        return reply if isinstance(reply, dict) else {}
+            reply = json.loads(answer.decode("utf-8", "replace"))
+        except ValueError:
+            reply = None
+        if status >= 400 or not isinstance(reply, dict):
+            raise SiteError("Your hosting did not take that file. Try again in a moment.")
+        return reply
+
+    def _download(self, full_path: str) -> str:
+        return "/download?skipencode=1&file=" + urllib.parse.quote(full_path)
 
     def fetch(self, full_path: str, limit: int) -> bytes:
-        url = self._root.replace("/execute/", "/download") + "?skipencode=1&file=" + urllib.parse.quote(full_path)
-        try:
-            with self._open(url, timeout=120) as r:
-                data = r.read(limit + 1)
-        except (urllib.error.URLError, OSError) as exc:
-            raise SiteError("Your hosting did not send that file. Try again in a moment.") from exc
+        status, _, data = self._ask(self._download(full_path), timeout=120)
+        if status >= 400:
+            raise SiteError("Your hosting did not send that file. Try again in a moment.")
         if len(data) > limit:
-            raise SiteError("That file is too large to download here. Use the File manager tool for it.")
+            raise SiteError("That file is too large to open here.")
         return data
 
+    def stream(self, full_path: str) -> tuple[int, Any]:
+        """A file of any size, passed on as it arrives. Returns its length (0
+        when the hosting does not say) and the pieces."""
+        conn = http.client.HTTPSConnection(self._host, timeout=120)
+        try:
+            conn.request("GET", self._token + self._download(full_path), headers={"Cookie": self._cookie, "User-Agent": "Hostral"})
+            r = conn.getresponse()
+        except (http.client.HTTPException, OSError) as exc:
+            conn.close()
+            raise SiteError("Your hosting did not send that file. Try again in a moment.") from exc
+        if r.status >= 400 or "text/html" in (r.headers.get("Content-Type") or "") and not full_path.endswith((".html", ".htm")):
+            conn.close()
+            raise SiteError("Your hosting did not send that file. Try again in a moment.")
+
+        def pieces() -> Any:
+            try:
+                while True:
+                    piece = r.read(262144)
+                    if not piece:
+                        break
+                    yield piece
+            finally:
+                conn.close()
+        return int(r.headers.get("Content-Length") or 0), pieces()
+
     def read(self, name: str) -> str | None:
-        reply = self._do("get_file_content", dir="public_html", file=name)
+        reply = self.uapi("Fileman", "get_file_content", dir="public_html", file=name)
         if not reply.get("status"):
             return None
         return str((reply.get("data") or {}).get("content") or "")
 
     def write(self, name: str, content: str) -> None:
-        reply = self._do("save_file_content", dir="public_html", file=name, content=content,
-                         from_charset="UTF-8", to_charset="UTF-8")
+        reply = self.uapi("Fileman", "save_file_content", dir="public_html", file=name, content=content,
+                          from_charset="UTF-8", to_charset="UTF-8")
         if not reply.get("status"):
             raise SiteError("Your hosting would not save the page. Send us a message from Support and we will publish it for you.")
-
-
-class _PretendPanel:
-    def __init__(self, key: str) -> None:
-        self.files = _PRETEND.setdefault(key, {})
-
-    def read(self, name: str) -> str | None:
-        return self.files.get(name)
-
-    def write(self, name: str, content: str) -> None:
-        self.files[name] = content
 
 
 def publish(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
@@ -228,8 +312,8 @@ def publish(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, 
     if not row or not row["html"].strip():
         raise SiteError("Save your page first, then publish it.")
     page = document(row["title"] or line.get("domain", ""), row["html"], row["css"])
-    url = manage.panel_link(email, order_id, line_no, synergy)
-    panel: Any = _PretendPanel(order["id"] + "/" + str(line_no)) if getattr(synergy, "dry_run", False) else Panel(url)
+    import hostpanel
+    panel, _ = hostpanel._open(email, order_id, line_no, synergy)
     kept = ""
     before = panel.read("index.html")
     if before and before.strip() and MARK not in before:

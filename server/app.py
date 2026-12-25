@@ -16,6 +16,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 import threading
 import sqlite3
@@ -670,7 +671,10 @@ def account_view():
         email = accounts.who(_bearer())
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
-    return jsonify(email=email, name=accounts.profile(email)["name"], services=accounts.services(email),
+    import hosttools
+    services = accounts.services(email)
+    hosttools.warm(email, services, Synergy.from_env())
+    return jsonify(email=email, name=accounts.profile(email)["name"], services=services,
                    orders=accounts.orders(email),
                    portal=os.environ.get("HOSTRAL_PORTAL_URL", "").strip() or None)
 
@@ -712,6 +716,7 @@ def account_service(order_id: str, line_no: str, what: str):
     """Self-service on one of the customer's own services."""
     import manage
     import hostpanel
+    import hosttools
     import sites
     try:
         email = accounts.who(_bearer())
@@ -721,6 +726,10 @@ def account_service(order_id: str, line_no: str, what: str):
         return jsonify(error="That is a lot of changes; try again in an hour."), 429
     syn = Synergy.from_env()
     try:
+        call = hosttools.CALLS.get((what, request.method))
+        if call:
+            asked = request.args.to_dict() if request.method == "GET" else body()
+            return jsonify(call(email, order_id, line_no, asked if isinstance(asked, dict) else {}, syn)), 200
         if what == "panel" and request.method == "POST":
             tool = (request.get_json(silent=True) or {}).get("tool")
             return jsonify(url=hostpanel.tool_link(email, order_id, line_no, tool, syn)), 200
@@ -803,6 +812,23 @@ def account_service(order_id: str, line_no: str, what: str):
     except manage.ManageError as e:
         return jsonify(error=str(e)), 400
     return jsonify(error="not found"), 404
+
+
+@app.get("/account/download/<code>")
+def account_download(code: str):
+    """A file from the customer's hosting, saved straight by the browser. The
+    address was made a moment ago for this customer and works once."""
+    import hosttools
+    import manage
+    try:
+        name, size, pieces = hosttools.redeem(code, Synergy.from_env())
+    except manage.ManageError as e:
+        return Response(str(e), status=410, mimetype="text/plain")
+    heads = {"Content-Disposition": "attachment; filename=\"" + re.sub(r"[^A-Za-z0-9 ._()-]", "_", name) + "\"",
+             "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+    if size:
+        heads["Content-Length"] = str(size)
+    return Response(pieces, mimetype="application/octet-stream", headers=heads)
 
 
 @app.get("/account/invoices")

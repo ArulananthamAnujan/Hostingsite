@@ -590,14 +590,17 @@ raises("the builder is for hosting only", sites.SiteError, lambda: sites.load(ME
 sites.save(ME, HO, HL, {"title": "Anna <Dental>", "project": '{"pages":[]}', "html": "<body><h1>Welcome</h1></body>", "css": "h1{color:#123}</style><script>x</script>"})
 again = sites.load(ME, HO, HL)
 check("the draft comes back as saved", again["project"] == '{"pages":[]}' and again["title"] == "Anna <Dental>" and again["unpublished_changes"], str(again)[:160])
-sites._PRETEND[HO + "/" + str(HL)] = {"index.html": "<html>the old home page</html>"}
+import hostpanel, pretend
+hosting, _ = hostpanel._open(ME, HO, HL, synergy)
+hosting.write("index.html", "<html>the old home page</html>")
+web = lambda: {k[12:]: v for k, v in pretend.STATE[HO + "/" + str(HL)]["files"].items() if k.startswith("public_html/")}
 out = sites.publish(ME, HO, HL, synergy)
-files = sites._PRETEND[HO + "/" + str(HL)]
+files = web()
 check("publishing writes the home page", "<h1>Welcome</h1>" in files["index.html"] and sites.MARK in files["index.html"] and "<body><body>" not in files["index.html"])
 check("the title is escaped and the styles cannot break out", "Anna &lt;Dental&gt;" in files["index.html"] and "</style><script>" not in files["index.html"])
 check("the old home page is kept beside it, not removed", out["kept"].startswith("index-before-builder-") and files[out["kept"]] == "<html>the old home page</html>", str(sorted(files)))
 out2 = sites.publish(ME, HO, HL, synergy)
-check("publishing again does not pile up copies of our own page", out2["kept"] == "" and len(files) == 2, str(sorted(files)))
+check("publishing again does not pile up copies of our own page", out2["kept"] == "" and len(web()) == 2, str(sorted(web())))
 check("after publishing there are no unpublished changes", not sites.load(ME, HO, HL)["unpublished_changes"] and bool(sites.load(ME, HO, HL)["published"]))
 raises("nobody else can publish it", manage.ManageError, lambda: sites.publish("eve@example.com", HO, HL, synergy), "not one of your")
 raises("the builder refuses a sign-in link that is not https", sites.SiteError, lambda: sites.Panel("http://cp.example.net/x"), "could not reach")

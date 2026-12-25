@@ -1,0 +1,1227 @@
+"""Everything about a website that used to need the control panel, done from
+the customer's own dashboard: databases, PHP, WordPress, backups, FTP, domains,
+redirects, forwarding, visitors and the overview that sums them up.
+
+The rules are the same as in hostpanel.py. Every call first proves the hosting
+is this customer's. Passwords pass straight through and are kept nowhere.
+Nothing is removed unless the customer asks for exactly that, and anything that
+could lose work keeps a copy first.
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import gzip
+import hashlib
+import io
+import ipaddress
+import json
+import logging
+import re
+import secrets
+import socket
+import sqlite3
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable
+
+import hostpanel
+import manage
+import orders as pipeline
+import sites
+from hostpanel import _open, _said, _user
+from manage import ManageError
+
+log = logging.getLogger("hostral.tools")
+
+TEMP = ".sites.hostral.com.au"
+KEPT = "hostral-backups"          # in the account's home folder, beside the web folder, so no visitor can load it
+SYDNEY = timezone(timedelta(hours=11))
+
+_SEEN: dict[str, tuple[float, Any]] = {}
+_WARMED: dict[str, float] = {}
+
+
+def _store() -> sqlite3.Connection:
+    """Long jobs, one-time downloads and the last overview are written down, so
+    they do not depend on which part of the server answers next."""
+    con = pipeline.db()
+    con.execute("CREATE TABLE IF NOT EXISTS tool_jobs (site TEXT PRIMARY KEY, what TEXT NOT NULL, state TEXT NOT NULL, said TEXT NOT NULL, at INTEGER NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS tool_tickets (code TEXT PRIMARY KEY, expires INTEGER NOT NULL, held TEXT NOT NULL)")
+    con.execute("CREATE TABLE IF NOT EXISTS tool_overviews (site TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL)")
+    return con
+
+
+def _dry(panel: Any) -> bool:
+    return bool(getattr(panel, "pretend", False))
+
+
+def _key(order_id: Any, line_no: Any, what: str = "") -> str:
+    return f"{order_id}/{line_no}/{what}"
+
+
+def _kept(key: str, seconds: float, make: Callable[[], Any], fresh: bool = False) -> Any:
+    """Remembers an answer for a short while, so moving between pages is quick."""
+    old = _SEEN.get(key)
+    if old and not fresh and old[0] > time.time():
+        return old[1]
+    value = make()
+    if len(_SEEN) > 800:
+        _SEEN.clear()
+    _SEEN[key] = (time.time() + seconds, value)
+    return value
+
+
+def forget(order_id: Any, line_no: Any) -> None:
+    """After a change, the next look must be a fresh one."""
+    start = f"{order_id}/{line_no}/"
+    for k in [k for k in list(_SEEN) if k.startswith(start)]:
+        _SEEN.pop(k, None)
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(float(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _together(jobs: dict[str, Callable[[], Any]]) -> dict[str, Any]:
+    """Runs several questions at once. One that fails answers None; the rest
+    of the page still shows."""
+    out: dict[str, Any] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        waiting = {k: pool.submit(f) for k, f in jobs.items()}
+        for k, f in waiting.items():
+            try:
+                out[k] = f.result(timeout=75)
+            except Exception as exc:                       # noqa: BLE001
+                log.info("overview: %s: %s", k, type(exc).__name__)
+                out[k] = None
+    return out
+
+
+# ------------------------------------------------- the site, as a visitor sees it
+
+def _public(host: str) -> str:
+    """The address a name points to, if it is a public one. Keeps a customer's
+    domain from being used to make this server look at its own insides."""
+    try:
+        found = {str(a[4][0]) for a in socket.getaddrinfo(host, 443, socket.AF_INET, socket.SOCK_STREAM)}
+    except OSError:
+        return ""
+    for ip in found:
+        if not ipaddress.ip_address(ip).is_global:
+            return ""
+    return sorted(found)[0] if found else ""
+
+
+def _at(panel: Any, name: str) -> str:
+    return panel.ip_of(name) if _dry(panel) else _public(name)
+
+
+class _Careful(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        if not _public(urllib.parse.urlsplit(newurl).hostname or ""):
+            raise urllib.error.URLError("not a public address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _look(domain: str) -> dict[str, Any]:
+    """Loads the home page once: is it up, what is it called, how long did it
+    take, and does it allow itself to be shown inside another page."""
+    out = {"up": False, "status": 0, "title": "", "https": False, "frame": False, "ms": 0, "points_to": _public(domain)}
+    if not out["points_to"]:
+        return out
+    for scheme in ("https", "http"):
+        began = time.time()
+        try:
+            req = urllib.request.Request(f"{scheme}://{domain}/?hostral_preview=1", headers={"User-Agent": "Mozilla/5.0 (Hostral site check)"})
+            with urllib.request.build_opener(_Careful).open(req, timeout=12) as r:
+                body, status, heads = r.read(300_000), r.status, r.headers
+        except urllib.error.HTTPError as exc:
+            out.update(status=exc.code, https=scheme == "https", ms=int((time.time() - began) * 1000))
+            return out
+        except (urllib.error.URLError, OSError, ValueError):
+            continue
+        text = body.decode("utf-8", "replace")
+        m = re.search(r"<title[^>]*>(.*?)</title>", text, re.S | re.I)
+        rule = str(heads.get("Content-Security-Policy") or "")
+        import html as htmllib
+        out.update(up=status < 400, status=status, https=scheme == "https", ms=int((time.time() - began) * 1000),
+                   title=htmllib.unescape(re.sub(r"\s+", " ", m.group(1)).strip())[:120] if m else "",
+                   frame=scheme == "https" and not heads.get("X-Frame-Options") and "frame-ancestors" not in rule)
+        return out
+    return out
+
+
+def _made_of(panel: Any) -> dict[str, Any]:
+    """What the site is built with, from what is in its folder."""
+    rows = panel.uapi("Fileman", "list_files", dir="public_html", show_hidden="0").get("data") or []
+    names = {str(f.get("file") or "") for f in rows if isinstance(f, dict)}
+    if "wp-config.php" in names:
+        return {"kind": "wordpress"}
+    first = next((n for n in ("index.php", "index.html", "index.htm") if n in names), "")
+    if not first:
+        return {"kind": "empty"}
+    if first == "index.html":
+        body = str((panel.uapi("Fileman", "get_file_content", dir="public_html", file="index.html").get("data") or {}).get("content") or "")
+        if sites.MARK in body:
+            return {"kind": "builder"}
+        if len(body) < 40:
+            return {"kind": "empty"}
+    return {"kind": "files"}
+
+
+def _domains(panel: Any) -> dict[str, Any]:
+    return panel.uapi("DomainInfo", "domains_data", format="hash", return_https_redirect_status="1").get("data") or {}
+
+
+def _usage(panel: Any) -> dict[str, tuple[int, int]]:
+    out = {}
+    for row in panel.uapi("ResourceUsage", "get_usages").get("data") or []:
+        if isinstance(row, dict) and row.get("id"):
+            out[str(row["id"])] = (_int(row.get("usage")), _int(row.get("maximum")))
+    return out
+
+
+def _since(order: dict[str, Any]) -> str:
+    return str(order.get("created") or "")[:10]
+
+
+def _gather(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    got = _together({
+        "use": lambda: _usage(panel), "ssl": lambda: hostpanel._ssl(panel), "names": lambda: _domains(panel),
+        "made": lambda: _made_of(panel), "php": lambda: php_view(email, order_id, line_no, {}, synergy)["current"],
+        "kept": lambda: _backups(panel),
+    })
+    if got["use"] is None and got["names"] is None:
+        raise ManageError("Your hosting did not answer. Try again in a moment.")
+    names, use = got["names"] or {}, got["use"] or {}
+    main = names.get("main_domain") or {}
+    ip = str(main.get("ip") or "")
+    aliases = [str(x) for x in names.get("parked_domains") or []]
+    own = next((a for a in aliases if not a.endswith(TEMP) and _at(panel, a) == ip), "") if ip else ""
+    ssl = got["ssl"] or {"state": "unknown"}
+    if ssl.get("state") == "off":
+        # The first certificate request can fail while a new address is still
+        # spreading, so it is asked for again, at most every half hour.
+        again = f"ssl/{order_id}/{line_no}"
+        if hostpanel._RETRIED.get(again, 0) < time.time() - 1800:
+            hostpanel._RETRIED[again] = time.time()
+            try:
+                if panel.uapi("SSL", "start_autossl_check").get("status"):
+                    ssl = {"state": "working"}
+            except ManageError:
+                pass
+    kept, address = got["kept"] or [], own or domain
+    return {"domain": domain, "address": address, "temporary": domain.endswith(TEMP), "connected": bool(own) or not domain.endswith(TEMP),
+            "waiting": [a for a in aliases if a != own and not a.endswith(TEMP)], "ip": ip, "ssl": ssl,
+            "force": bool(_int(main.get("is_https_redirecting") or main.get("ssl_redirect"))),
+            "kind": (got["made"] or {}).get("kind", "unknown"), "php": got["php"] or "",
+            "disk": use.get("disk_usage", (0, 0)), "files": use.get("filesusage", (0, 0)), "traffic": use.get("bandwidth", (0, 0))[0],
+            "cpu": use.get("lvecpu", (0, 0)), "memory": use.get("lvememphy", (0, 0)),
+            "mailboxes": use.get("email_accounts", (0, 0))[0], "databases": use.get("mysql_databases", (0, 0))[0],
+            "ftp": use.get("ftp_accounts", (0, 0))[0], "backups": len(kept), "last_backup": kept[0]["when"] if kept else "",
+            "home": panel.look(address) if _dry(panel) else _look(address)}
+
+
+def _write_down(order_id: Any, line_no: Any, data: dict[str, Any]) -> None:
+    with _store() as con:
+        con.execute("INSERT INTO tool_overviews (site, data, at) VALUES (?,?,?) ON CONFLICT(site) DO UPDATE SET data=excluded.data, at=excluded.at",
+                    (f"{order_id}/{line_no}", json.dumps(data), int(time.time())))
+
+
+def overview(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Everything the first page of a website shows, in one answer. The last
+    look is written down, so the page opens at once and then freshens itself."""
+    order, line, _ = manage._find(email, order_id, line_no)
+    if line.get("type") != "hosting":
+        raise ManageError("That is not available for this service.")
+    with _store() as con:
+        row = con.execute("SELECT data, at FROM tool_overviews WHERE site=?", (f"{order['id']}/{int(line_no)}",)).fetchone()
+    age = int(time.time()) - row["at"] if row else None
+    if row and str(b.get("fresh") or "") != "1":
+        data = dict(json.loads(row["data"]), age=age)
+    elif row and age is not None and age < 8:                 # two tabs asking at the same moment
+        data = dict(json.loads(row["data"]), age=age)
+    else:
+        data = _gather(email, order["id"], int(line_no), synergy)
+        _write_down(order["id"], int(line_no), data)
+        data = dict(data, age=0)
+    data.update(plan=line.get("name"), plan_id=line.get("plan_id"), price=line.get("price"), since=_since(order), job=_job(order["id"], int(line_no)))
+    draft = sites._row(order["id"], int(line_no)) or {}
+    data["draft"] = bool(draft and draft.get("updated_at", 0) > draft.get("published_at", 0))
+    data["designed"] = bool(draft)
+    return data
+
+
+def warm(email: str, services: list[dict[str, Any]], synergy: Any) -> None:
+    """When a customer opens their dashboard, start opening their hosting right
+    away, so the first page they choose does not have to wait for it."""
+    todo = [(s["order_id"], s["line"]) for s in services if s.get("manage") == "hosting"][:4]
+    todo = [t for t in todo if _WARMED.get(f"{t[0]}/{t[1]}", 0) < time.time() - 900]
+    if not todo or getattr(synergy, "dry_run", False):
+        return
+    for t in todo:
+        _WARMED[f"{t[0]}/{t[1]}"] = time.time()
+
+    def run() -> None:
+        for order_id, line_no in todo:
+            try:
+                _open(email, order_id, line_no, synergy)
+            except Exception as exc:                           # noqa: BLE001  the page itself will say so if it matters
+                log.info("warming: %s", type(exc).__name__)
+    threading.Thread(target=run, daemon=True, name="warm").start()
+
+
+# ------------------------------------------------------------------ databases
+
+_DBNAME = re.compile(r"[a-z0-9][a-z0-9_]{0,30}")
+
+
+def _secret(b: dict[str, Any]) -> str:
+    password = str(b.get("password") or "")
+    if len(password) < 10 or len(password) > 64 or any(c in password for c in "\r\n\x00\\'\"`"):
+        raise ManageError("Choose a password of 10 to 64 characters, without quote marks or backslashes.")
+    return password
+
+
+def db_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    got = _together({"rules": lambda: panel.uapi("Mysql", "get_restrictions").get("data") or {},
+                     "dbs": lambda: panel.uapi("Mysql", "list_databases").get("data") or [],
+                     "server": lambda: panel.uapi("Mysql", "get_server_information").get("data") or {}})
+    if got["dbs"] is None:
+        raise ManageError("We could not read your databases just now. Try again in a moment.")
+    rows = [{"name": str(d.get("database") or ""), "mb": round(_int(d.get("disk_usage")) / 1048576, 1),
+             "users": [str(u) for u in d.get("users") or []]} for d in got["dbs"] if isinstance(d, dict)]
+    version = str((got["server"] or {}).get("version") or "")
+    return {"databases": rows, "prefix": str((got["rules"] or {}).get("prefix") or ""), "host": "localhost",
+            "server": ("MariaDB " + version.split("-")[0]) if "maria" in version.lower() else ("MySQL " + version)}
+
+
+def db_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """A database and a login for it, in one step, ready to use."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    prefix = str((panel.uapi("Mysql", "get_restrictions").get("data") or {}).get("prefix") or "")
+    name = str(b.get("name") or "").strip().lower()
+    name = name[len(prefix):] if prefix and name.startswith(prefix) else name
+    if not _DBNAME.fullmatch(name):
+        raise ManageError("Use letters, numbers and underscores for the name, up to 31 of them.")
+    password = _secret(b)
+    full = prefix + name
+    _said(panel.uapi("Mysql", "create_database", name=full), "create that database")
+    try:
+        _said(panel.uapi("Mysql", "create_user", name=full, password=password), "create the login")
+        _said(panel.uapi("Mysql", "set_privileges_on_database", user=full, database=full, privileges="ALL PRIVILEGES"), "give the login access")
+    except ManageError:
+        # Only what this very step just made, and it is empty.
+        panel.uapi("Mysql", "delete_user", name=full)
+        panel.uapi("Mysql", "delete_database", name=full)
+        raise
+    forget(order_id, line_no)
+    return {"name": full, "user": full, "host": "localhost"}
+
+
+def db_password(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _own_name(panel, b.get("user"))
+    _said(panel.uapi("Mysql", "set_password", user=user, password=_secret(b)), "change that password")
+    return {"user": user}
+
+
+def _own_name(panel: Any, value: Any) -> str:
+    prefix = str((panel.uapi("Mysql", "get_restrictions").get("data") or {}).get("prefix") or "")
+    name = str(value or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_]{1,64}", name) or (prefix and not name.startswith(prefix)):
+        raise ManageError("That is not one of your databases.")
+    return name
+
+
+def db_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Only at the customer's request, with its name typed to confirm, and a
+    copy put in their backups first."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    name = _own_name(panel, b.get("name"))
+    if str(b.get("confirm") or "").strip() != name:
+        raise ManageError("Type the database's full name to confirm.")
+    rows = [d for d in panel.uapi("Mysql", "list_databases").get("data") or [] if isinstance(d, dict)]
+    mine = next((d for d in rows if d.get("database") == name), None)
+    if not mine:
+        raise ManageError("That is not one of your databases.")
+    kept = ""
+    if not b.get("nocopy"):
+        try:
+            copy = panel.raw(f"/getsqlbackup/{urllib.parse.quote(name)}.sql.gz", 80_000_000)
+        except ManageError as exc:
+            raise ManageError("We could not save a copy first, so nothing was removed. Download a copy from Backups, then try again.") from exc
+        user, kept = _user(email, order_id, line_no, synergy), _stamp() + "-before-removing"
+        _folder(panel, user, kept)
+        _said(panel.upload(f"{KEPT}/{kept}", f"{name}.sql.gz", copy), "save a copy first")
+    _said(panel.uapi("Mysql", "delete_database", name=name), "remove that database")
+    for login in mine.get("users") or []:
+        if not any(login in (d.get("users") or []) for d in rows if d is not mine) and str(login) == name:
+            panel.uapi("Mysql", "delete_user", name=str(login))
+    forget(order_id, line_no)
+    return {"removed": name, "copy": kept}
+
+
+# ------------------------------------------------------------------------ PHP
+
+PHP_NOTES = {"8.5": "Newest", "8.4": "Recommended", "8.3": "Recommended", "8.2": "Security fixes end 31 December 2026"}
+PHP_OPTIONS = [
+    ("upload_max_filesize", "Largest file a visitor can upload", "list"),
+    ("memory_limit", "Memory one page may use", "list"),
+    ("max_execution_time", "Longest a page may run, in seconds", "list"),
+    ("max_input_vars", "Most fields one form may send", "list"),
+    ("display_errors", "Show errors on the page", "bool"),
+]
+PHP_EXTRAS = ["bcmath", "exif", "fileinfo", "gd", "imagick", "intl", "ionCube_Loader", "ioncube_loader", "memcached", "opcache", "redis", "soap", "sodium", "zip"]
+
+
+def _php_raw(email: str, order_id: Any, line_no: Any, synergy: Any, fresh: bool = False) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    return _kept(_key(order_id, line_no, "php"), 600, lambda: panel.php("get"), fresh)
+
+
+def _php_order(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", version))
+
+
+def php_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    raw = _php_raw(email, order_id, line_no, synergy, str(b.get("fresh") or "") == "1")
+    if raw.get("result") != "success":
+        raise ManageError("We could not read your PHP settings just now. Try again in a moment.")
+    current = str(raw.get("selected_version") or "")
+    if not re.fullmatch(r"\d+\.\d+", current):
+        current = str(raw.get("default_version") or "")
+    versions = [v for v in raw.get("available_versions") or [] if v.get("status") == "enabled" and re.fullmatch(r"\d+\.\d+", str(v.get("version") or ""))]
+    versions.sort(key=lambda v: _php_order(str(v["version"])), reverse=True)
+    mine = next((v for v in versions if v["version"] == current), {})
+    options, have = [], mine.get("options") or {}
+    for name, label, kind in PHP_OPTIONS:
+        o = have.get(name)
+        if not isinstance(o, dict):
+            continue
+        value = str(o.get("value") if o.get("value") not in (None, "") else o.get("default") or "")
+        choices = [c.strip() for c in str(o.get("range") or "").split(",") if c.strip()] if o.get("type") == "list" else []
+        if kind == "bool":
+            choices, value = ["On", "Off"], "On" if value.lower() in ("on", "1", "true") else "Off"
+        elif value and value not in choices:
+            choices = [value] + choices
+        options.append({"name": name, "label": label, "value": value, "choices": choices})
+    known = {str(e.get("name") or ""): str(e.get("state") or "") for e in mine.get("extensions") or [] if isinstance(e, dict)}
+    extras = [{"name": n, "on": known[n] in ("enabled", "built-in"), "fixed": known[n] == "built-in"} for n in PHP_EXTRAS if n in known]
+    return {"current": current, "options": options, "extras": extras,
+            "versions": [{"version": v["version"], "note": PHP_NOTES.get(v["version"], "No longer gets security fixes"),
+                          "old": v["version"] not in PHP_NOTES} for v in versions]}
+
+
+def php_save(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    view = php_view(email, order_id, line_no, {}, synergy)
+    panel, _ = _open(email, order_id, line_no, synergy)
+    if b.get("version"):
+        version = str(b["version"])
+        if version not in [v["version"] for v in view["versions"]]:
+            raise ManageError("Choose one of the versions listed.")
+        reply = panel.php("set", current_version=version)
+    elif b.get("extra"):
+        row = next((e for e in view["extras"] if e["name"] == str(b["extra"])), None)
+        if not row or row["fixed"]:
+            raise ManageError("That one cannot be changed.")
+        reply = panel.php("set", extensions=json.dumps({row["name"]: "enabled" if b.get("on") else "disabled"}), version=view["current"])
+    else:
+        row = next((o for o in view["options"] if o["name"] == str(b.get("option") or "")), None)
+        if not row or str(b.get("value") or "") not in row["choices"]:
+            raise ManageError("Choose one of the values listed.")
+        change = {row["name"]: str(b["value"])}
+        if row["name"] == "upload_max_filesize":
+            change["post_max_size"] = str(b["value"])      # a larger upload is refused unless this grows with it
+        reply = panel.php("set", options=json.dumps(change), version=view["current"])
+    if str(reply.get("result") or "") != "success":
+        log.warning("php change refused: %s", str(reply.get("result"))[:200])
+        raise ManageError("Your hosting did not accept that change. Try again, or send us a message from Support.")
+    forget(order_id, line_no)
+    return php_view(email, order_id, line_no, {"fresh": "1"}, synergy)
+
+
+# ------------------------------------------------------------------ WordPress
+
+def _installs(panel: Any) -> list[dict[str, Any]]:
+    reply = panel.apps("act=installations")
+    rows = reply.get("installations") or {}
+    found: list[dict[str, Any]] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            if node.get("insid") and node.get("softurl"):
+                found.append(node)
+                return
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+    walk(rows)
+    return found
+
+
+def wp_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    got = _together({"apps": lambda: _installs(panel), "made": lambda: _made_of(panel)})
+    if got["apps"] is None:
+        raise ManageError("We could not reach the WordPress installer just now. Try again in a moment.")
+    sites_ = [{"id": str(i["insid"]), "url": str(i.get("softurl") or ""), "version": str(i.get("ver") or ""),
+               "folder": str(i.get("softdirectory") or ""), "since": time.strftime("%Y-%m-%d", time.gmtime(_int(i.get("itime")))) if i.get("itime") else ""}
+              for i in got["apps"] if str(i.get("sid") or str(i["insid"]).split("_")[0]) == "26"]
+    return {"sites": sites_, "domain": domain, "kind": (got["made"] or {}).get("kind", "unknown"), "job": _job(order_id, line_no)}
+
+
+def _apps_said(reply: dict[str, Any], doing: str) -> None:
+    text = reply.get("error")
+    if not text:
+        return
+    first = str(next(iter(text.values()), "")) if isinstance(text, dict) else str(text[0] if isinstance(text, list) and text else text)
+    log.warning("app installer refused: %s", first[:200])
+    plain = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", first)).strip()
+    if plain and len(plain) < 200 and "softaculous" not in plain.lower():
+        raise ManageError(plain.rstrip(".") + ".")
+    raise ManageError(f"We could not {doing} just now. Try again, or send us a message from Support.")
+
+
+def wp_install(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    folder = str(b.get("folder") or "").strip().strip("/").lower()
+    if folder and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", folder):
+        raise ManageError("Use letters, numbers and dashes for the folder, or leave it empty.")
+    title = re.sub(r"[\r\n<>\"\\]", "", str(b.get("title") or "")).strip()[:80] or "My website"
+    login = str(b.get("user") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,40}", login) or login.lower() in ("admin", "administrator"):
+        raise ManageError("Choose a login name of at least 3 letters or numbers, but not \"admin\": it is the first one attackers try.")
+    password = _secret(b)
+    if len(password) < 12:
+        raise ManageError("Choose a WordPress password of at least 12 characters.")
+    user = _user(email, order_id, line_no, synergy)
+    where = "public_html" + ("/" + folder if folder else "")
+
+    def there() -> set[str]:
+        rows = panel.uapi("Fileman", "list_files", dir=where, show_hidden="1").get("data") or []
+        return {str(f.get("file") or "") for f in rows if isinstance(f, dict)}
+    names = there()
+    if "wp-config.php" in names:
+        raise ManageError("WordPress is already installed there.")
+    address = str((overview(email, order_id, line_no, {}, synergy) or {}).get("address") or domain)
+
+    def job() -> str:
+        stamp, moved = _stamp(), []
+        # A home page already there would be shown instead of WordPress, or be
+        # written over by it, so it is set aside under a dated name first.
+        for name in ("index.html", "index.htm", "index.php"):
+            if name in names:
+                kept = f"{name.rsplit('.', 1)[0]}-before-wordpress-{stamp}.{name.rsplit('.', 1)[1]}.txt"
+                panel.api2(user, "Fileman", "fileop", op="rename", sourcefiles=f"/home/{user}/{where}/{name}",
+                           destfiles=f"/home/{user}/{where}/{kept}", doubledecode="0")
+                moved.append((name, kept))
+        try:
+            secure = (hostpanel._ssl(panel) or {}).get("state") == "on"
+            reply = panel.apps("act=software&soft=26&autoinstall=" + secrets.token_hex(8), {
+                "softsubmit": "1", "softproto": "3" if secure else "1", "softdomain": address, "softdirectory": folder,
+                "softdb": "wp" + secrets.token_hex(2), "dbprefix": "wp" + secrets.token_hex(1) + "_", "site_name": title, "site_desc": "",
+                "admin_username": login, "admin_pass": password, "admin_email": email, "language": "en", "noemail": "1",
+                "overwrite_existing": "1", "en_auto_upgrade": "1", "auto_upgrade_plugins": "1", "auto_upgrade_themes": "1"})
+            _apps_said(reply, "install WordPress")
+            if "wp-config.php" not in there():
+                raise ManageError("The installer did not finish. Try again, or send us a message from Support.")
+        except ManageError:
+            if "wp-config.php" not in there():
+                for name, kept in moved:                         # put the home page back; nothing was installed
+                    panel.api2(user, "Fileman", "fileop", op="rename", sourcefiles=f"/home/{user}/{where}/{kept}",
+                               destfiles=f"/home/{user}/{where}/{name}", doubledecode="0")
+            raise
+        return "WordPress is ready. Press Open WordPress to sign in and start." + (
+            " Your old home page was kept in Files as " + " and ".join(k for _, k in moved) + "." if moved else "")
+    _work(order_id, line_no, "wordpress", job, _dry(panel))
+    return wp_view(email, order_id, line_no, {}, synergy) if _dry(panel) else {"job": _job(order_id, line_no)}
+
+
+def wp_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Only at the customer's request, with the word typed to confirm, and with
+    a full backup made first."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user, which = _user(email, order_id, line_no, synergy), str(b.get("id") or "")
+    row = next((i for i in _installs(panel) if str(i["insid"]) == which), None)
+    if not re.fullmatch(r"26_\d{1,9}", which) or not row:
+        raise ManageError("That WordPress was not found.")
+    if str(b.get("confirm") or "").strip().lower() != "remove":
+        raise ManageError("Type the word remove to confirm.")
+    root = not str(row.get("softdirectory") or "")
+
+    def job() -> str:
+        _make(panel, user, _stamp() + "-before-removing")
+        fields = {"removeins": "1", "remove_db": "1", "remove_dbuser": "1", "remove_datadir": "1"}
+        if not root:
+            fields["remove_dir"] = "1"                           # its own folder; the main web folder is never removed
+        _apps_said(panel.apps("act=remove&insid=" + which, fields), "remove WordPress")
+        return "WordPress was removed. A full backup from just before is on the Backups page."
+    _work(order_id, line_no, "wordpress", job, _dry(panel))
+    return wp_view(email, order_id, line_no, {}, synergy) if _dry(panel) else {"job": _job(order_id, line_no)}
+
+
+def wp_open(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Signs the owner straight in to their WordPress."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    which = str(b.get("id") or "")
+    if not re.fullmatch(r"26_\d{1,9}", which) or which not in [str(i["insid"]) for i in _installs(panel)]:
+        raise ManageError("That WordPress was not found.")
+    url = str(panel.apps("act=sign_on&insid=" + which).get("sign_on_url") or "")
+    if not url.startswith(("https://", "http://")):
+        raise ManageError("We could not sign you in just now. Open your site's /wp-admin page and use your WordPress password.")
+    return {"url": url}
+
+
+# -------------------------------------------------------------------- backups
+
+def _stamp() -> str:
+    return datetime.now(SYDNEY).strftime("%Y%m%d-%H%M%S")
+
+
+def _spoken(name: str) -> str:
+    m = re.match(r"(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)", name)
+    return f"{m[1]}-{m[2]}-{m[3]} {m[4]}:{m[5]}" if m else ""
+
+
+def _folder(panel: Any, user: str, name: str) -> None:
+    for path, new in ((f"/home/{user}", KEPT), (f"/home/{user}/{KEPT}", name)):
+        try:
+            panel.api2(user, "Fileman", "mkdir", path=path, name=new)
+        except ManageError as exc:
+            if "exist" not in str(exc).lower():
+                raise ManageError("We could not make a place for the backup. Try again, or send us a message from Support.") from exc
+
+
+def _backups(panel: Any) -> list[dict[str, Any]]:
+    reply = panel.uapi("Fileman", "list_files", dir=KEPT, show_hidden="1")
+    out = []
+    for f in reply.get("data") or []:
+        name = str((f or {}).get("file") or "")
+        if str(f.get("type")) == "dir" and _spoken(name):
+            out.append({"id": name, "when": _spoken(name), "why": "Before a restore" if name.endswith("-before-restore") else
+                        "Before something was removed" if name.endswith("-before-removing") else "Made by you"})
+    return sorted(out, key=lambda x: x["id"], reverse=True)
+
+
+def _contents(panel: Any, name: str) -> list[dict[str, Any]]:
+    rows = panel.uapi("Fileman", "list_files", dir=f"{KEPT}/{name}", show_hidden="0").get("data") or []
+    out = []
+    for f in rows:
+        n = str((f or {}).get("file") or "")
+        if n.endswith((".tar.gz", ".sql.gz")):
+            out.append({"file": n, "what": "Website files" if n == "website.tar.gz" else "Database " + n[:-7], "bytes": _int(f.get("size"))})
+    return sorted(out, key=lambda x: (x["file"] != "website.tar.gz", x["file"]))
+
+
+def backup_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    rows = _backups(panel)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        for row, inside in zip(rows[:12], pool.map(lambda r: _contents(panel, r["id"]), rows[:12])):
+            row["files"], row["bytes"] = inside, sum(x["bytes"] for x in inside)
+    return {"backups": rows[:12], "more": max(0, len(rows) - 12), "job": _job(order_id, line_no)}
+
+
+def _make(panel: Any, user: str, name: str, databases: bool = True) -> None:
+    """Website files as one archive, and each database as one file, together in
+    a dated folder outside the web folder."""
+    _folder(panel, user, name)
+    base = f"/home/{user}/{KEPT}/{name}"
+    panel.api2(user, "Fileman", "fileop", op="compress", sourcefiles=f"/home/{user}/public_html",
+               destfiles=f"{base}/website.tar.gz", metadata="tar.gz", doubledecode="0")
+    if databases:
+        for d in panel.uapi("Mysql", "list_databases").get("data") or []:
+            db = str((d or {}).get("database") or "")
+            if db:
+                _said(panel.upload(f"{KEPT}/{name}", f"{db}.sql.gz", panel.raw(f"/getsqlbackup/{urllib.parse.quote(db)}.sql.gz", 300_000_000)), "copy a database")
+    if not any(x["file"] == "website.tar.gz" and x["bytes"] > 0 for x in _contents(panel, name)):
+        raise ManageError("The copy of your website files did not finish. Check that you have enough free space, then try again.")
+
+
+def _job(order_id: Any, line_no: Any) -> dict[str, Any] | None:
+    """What is running for this website, or how the last job ended."""
+    with _store() as con:
+        row = con.execute("SELECT what, state, said, at FROM tool_jobs WHERE site=?", (f"{order_id}/{line_no}",)).fetchone()
+    if not row or row["state"] == "idle":
+        return None
+    age = time.time() - row["at"]
+    if row["state"] == "working" and age > 90:                 # its worker beats every 20 seconds while alive
+        return {"what": row["what"], "state": "failed", "said": "That was interrupted before it finished. Nothing was lost. Please start it again."}
+    if row["state"] != "working" and age > 900:
+        return None
+    return {"what": row["what"], "state": row["state"], "said": row["said"]}
+
+
+def _work(order_id: Any, line_no: Any, what: str, job: Callable[[], str], wait: bool) -> None:
+    """Runs a long job behind the page. One at a time for each website."""
+    site, now = f"{order_id}/{line_no}", int(time.time())
+    with _store() as con:
+        con.execute("INSERT OR IGNORE INTO tool_jobs (site, what, state, said, at) VALUES (?,?,'idle','',0)", (site, what))
+        mine = con.execute("UPDATE tool_jobs SET what=?, state='working', said='', at=? WHERE site=? AND (state!='working' OR at<?)",
+                           (what, now, site, now - 90)).rowcount
+    if not mine:
+        raise ManageError("Something is already running for this website. It will be finished in a few minutes.")
+
+    def run() -> None:
+        over = threading.Event()
+
+        def beat() -> None:
+            while not over.wait(20):
+                with _store() as con:
+                    con.execute("UPDATE tool_jobs SET at=? WHERE site=? AND state='working'", (int(time.time()), site))
+        threading.Thread(target=beat, daemon=True, name="job-beat").start()
+        try:
+            state, said = "done", job()
+        except ManageError as exc:
+            state, said = "failed", str(exc)
+        except Exception as exc:                                # noqa: BLE001
+            log.exception("job failed: %s", type(exc).__name__)
+            state, said = "failed", "That did not finish. Send us a message from Support and we will look at it."
+        finally:
+            over.set()
+        forget(order_id, line_no)
+        with _store() as con:
+            con.execute("UPDATE tool_jobs SET state=?, said=?, at=? WHERE site=?", (state, said, int(time.time()), site))
+    if wait:
+        run()
+    else:
+        threading.Thread(target=run, daemon=True, name="tools-job").start()
+
+
+def job_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    order, _, _ = manage._find(email, order_id, line_no)
+    return {"job": _job(order["id"], int(line_no))}
+
+
+def backup_make(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    used, most = _usage(panel).get("disk_usage", (0, 0))
+    if most and used > most * 0.9:
+        raise ManageError("Your storage is almost full, so there is no room for a backup. Remove some files or old backups, or move to a larger plan.")
+
+    def job() -> str:
+        _make(panel, user, _stamp())
+        return "Your backup is ready."
+    _work(order_id, line_no, "backup", job, _dry(panel))
+    return backup_list(email, order_id, line_no, {}, synergy)
+
+
+def _one_backup(panel: Any, b: dict[str, Any]) -> tuple[str, str]:
+    name, file = str(b.get("id") or ""), str(b.get("file") or "")
+    if not re.fullmatch(r"\d{8}-\d{6}(-before-restore|-before-removing)?", name) or not re.fullmatch(r"[A-Za-z0-9_]+\.(tar|sql)\.gz", file):
+        raise ManageError("That backup was not found.")
+    if file not in [x["file"] for x in _contents(panel, name)]:
+        raise ManageError("That backup was not found.")
+    return name, file
+
+
+def backup_restore(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Puts one part of a backup back, after copying how things are now."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    name, file = _one_backup(panel, b)
+
+    def job() -> str:
+        safe = _stamp() + "-before-restore"
+        _make(panel, user, safe, databases=file != "website.tar.gz")
+        full = f"/home/{user}/{KEPT}/{name}/{file}"
+        if file == "website.tar.gz":
+            panel.api2(user, "Fileman", "fileop", op="extract", sourcefiles=full, destfiles=f"/home/{user}", doubledecode="0")
+        else:
+            _said(panel.uapi("Backup", "restore_databases", backup=full), "bring that database back")
+        what = "Your website files are back as they were on " if file == "website.tar.gz" else f"The database {file[:-7]} is back as it was on "
+        return what + _spoken(name) + ". A copy of how it was just before is in the list."
+    _work(order_id, line_no, "restore", job, _dry(panel))
+    return backup_list(email, order_id, line_no, {}, synergy)
+
+
+def backup_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Moves a backup the customer no longer wants to the hosting's bin."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    name = str(b.get("id") or "")
+    if name not in [x["id"] for x in _backups(panel)]:
+        raise ManageError("That backup was not found.")
+    panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"/home/{user}/{KEPT}/{name}", doubledecode="0")
+    forget(order_id, line_no)
+    return backup_list(email, order_id, line_no, {}, synergy)
+
+
+def ticket(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """A one-time address for a download, so the browser can save a large file
+    by itself. It works once, for two minutes."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    if b.get("id"):
+        name, file = _one_backup(panel, b)
+        path, save = f"{KEPT}/{name}/{file}", f"{domain}-{name}-{file}"
+    else:
+        path = hostpanel._path(b.get("path"))
+        save = path.rsplit("/", 1)[-1]
+    code = secrets.token_urlsafe(24)
+    with _store() as con:
+        con.execute("DELETE FROM tool_tickets WHERE expires < ?", (int(time.time()),))
+        con.execute("INSERT INTO tool_tickets (code, expires, held) VALUES (?,?,?)",
+                    (hashlib.sha256(code.encode()).hexdigest(), int(time.time()) + 120, json.dumps([email, str(order_id), int(line_no), path, save])))
+    return {"ticket": code}
+
+
+def redeem(code: str, synergy: Any) -> tuple[str, int, Any]:
+    known = hashlib.sha256(str(code or "").encode()).hexdigest()
+    with _store() as con:
+        row = con.execute("SELECT held FROM tool_tickets WHERE code=? AND expires>=?", (known, int(time.time()))).fetchone()
+        used = con.execute("DELETE FROM tool_tickets WHERE code=?", (known,)).rowcount
+    if not row or not used:
+        raise ManageError("That download link has run out. Go back and press Download again.")
+    email, order_id, line_no, path, save = json.loads(row["held"])
+    panel, _ = _open(email, order_id, line_no, synergy)
+    size, pieces = panel.stream(f"/home/{_user(email, order_id, line_no, synergy)}/{path}")
+    return save, size, pieces
+
+
+# ------------------------------------------------------------------------ FTP
+
+def ftp_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    got = _together({"rows": lambda: panel.uapi("Ftp", "list_ftp", include_acct_types="main|sub").get("data") or [],
+                     "names": lambda: _domains(panel)})
+    if got["rows"] is None:
+        raise ManageError("We could not read your FTP logins just now. Try again in a moment.")
+    ip = str(((got["names"] or {}).get("main_domain") or {}).get("ip") or "")
+    rows = []
+    for r in got["rows"]:
+        kind, name = str(r.get("type") or ""), str(r.get("user") or "")
+        if kind == "main":
+            rows.insert(0, {"user": name, "main": True, "folder": "Everything"})
+        elif name and kind == "sub":
+            place = re.sub(r"^/home\d*/[^/]+/?", "", str(r.get("homedir") or "")).strip("/")
+            rows.append({"user": name if "@" in name else f"{name}@{domain}", "main": False, "folder": place or "Everything"})
+    return {"logins": rows, "server": ip or domain, "port": 21, "domain": domain}
+
+
+def _ftp_name(b: dict[str, Any]) -> str:
+    name = str(b.get("user") or "").strip().lower().split("@")[0]
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9._-]{0,24}[a-z0-9])?", name):
+        raise ManageError("Use letters, numbers, dots or dashes for the login name.")
+    return name
+
+
+def ftp_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    name = _ftp_name(b)
+    folder = hostpanel._path(b.get("folder"))
+    _said(panel.uapi("Ftp", "add_ftp", user=name, domain=domain, **{"pass": _secret(b)}, homedir=folder, quota="0", disallowdot="0"), "create that login")
+    forget(order_id, line_no)
+    return dict(ftp_list(email, order_id, line_no, {}, synergy), made=f"{name}@{domain}")
+
+
+def ftp_password(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    _said(panel.uapi("Ftp", "passwd", user=_ftp_name(b), domain=domain, **{"pass": _secret(b)}), "change that password")
+    return {"ok": True}
+
+
+def ftp_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Removes the login only. The files it could reach stay where they are."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    _said(panel.uapi("Ftp", "delete_ftp", user=_ftp_name(b), domain=domain, destroy="0"), "remove that login")
+    forget(order_id, line_no)
+    return ftp_list(email, order_id, line_no, {}, synergy)
+
+
+# -------------------------------------------------------- domains on this site
+
+_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
+
+
+def _mine(email: str, name: str) -> tuple[str, int] | None:
+    """The order and line of a domain this customer registered with us."""
+    import accounts
+    for order in accounts._orders_for(email):
+        if order["state"] != "active":
+            continue
+        for i, line in enumerate(order["lines"]):
+            if line.get("type") in ("domain", "transfer") and str(line.get("domain") or "").lower() == name:
+                return order["id"], i
+    return None
+
+
+def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    from catalogue import PLANS
+    _, line, _ = manage._find(email, order_id, line_no)
+    panel, domain = _open(email, order_id, line_no, synergy)
+    got = _together({"names": lambda: _domains(panel), "hosts": lambda: panel.uapi("SSL", "installed_hosts").get("data") or []})
+    if got["names"] is None:
+        raise ManageError("We could not read your domains just now. Try again in a moment.")
+    names, ip = got["names"], str((got["names"].get("main_domain") or {}).get("ip") or "")
+    covered = set()
+    for h in got["hosts"] or []:
+        cert = (h or {}).get("certificate") or {}
+        if not _int(cert.get("is_self_signed")) and _int(cert.get("not_after")) > time.time():
+            covered |= {str(d).lower() for d in cert.get("domains") or []}
+    root = str((names.get("main_domain") or {}).get("documentroot") or "")
+
+    def row(name: str, kind: str, folder: str = "") -> dict[str, Any]:
+        at = _at(panel, name)
+        return {"name": name, "kind": kind, "folder": folder, "here": bool(ip) and at == ip, "points_to": at, "secure": name in covered,
+                "ours": bool(_mine(email, name)) if kind in ("alias", "site") else False, "temporary": name.endswith(TEMP)}
+
+    def place(path: str) -> str:
+        return path.split("/public_html", 1)[-1].strip("/") if "/public_html" in path else path.rsplit("/", 1)[-1]
+    todo = [(domain, "main", "")] + [(str(a), "alias", "") for a in names.get("parked_domains") or []]
+    for a in names.get("addon_domains") or []:
+        todo.append((str(a.get("domain") or ""), "site", place(str(a.get("documentroot") or ""))))
+    for a in names.get("sub_domains") or []:
+        if str(a.get("documentroot") or "") != root:
+            todo.append((str(a.get("domain") or ""), "sub", place(str(a.get("documentroot") or ""))))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        rows = list(pool.map(lambda t: row(*t), todo))
+    plan = PLANS.get(str(line.get("plan_id") or ""))
+    return {"domains": rows, "ip": ip, "sites": {"used": 1 + sum(1 for r in rows if r["kind"] == "site"), "limit": plan.sites if plan else 1}}
+
+
+def domain_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    from catalogue import PLANS
+    _, line, _ = manage._find(email, order_id, line_no)
+    panel, domain = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    kind = str(b.get("kind") or "alias")
+    name = re.sub(r"^(https?://)?(www\.)?", "", str(b.get("name") or "").strip().lower()).split("/")[0].rstrip(".")
+    if kind == "sub":
+        if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?", name.split(".")[0]) or "." in name.replace("." + domain, ""):
+            raise ManageError("Use letters, numbers and dashes for the first part, such as shop.")
+        first = name.split(".")[0]
+        folder = hostpanel._path("public_html/" + (str(b.get("folder") or "").strip("/") or first))
+        _said(panel.uapi("SubDomain", "addsubdomain", domain=first, rootdomain=domain, dir=folder), "add that address")
+        if domain.endswith(TEMP):
+            _point_temp_name(f"{first}.{domain}", panel, synergy)
+    else:
+        if not _NAME.fullmatch(name) or name.endswith(TEMP.lstrip(".")) or name == "hostral.com.au":
+            raise ManageError("Enter the domain name, such as yourbusiness.com.au.")
+        if kind == "site":
+            plan, now = PLANS.get(str(line.get("plan_id") or "")), _domains(panel)
+            if plan and 1 + len(now.get("addon_domains") or []) >= plan.sites:
+                raise ManageError(f"Your plan has room for {plan.sites} website" + ("" if plan.sites == 1 else "s") + ". Move to a larger plan to add another.")
+            reply = panel.api2(user, "AddonDomain", "addaddondomain", newdomain=name, subdomain=re.sub(r"[^a-z0-9]", "", name)[:40], dir=f"public_html/{name}")
+        else:
+            reply = panel.api2(user, "Park", "park", domain=name)
+        if reply and not _int(reply[0].get("result")):
+            text = re.sub(r"<[^>]+>|\(XID [^)]*\)", " ", str(reply[0].get("reason") or "")).strip()
+            log.info("domain not added: %s", text[:200])
+            raise ManageError("That domain is already on another hosting account here. Remove it there first, or send us a message from Support."
+                              if re.search(r"already (exists|configured|owned)|in use", text, re.I) else "Your hosting did not accept that domain. Check the spelling, or send us a message from Support.")
+        if b.get("point") and _mine(email, name):
+            _point(email, name, panel, synergy)
+    forget(order_id, line_no)
+    try:
+        panel.uapi("SSL", "start_autossl_check")
+    except ManageError:
+        pass
+    return domains_view(email, order_id, line_no, {}, synergy)
+
+
+def _point_temp_name(name: str, panel: Any, synergy: Any) -> None:
+    ip = str((_domains(panel).get("main_domain") or {}).get("ip") or "")
+    if ip:
+        try:
+            synergy.call("addDNSRecord", domainName="hostral.com.au", recordName=name, recordType="A", recordContent=ip, recordTTL=3600, recordPrio=0)
+        except Exception as exc:                            # noqa: BLE001
+            log.warning("temporary address %s: record not added: %s", name, exc)
+
+
+def _point(email: str, name: str, panel: Any, synergy: Any) -> None:
+    """Points a domain registered with us at this hosting: @ and www only.
+    Mail records and anything else are left alone."""
+    found = _mine(email, name)
+    ip = str((_domains(panel).get("main_domain") or {}).get("ip") or "")
+    if not found or not ip:
+        raise ManageError("We could not point that domain here by itself. Use the address shown and set it by hand.")
+    oid, line = found
+    now = manage.domain_view(email, oid, line, synergy)
+    if not now.get("dns"):
+        raise ManageError("That domain's DNS is not managed here. Set an A record where it is managed.")
+    for host in (name, "www." + name):
+        have = [r for r in now["records"] if str(r["name"]).lower().rstrip(".") == host and r["type"] in ("A", "CNAME")]
+        same = [r for r in have if r["type"] == "A"]
+        for r in have:
+            if r["type"] == "CNAME":
+                manage.dns_delete(email, oid, line, r["id"], synergy)
+        manage.dns_save(email, oid, line, {"type": "A", "name": host, "content": ip, "ttl": 3600, **({"id": same[0]["id"]} if same else {})}, synergy)
+
+
+def domain_point(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    name = str(b.get("name") or "").strip().lower()
+    now = _domains(panel)
+    if name not in [str(x) for x in now.get("parked_domains") or []] + [str(a.get("domain")) for a in now.get("addon_domains") or []] + [str((now.get("main_domain") or {}).get("domain"))]:
+        raise ManageError("Add that domain to this website first.")
+    _point(email, name, panel, synergy)
+    forget(order_id, line_no)
+    return domains_view(email, order_id, line_no, {}, synergy)
+
+
+def domain_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Takes a name off this website. Its files stay in their folder, and a
+    domain registered with us stays registered."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    name, now = str(b.get("name") or "").strip().lower(), _domains(panel)
+    if name in [str(x) for x in now.get("parked_domains") or []]:
+        reply = panel.api2(user, "Park", "unpark", domain=name)
+    elif name in [str(a.get("domain")) for a in now.get("addon_domains") or []]:
+        row = next(a for a in now["addon_domains"] if str(a.get("domain")) == name)
+        reply = panel.api2(user, "AddonDomain", "deladdondomain", domain=name, subdomain=str(row.get("servername") or "").replace("." + domain, "_" + domain))
+    elif name in [str(a.get("domain")) for a in now.get("sub_domains") or []]:
+        reply = panel.api2(user, "SubDomain", "delsubdomain", domain=name)
+    else:
+        raise ManageError("That name was not found on this website.")
+    if reply and not _int(reply[0].get("result")):
+        raise ManageError("Your hosting did not accept that. Send us a message from Support and we will do it for you.")
+    forget(order_id, line_no)
+    return domains_view(email, order_id, line_no, {}, synergy)
+
+
+def https_only(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Send every visitor to the secure address, or stop doing so."""
+    panel, domain = _open(email, order_id, line_no, synergy)
+    on = bool(b.get("on"))
+    if on and (hostpanel._ssl(panel) or {}).get("state") != "on":
+        raise ManageError("Your certificate has to be on first, or visitors would see a warning.")
+    names = [domain] + [str(a) for a in _domains(panel).get("parked_domains") or []]
+    _said(panel.uapi("SSL", "toggle_ssl_redirect_for_domains", domains=",".join(names), state="1" if on else "0"), "change that")
+    forget(order_id, line_no)
+    return {"on": on}
+
+
+# ---------------------------------------------------- redirects and forwarding
+
+def redirects_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    reply = panel.uapi("Mime", "list_redirects")
+    _said(reply, "read your redirects")
+    out = []
+    for r in reply.get("data") or []:
+        source, target = str(r.get("source") or r.get("sourceurl") or ""), str(r.get("targeturl") or r.get("destination") or "")
+        if target:
+            out.append({"from": source or "/", "to": target, "lasting": str(r.get("type") or r.get("kind") or "").startswith(("perm", "301")),
+                        "domain": str(r.get("domain") or domain), "root": str(r.get("docroot") or "")})
+    return {"redirects": out, "domain": domain}
+
+
+def redirect_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    source = "/" + str(b.get("from") or "").strip().split("://")[-1].split("/", 1)[-1].lstrip("/") if "/" in str(b.get("from") or "") else "/" + str(b.get("from") or "").strip()
+    target = str(b.get("to") or "").strip()
+    if not re.fullmatch(r"/[A-Za-z0-9._~/-]{1,200}", source):
+        raise ManageError("Enter the old page's address, such as /old-page.")
+    if not re.fullmatch(r"https?://[^\s\"'<>\\]{4,500}", target):
+        raise ManageError("Enter the full new address, starting with https://.")
+    _said(panel.uapi("Mime", "add_redirect", domain=domain, src=source, redirect=target,
+                     type="permanent" if b.get("lasting", True) else "temp", redirect_wildcard="0", redirect_www="0"), "add that redirect")
+    return redirects_list(email, order_id, line_no, {}, synergy)
+
+
+def redirect_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    row = next((r for r in redirects_list(email, order_id, line_no, {}, synergy)["redirects"] if r["from"] == str(b.get("from") or "")), None)
+    if not row:
+        raise ManageError("That redirect was not found.")
+    fields = {"domain": row["domain"], "src": row["from"]}
+    if row["root"]:
+        fields["docroot"] = row["root"]
+    _said(panel.uapi("Mime", "delete_redirect", **fields), "remove that redirect")
+    return redirects_list(email, order_id, line_no, {}, synergy)
+
+
+def forward_list(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    reply = panel.uapi("Email", "list_forwarders", domain=domain)
+    _said(reply, "read your forwarding")
+    return {"domain": domain, "forwards": [{"from": str(r.get("dest") or ""), "to": str(r.get("forward") or "")}
+                                           for r in reply.get("data") or [] if "@" in str(r.get("forward") or "")]}
+
+
+def forward_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    local, _ = hostpanel._box({"name": b.get("from")}, domain, False)
+    to = str(b.get("to") or "").strip().lower()
+    if not re.fullmatch(r"[^@\s,;\"'<>]{1,64}@[a-z0-9.-]{3,250}\.[a-z]{2,24}", to):
+        raise ManageError("Enter the email address to forward to.")
+    if to == f"{local}@{domain}":
+        raise ManageError("An address cannot forward to itself.")
+    _said(panel.uapi("Email", "add_forwarder", domain=domain, email=local, fwdopt="fwd", fwdemail=to), "add that")
+    return forward_list(email, order_id, line_no, {}, synergy)
+
+
+def forward_remove(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    now = forward_list(email, order_id, line_no, {}, synergy)["forwards"]
+    row = next((r for r in now if r["from"] == b.get("from") and r["to"] == b.get("to")), None)
+    if not row:
+        raise ManageError("That was not found.")
+    _said(panel.uapi("Email", "delete_forwarder", address=row["from"], forwarder=row["to"]), "remove that")
+    return forward_list(email, order_id, line_no, {}, synergy)
+
+
+# ------------------------------------------------------------------- visitors
+# Counted from the hosting's own visit log. Addresses are used only to tell
+# one visitor from another while counting, and are never kept or shown.
+
+_LINE = re.compile(r'^(\S+) \S+ \S+ \[(\d\d)/(\w{3})/(\d{4}):[^\]]*\] "(\w+) (\S+)[^"]*" (\d{3}) \S+ "([^"]*)" "([^"]*)"')
+_BOT = re.compile(r"bot|crawl|spider|slurp|curl|wget|python|java/|go-http|monitor|preview|scan|headless|hostral|facebookexternal|whatsapp|letsencrypt|check|feed|axios|okhttp|httpclient|^-?$", re.I)
+_ASSET = re.compile(r"\.(css|js|mjs|map|png|jpe?g|gif|svg|webp|avif|ico|woff2?|ttf|eot|mp4|webm|mp3|pdf|zip|xml|txt|json)$", re.I)
+_MONTH = {m: i + 1 for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())}
+
+
+def _count(text: Any, own: str, days: dict[str, Any], pages: Counter, missing: Counter, sources: Counter) -> None:
+    for line in text:
+        m = _LINE.match(line)
+        if not m:
+            continue
+        who, d, mon, y, how, path, status, ref, agent = m.groups()
+        if how not in ("GET", "POST") or _BOT.search(agent) or "hostral_preview" in path or "/.well-known/" in path:
+            continue
+        path = path.split("?", 1)[0][:160]
+        if _ASSET.search(path) or path.startswith(("/wp-json", "/wp-cron", "/wp-admin", "/cgi-sys")):
+            continue
+        day = f"{y}-{_MONTH.get(mon, 1):02d}-{d}"
+        if status == "404":
+            missing[path] += 1
+            continue
+        if status not in ("200", "304"):
+            continue
+        slot = days.setdefault(day, [set(), 0])
+        slot[0].add(hash((who, agent)))
+        slot[1] += 1
+        pages[path] += 1
+        host = urllib.parse.urlsplit(ref).hostname or ""
+        if host and own not in host and not host.replace(".", "").isdigit():
+            sources[host.removeprefix("www.")] += 1
+
+
+def _unzip(body: bytes, limit: int = 40_000_000) -> Any:
+    if not body:
+        return []
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(body)) as z:
+            return z.read(limit).decode("utf-8", "replace").splitlines()
+    except (OSError, EOFError):
+        return body.decode("utf-8", "replace").splitlines() if b"HTTP/" in body[:4000] else []
+
+
+def visitors(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+
+    def gather() -> dict[str, Any]:
+        today = datetime.now(SYDNEY)
+        stamp = f"{today.month}_{today.day}_{today.year}"
+        last = today.replace(day=1) - timedelta(days=1)
+        names = {str(a) for a in _domains(panel).get("parked_domains") or []}
+        logs = {f"now-{n}": (lambda n=n: panel.raw(n, 30_000_000, missing=True)) for n in
+                (f"/getaccesslog/accesslog_{domain}_{stamp}.gz", f"/getsslaccesslog/sslaccesslog_{domain}_{stamp}.gz")}
+        have = {str((f or {}).get("file") or "") for f in panel.uapi("Fileman", "list_files", dir="logs").get("data") or []}
+        for when in (today, last):
+            for shape in (f"{domain}-{when:%b-%Y}.gz", f"{domain}-ssl_log-{when:%b-%Y}.gz"):
+                if shape in have:
+                    logs[shape] = lambda shape=shape: panel.fetch(f"/home/{user}/logs/{shape}", 30_000_000)
+        days: dict[str, Any] = {}
+        pages, missing, sources = Counter(), Counter(), Counter()
+        for body in _together(logs).values():
+            _count(_unzip(body or b""), domain, days, pages, missing, sources)
+        out = []
+        for back in range(29, -1, -1):
+            day = (today - timedelta(days=back)).strftime("%Y-%m-%d")
+            got = days.get(day)
+            out.append({"day": day, "visitors": len(got[0]) if got else 0, "pages": got[1] if got else 0})
+        return {"days": out, "top": pages.most_common(8), "missing": missing.most_common(6), "sources": sources.most_common(6), "names": len(names)}
+    data = dict(_kept(_key(order_id, line_no, "visitors"), 600, gather, str(b.get("fresh") or "") == "1"))
+    data["traffic"] = _usage(panel).get("bandwidth", (0, 0))[0]
+    return data
+
+
+def errors(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    rows = []
+    for row in (panel.uapi("Stats", "get_site_errors", domain=domain, maxlines="150").get("data") or [])[:150]:
+        entry = str((row or {}).get("entry") or "")
+        if not entry:
+            continue
+        when = _int((row or {}).get("date"))
+        text = re.sub(r"/home/[a-z0-9]+/(public_html/)?", "", re.sub(r"^\s*(\[[^\]]*\]\s*)+", "", entry))
+        text = re.sub(r"\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b", "a visitor", text)[:260]
+        rows.append({"when": datetime.fromtimestamp(when, SYDNEY).strftime("%Y-%m-%d %H:%M") if when else "", "text": text})
+    return {"errors": rows[:60]}
+
+
+# ------------------------------------------------------------- more for files
+
+def file_do(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    """Rename, copy, move, zip or unzip inside the web folder."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user, what = _user(email, order_id, line_no, synergy), str(b.get("do") or "")
+    full = hostpanel._path(b.get("path"))
+    if full == "public_html" and what != "zip":
+        raise ManageError("The website folder itself cannot be changed.")
+    folder, name = full.rsplit("/", 1) if "/" in full else ("", full)
+    base = f"/home/{user}/"
+    if what == "rename":
+        to = f"{folder}/{hostpanel._name(b.get('to'))}"
+        op = {"op": "rename", "destfiles": base + to}
+    elif what == "move":
+        to = hostpanel._path(b.get("to")) + "/" + name
+        op = {"op": "move", "destfiles": base + to}
+    elif what == "copy":
+        stem, dot, end = name.rpartition(".")
+        to = f"{folder}/{(stem + '-copy.' + end) if dot and stem else name + '-copy'}"
+        op = {"op": "copy", "destfiles": base + to}
+    elif what == "zip":
+        to = f"{folder or 'public_html'}/{name}-{_stamp()}.zip"
+        op = {"op": "compress", "destfiles": base + to, "metadata": "zip"}
+    elif what == "unzip":
+        if not name.lower().endswith((".zip", ".tar.gz", ".tgz", ".tar")):
+            raise ManageError("Only zip and tar files can be unpacked.")
+        to = folder
+        op = {"op": "extract", "destfiles": base + folder}
+    else:
+        raise ManageError("That is not something we can do to a file.")
+    if what in ("rename", "move", "copy", "zip"):
+        there = {str((f or {}).get("file") or "") for f in panel.uapi("Fileman", "list_files", dir=to.rsplit("/", 1)[0], show_hidden="1").get("data") or []}
+        if to.rsplit("/", 1)[1] in there:
+            raise ManageError("There is already something with that name there.")
+    rows = panel.api2(user, "Fileman", "fileop", sourcefiles=base + full, doubledecode="0", **op)
+    if rows and "result" in rows[0] and not _int(rows[0].get("result")):
+        raise ManageError(str(rows[0].get("reason") or "That did not work.")[:160])
+    forget(order_id, line_no)
+    return {"to": to}
+
+
+# What the dashboard may ask for: name and method -> the function above.
+CALLS: dict[tuple[str, str], Callable[..., dict[str, Any]]] = {
+    ("overview", "GET"): overview,
+    ("databases", "GET"): db_list, ("databases", "POST"): db_add, ("databases", "DELETE"): db_remove, ("dbpassword", "POST"): db_password,
+    ("php", "GET"): php_view, ("php", "POST"): php_save,
+    ("wordpress", "GET"): wp_view, ("wordpress", "POST"): wp_install, ("wordpress", "DELETE"): wp_remove, ("wpopen", "POST"): wp_open,
+    ("job", "GET"): job_view,
+    ("backups", "GET"): backup_list, ("backups", "POST"): backup_make, ("backups", "DELETE"): backup_remove, ("restore", "POST"): backup_restore,
+    ("ticket", "POST"): ticket,
+    ("ftp", "GET"): ftp_list, ("ftp", "POST"): ftp_add, ("ftp", "DELETE"): ftp_remove, ("ftppassword", "POST"): ftp_password,
+    ("names", "GET"): domains_view, ("names", "POST"): domain_add, ("names", "DELETE"): domain_remove, ("point", "POST"): domain_point,
+    ("https", "POST"): https_only,
+    ("redirects", "GET"): redirects_list, ("redirects", "POST"): redirect_add, ("redirects", "DELETE"): redirect_remove,
+    ("forwards", "GET"): forward_list, ("forwards", "POST"): forward_add, ("forwards", "DELETE"): forward_remove,
+    ("visitors", "GET"): visitors, ("errors", "GET"): errors, ("file", "POST"): file_do,
+}

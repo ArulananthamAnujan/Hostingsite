@@ -35,90 +35,9 @@ TOOLS = {  # a tool name the page may ask for -> where it lives in the panel
     "email": "/frontend/jupiter/email_accounts/index.html",
 }
 
-_PRETEND: dict[str, dict[str, Any]] = {}
 _SESSIONS: dict[str, tuple[float, Any]] = {}
 _RETRIED: dict[str, float] = {}
-
-
-class _Pretend:
-    """Stands in for a real hosting account in dry runs and tests."""
-
-    def __init__(self, key: str) -> None:
-        self.s = _PRETEND.setdefault(key, {"boxes": {}, "ssl": False})
-
-    def uapi(self, module: str, function: str, **f: str) -> dict[str, Any]:
-        s = self.s
-        if (module, function) == ("Quota", "get_quota_info"):
-            return {"status": 1, "data": {"megabytes_used": "12.40", "megabyte_limit": "5120.00"}}
-        if (module, function) == ("Email", "list_pops_with_disk"):
-            return {"status": 1, "data": [{"email": k, "humandiskused": "0 bytes"} for k in sorted(s["boxes"])]}
-        if (module, function) == ("Email", "add_pop"):
-            addr = f"{f['email']}@{f['domain']}"
-            if addr in s["boxes"]:
-                return {"status": 0, "errors": [f"The account {addr} already exists."]}
-            s["boxes"][addr] = True
-            return {"status": 1}
-        if (module, function) == ("Email", "delete_pop"):
-            s["boxes"].pop(f"{f['email']}@{f['domain']}", None)
-            return {"status": 1}
-        if (module, function) == ("Email", "passwd_pop"):
-            return {"status": 1}
-        if (module, function) == ("SSL", "installed_hosts"):
-            return {"status": 1, "data": [{"certificate": {"is_self_signed": 0 if s["ssl"] else 1,
-                                                           "not_after": int(time.time()) + 80 * 86400}}]}
-        if (module, function) == ("SSL", "start_autossl_check"):
-            s["ssl"] = True
-            return {"status": 1}
-        if (module, function) == ("SSL", "is_autossl_check_in_progress"):
-            return {"status": 1, "data": 0}
-        if (module, function) == ("Fileman", "list_files"):
-            d = f.get("dir", "public_html")
-            out = []
-            for path, body in sorted(s.setdefault("files", {"public_html/index.html": "<h1>Hello</h1>"}).items()):
-                if posixpath.dirname(path) == d:
-                    isdir = body is None
-                    out.append({"file": posixpath.basename(path), "type": "dir" if isdir else "file",
-                                "size": 4096 if isdir else len(body), "mtime": int(time.time()), "humansize": "1 KB"})
-            return {"status": 1, "data": out}
-        if (module, function) == ("Fileman", "get_file_content"):
-            body = s.setdefault("files", {}).get(f"{f['dir']}/{f['file']}")
-            return {"status": 1, "data": {"content": body}} if isinstance(body, str) else {"status": 0, "errors": ["not found"]}
-        if (module, function) == ("Fileman", "save_file_content"):
-            s.setdefault("files", {})[f"{f['dir']}/{f['file']}"] = f.get("content", "")
-            return {"status": 1}
-        if (module, function) == ("Stats", "get_bandwidth"):
-            return {"status": 1, "data": [{"protocol": "http", "bytes": 52428800}]}
-        if (module, function) == ("Stats", "get_site_errors"):
-            return {"status": 1, "data": [{"entry": "2026-12-25 10:00:00 [error] File does not exist: /home/demo/public_html/favicon.ico"}]}
-        return {"status": 1}
-
-    def api2(self, user: str, module: str, function: str, **f: str) -> list[dict[str, Any]]:
-        s = self.s
-        jobs = s.setdefault("cron", [])
-        if (module, function) == ("Cron", "listcron"):
-            return [dict(j, count=i + 1) for i, j in enumerate(jobs)] + [{"count": len(jobs) + 1}]
-        if (module, function) == ("Cron", "add_line"):
-            jobs.append({k: f.get(k, "*") for k in ("minute", "hour", "day", "month", "weekday", "command")})
-            return [{"status": 1}]
-        if (module, function) == ("Cron", "remove_line"):
-            i = int(f.get("line", "0")) - 1
-            if 0 <= i < len(jobs):
-                jobs.pop(i)
-            return [{"status": 1}]
-        if (module, function) == ("Fileman", "mkdir"):
-            s.setdefault("files", {})[re.sub(r"^/home/[^/]+/", "", f"{f['path']}/{f['name']}")] = None
-            return [{"result": 1}]
-        if (module, function) == ("Fileman", "fileop"):
-            s.setdefault("files", {}).pop(re.sub(r"^/home/[^/]+/", "", f.get("sourcefiles", "")), None)
-            return [{"result": 1}]
-        return []
-
-    def upload(self, folder: str, name: str, body: bytes) -> dict[str, Any]:
-        self.s.setdefault("files", {})[f"{folder}/{name}"] = body.decode("utf-8", "replace")
-        return {"status": 1}
-
-    def fetch(self, full_path: str, limit: int) -> bytes:
-        return str(self.s.setdefault("files", {}).get(re.sub(r"^/home/[^/]+/", "", full_path), "")).encode()
+_OPENING: dict[str, threading.Lock] = {}
 
 
 def _open(email: str, order_id: Any, line_no: Any, synergy: Any) -> tuple[Any, str]:
@@ -127,17 +46,24 @@ def _open(email: str, order_id: Any, line_no: Any, synergy: Any) -> tuple[Any, s
         raise ManageError("That is not available for this service.")
     domain = str(line.get("domain") or "")
     if getattr(synergy, "dry_run", False):
-        return _Pretend(f"{order['id']}/{line_no}"), domain
-    # Opening a session takes two round trips to the supplier, so one is kept
-    # for a few minutes and reused; each tab of the page would otherwise wait.
+        import pretend
+        return pretend.Pretend(f"{order['id']}/{line_no}", domain), domain
+    # Opening a session takes several seconds, so one is kept for a while and
+    # reused; every page would otherwise wait. It is opened again by itself if
+    # the hosting has ended it.
     key = f"{order['id']}/{line_no}"
     kept = _SESSIONS.get(key)
     if kept and kept[0] > time.time():
         return kept[1], domain
-    panel = sites.Panel(manage.panel_link(email, order_id, line_no, synergy))
-    if len(_SESSIONS) > 200:
-        _SESSIONS.clear()
-    _SESSIONS[key] = (time.time() + 300, panel)
+    with _OPENING.setdefault(key, threading.Lock()):
+        kept = _SESSIONS.get(key)                      # another request may have opened it while this one waited
+        if kept and kept[0] > time.time():
+            return kept[1], domain
+        again = lambda: manage.panel_link(email, order_id, line_no, synergy)      # noqa: E731
+        panel = sites.Panel(again(), again)
+        if len(_SESSIONS) > 200:
+            _SESSIONS.clear()
+        _SESSIONS[key] = (time.time() + 1500, panel)
     return panel, domain
 
 
@@ -256,7 +182,7 @@ def tool_link(email: str, order_id: Any, line_no: Any, tool: Any, synergy: Any) 
 
 WEB = "public_html"
 TEXT_LIMIT = 400_000
-UPLOAD_LIMIT = 3_500_000
+UPLOAD_LIMIT = 60_000_000
 DOWNLOAD_LIMIT = 25_000_000
 EDITABLE = (".html", ".htm", ".css", ".js", ".json", ".txt", ".md", ".php", ".xml", ".svg", ".htaccess", ".csv", ".ini", ".yml", ".yaml")
 
@@ -319,7 +245,7 @@ def file_read(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) 
     _said(reply, "open that file")
     content = str((reply.get("data") or {}).get("content") or "")
     if len(content) > TEXT_LIMIT:
-        raise ManageError("That file is too large to edit here. Use the File manager tool for it.")
+        raise ManageError("That file is too large to edit here. Download it, change it, and upload it again.")
     return {"path": full, "content": content}
 
 
@@ -340,7 +266,7 @@ def file_upload(email: str, order_id: Any, line_no: Any, folder: Any, name: Any,
     if not body:
         raise ManageError("Choose a file to upload.")
     if len(body) > UPLOAD_LIMIT:
-        raise ManageError("Files up to 3 MB can be uploaded here. For larger files, use the File manager tool.")
+        raise ManageError("Files up to 60 MB can be uploaded here. For anything larger, use an FTP program.")
     _said(panel.upload(_path(folder), _name(name), body), "upload that file")
     return {"uploaded": _name(name)}
 
