@@ -175,3 +175,34 @@ html.hm #messagelist-header>a.back-sidebar-button{order:-1}
 html.hm #messagelist-header>a.toolbar-menu-button,html.hm #messagelist-header>a.task-menu-button{display:none!important}
 html.hm #messagelist-header #toolbar-list-menu{position:static!important;width:auto!important;background:transparent!important;box-shadow:none!important;visibility:visible!important;opacity:1!important}
 html.hm.layout-normal #messagelist-header>#toolbar-list-menu{display:none!important}
+
+/* these two would fight the light look, so they are off */
+body:not(.task-login) #taskmenu a.theme,body:not(.task-login) #taskmenu a.about{display:none!important}
+
+/* ---------- writing a message ---------- */
+body.action-compose #layout-content{background:#fff;border-radius:14px 0 0 0}
+body.action-compose #layout-content>.header{display:flex;align-items:center;justify-content:flex-start;gap:6px;height:60px;padding:0 16px;background:#fff;border-bottom:1px solid #EEF1F6}
+body.action-compose #layout-content>.header>.header-title{display:none}
+body.action-compose #layout-content>.header #toolbar-menu{display:flex;align-items:center;margin:0 0 0 8px;padding:0 0 0 8px;border-left:1px solid #E6EAF1;background:transparent}
+body.action-compose #layout-content>.header #toolbar-menu a{color:#2B3140}
+body.action-compose #layout-content>.header #toolbar-menu a.disabled{color:#A6ADBA;opacity:1}
+body.action-compose #layout-content>.header #toolbar-menu a:not(.disabled):hover{color:#1F56E0}
+#hm-send{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 20px 0 16px;border-radius:8px;background:#2F6BFF;color:#fff!important;font:600 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;text-decoration:none!important;flex:none}
+#hm-send::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21l21-9L2 3v7l15 2-15 2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21l21-9L2 3v7l15 2-15 2z'/%3E%3C/svg%3E") center/contain no-repeat}
+#hm-send:hover{background:#1F56E0}
+#hm-send:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+html.hm-compose body.action-compose .formbuttons button.send{display:none}
+body.action-compose #compose-content{padding:6px 20px 12px}
+body.action-compose .compose-headers .form-group{margin:0;padding:3px 0;border-bottom:1px solid #EEF1F6;align-items:center}
+body.action-compose .compose-headers label{color:#5E6472;font-size:14px}
+body.action-compose .compose-headers .form-control,body.action-compose .compose-headers .custom-select,body.action-compose .compose-headers .recipient-input{border:0!important;box-shadow:none!important;background-color:transparent;font-size:15px}
+body.action-compose .compose-headers .input-group-append a,body.action-compose .compose-headers .input-group-append .input-group-text{border:0;background:transparent;color:#5E6472}
+body.action-compose .compose-headers .input-group-append a:hover{color:#1F56E0}
+body.action-compose #compose-subject{font-weight:600}
+body.action-compose #composebodycontainer{margin-top:10px;border:0}
+body.action-compose #composebodycontainer .editor-toolbar{background:transparent;border:0;border-bottom:1px solid #EEF1F6}
+body.action-compose #composebody{border:0;box-shadow:none;font:15px/1.6 "Segoe UI",Roboto,system-ui,sans-serif;padding:14px 4px;resize:none}
+body.action-compose #composebodycontainer .tox-tinymce{border:0;border-radius:0}
+body.action-compose #composebodycontainer .tox .tox-toolbar,body.action-compose #composebodycontainer .tox .tox-toolbar__primary,body.action-compose #composebodycontainer .tox .tox-editor-header{background:#F6F8FC!important;border-radius:10px;box-shadow:none!important;border:0!important}
+body.action-compose #layout-sidebar{background:#F6F8FC}
+body.action-compose #layout-sidebar .header{font-weight:600}

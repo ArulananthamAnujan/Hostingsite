@@ -33,6 +33,13 @@ $config['message_sort_col'] = 'date';
 $config['message_sort_order'] = 'DESC';
 $config['archive_mbox'] = 'Archive';
 $config['create_default_folders'] = true;
+// The server remembers folder and message lists between clicks instead of asking the mail platform every time.
+$config['imap_cache'] = 'db';
+$config['messages_cache'] = 'db';
+$config['imap_cache_ttl'] = '10d';
+$config['messages_cache_ttl'] = '10d';
+// Bold, lists and links when writing, as people expect.
+$config['htmleditor'] = 4;
 $config['password_minimum_length'] = 10;
 $config['password_confirm_current'] = true;
 $config['password_driver'] = 'httpapi';
@@ -74,6 +81,20 @@ server {
     listen 80;
     server_name $HOST;
     client_max_body_size 25m;
+    # Send text compressed, and let browsers keep the program's own files so
+    # they are not downloaded again on every visit (their addresses change
+    # when the files do).
+    gzip on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 512;
+    gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+    location ~* ^/(program|skins|plugins)/.+\.(js|css|png|gif|svg|ico|woff2?|ttf)\$ {
+        proxy_pass http://127.0.0.1:8090;
+        proxy_set_header Host \$host;
+        expires 30d;
+        add_header Cache-Control "public";
+    }
     location = /forgot {
         default_type text/html;
         alias /var/www/hostral/vendor/mail-forgot.html;
@@ -88,7 +109,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=4"><script src="https://hostral.com.au/vendor/webmail.js?v=4" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=5"><script src="https://hostral.com.au/vendor/webmail.js?v=5" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }

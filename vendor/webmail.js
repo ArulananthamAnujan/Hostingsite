@@ -26,6 +26,54 @@
     return null;
   }
 
+  /* ---- Focused / Other / All ----
+     "Other" is mail sent through a mailing list: newsletters, offers,
+     automatic notices. Those carry an unsubscribe header; mail a person
+     wrote to you does not. The mail server does the sorting, so it is the
+     same on every device and nothing is moved or deleted.
+
+     This part runs before the mailbox first loads, so the inbox is asked for
+     once, already sorted, instead of loaded whole and then loaded again. */
+  var LIST = 'HEADER List-Unsubscribe ""';
+  var TABS = [['focused', 'Focused', 'NOT ' + LIST], ['other', 'Other', LIST], ['all', 'All', 'ALL']];
+  var tab = { cur: keep('hm_tab') || 'focused', applied: null, quiet: false };
+  if (!TABS.some(function (t) { return t[0] === tab.cur; })) tab.cur = 'focused';
+  function wide() {
+    var c = root.classList;
+    if (c.contains('layout-small') || c.contains('layout-phone')) return false;
+    if (c.contains('layout-normal') || c.contains('layout-large')) return true;
+    return window.innerWidth > 768;
+  }
+  function wantFor(folder) {
+    if (folder !== 'INBOX' || !wide()) return 'ALL';
+    return TABS.filter(function (t) { return t[0] === tab.cur; })[0][2];
+  }
+  if (typeof rc.list_mailbox === 'function' && typeof rc.filter_mailbox === 'function') {
+    var plainList = rc.list_mailbox, say = rc.display_message;
+    rc.list_mailbox = function (mbox, page, sort, url, updateOnly) {
+      var folder = mbox || rc.env.mailbox || 'INBOX', fresh = folder !== rc.env.mailbox || !rc.env.search_request;
+      var here = rc.env.task === 'mail' && !rc.env.action && rc.gui_objects && rc.gui_objects.messagelist;
+      if (here && fresh && !updateOnly && !sort && (!page || +page === 1)) {
+        var w = wantFor(folder);
+        tab.applied = w;
+        if (w !== 'ALL') {
+          if (folder !== rc.env.mailbox) { rc.env.search_scope = 'base'; rc.select_all_mode = false; }
+          rc.select_folder(folder, '', true);
+          rc.unmark_folder(folder, 'recent', '', true);
+          rc.env.mailbox = folder;
+          tab.quiet = true;
+          return rc.filter_mailbox(w);
+        }
+      }
+      return plainList.apply(rc, arguments);
+    };
+    /* Switching tabs is not a search, so skip the "N messages found" pop-up. */
+    rc.display_message = function (msg, type) {
+      if (tab.quiet && type === 'confirmation') return null;
+      return say.apply(rc, arguments);
+    };
+  }
+
   function go() {
     if (started) return;
     started = true;
@@ -43,6 +91,7 @@
     if (!layout || !task || rc.env.framed) return;
     account(layout);
     if (task === 'mail' && !rc.env.action) mailbox(layout);
+    if (task === 'mail' && rc.env.action === 'compose') compose();
   }
 
   /* ---- sign-in page: show password, forgot password, where to get a mailbox ---- */
@@ -81,6 +130,16 @@
     foot.appendChild(b);
     form.parentNode.insertBefore(foot, form.nextSibling);
     root.classList.add('hm-login');
+  }
+
+  /* ---- writing a message: Send sits at the top left, where people look for it ---- */
+  function compose() {
+    var head = document.querySelector('#layout-content > .header');
+    if (!head || document.getElementById('hm-send')) return;
+    var send = el('a', { id: 'hm-send', href: '#', role: 'button' }, 'Send');
+    send.addEventListener('click', function (ev) { ev.preventDefault(); rc.command('send', '', this, ev); });
+    head.insertBefore(send, head.firstChild);
+    root.classList.add('hm-compose');
   }
 
   /* ---- who is signed in, with Settings and Sign out ---- */
@@ -145,60 +204,41 @@
     }
     place();
 
-    /* ---- Focused / Other / All ----
-       "Other" is mail sent through a mailing list: newsletters, offers,
-       automatic notices. Those carry an unsubscribe header; mail a person
-       wrote to you does not. The mail server does the sorting, so it is the
-       same on every device and nothing is moved or deleted. */
-    var LIST = 'HEADER List-Unsubscribe ""';
-    var TABS = [['focused', 'Focused', 'NOT ' + LIST], ['other', 'Other', LIST], ['all', 'All', 'ALL']];
-    var cur = keep('hm_tab') || 'focused', applied = null;
-    if (!TABS.some(function (t) { return t[0] === cur; })) cur = 'focused';
+    /* ---- Focused / Other / All: the buttons (the logic is at the top) ---- */
     var bar = el('div', { id: 'hm-tabs', role: 'tablist', 'aria-label': 'Inbox view' });
-    function want() {
-      if (rc.env.mailbox !== 'INBOX' || !root.classList.contains('hm')) return 'ALL';
-      return TABS.filter(function (t) { return t[0] === cur; })[0][2];
-    }
     function paint() {
-      var inbox = rc.env.mailbox === 'INBOX';
-      head.classList.toggle('hm-plain', !inbox);
+      head.classList.toggle('hm-plain', rc.env.mailbox !== 'INBOX');
       Array.prototype.forEach.call(bar.children, function (b) {
-        b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === cur));
+        b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === tab.cur));
       });
     }
     function apply() {
       paint();
-      var w = want();
-      if (applied === w || rc.env.search_request && applied === null && w === 'ALL') { applied = w; return; }
-      applied = w;
-      quiet = true;
+      var w = wantFor(rc.env.mailbox);
+      if (tab.applied === w) return;
+      tab.applied = w;
+      tab.quiet = true;
       rc.filter_mailbox(w);
     }
-    /* Switching tabs is not a search, so skip the "N messages found" pop-up. */
-    var quiet = false, say = rc.display_message;
-    rc.display_message = function (msg, type) {
-      if (quiet && type === 'confirmation') return null;
-      return say.apply(rc, arguments);
-    };
     TABS.forEach(function (t) {
       var b = el('button', { type: 'button', role: 'tab', 'data-tab': t[0] }, t[1]);
       b.addEventListener('click', function () {
-        cur = t[0];
-        keep('hm_tab', cur);
+        tab.cur = t[0];
+        keep('hm_tab', tab.cur);
         apply();
       });
       bar.appendChild(b);
     });
     head.insertBefore(bar, head.firstChild);
     paint();
-    rc.addEventListener('listupdate', function () { setTimeout(function () { quiet = false; apply(); }, 0); });
+    rc.addEventListener('listupdate', function () { setTimeout(function () { tab.quiet = false; paint(); }, 0); });
     /* When the window is resized across the phone/desktop line, move the
        buttons and drop or restore the tab's filter to match. */
     if (window.MutationObserver) {
       new MutationObserver(function () {
         var was = root.classList.contains('hm');
         place();
-        if (was !== root.classList.contains('hm') && applied !== null) apply();
+        if (was !== root.classList.contains('hm') && tab.applied !== null) apply();
       }).observe(root, { attributes: true, attributeFilter: ['class'] });
     }
 
