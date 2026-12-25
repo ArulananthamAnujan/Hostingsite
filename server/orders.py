@@ -128,10 +128,14 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
             plan = PLANS.get(str(raw.get("plan_id")))
             if not plan:
                 raise OrderError(f"unknown plan {raw.get('plan_id')!r}")
-            domain = _clean_domain(raw.get("domain"))
+            temp = bool(raw.get("temp"))
+            domain = _temp_domain() if temp else _clean_domain(raw.get("domain"))
+            if not temp and (domain == TEMP_ZONE or domain.endswith("." + TEMP_ZONE)):
+                raise OrderError("That address belongs to Hostral. Enter your own domain, "
+                                 "or choose the free temporary address.")
             priced.append({"type": "hosting", "plan_id": plan.id, "name": plan.name,
                            "domain": domain, "price": plan.price, "cost": round(plan.cost, 2),
-                           "cycle": "monthly", "state": "pending"})
+                           "cycle": "monthly", "state": "pending", **({"temp": True} if temp else {})})
 
         elif kind == "domain":
             domain = _clean_domain(raw.get("domain"))
@@ -215,6 +219,51 @@ def price_order(lines: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int,
     total = sum(cents(line["price"]) for line in priced)
     cost = sum(cents(line["cost"]) for line in priced)
     return priced, total, cost
+
+
+# A customer with no domain yet gets a free address under our own name, so the
+# site can be built and seen straight away. It is a record in our own zone
+# that points at the server their hosting was created on.
+TEMP_ZONE = "hostral.com.au"
+TEMP_LABEL = "sites"
+
+
+def _temp_domain() -> str:
+    return f"site-{secrets.token_hex(3)}.{TEMP_LABEL}.{TEMP_ZONE}"
+
+
+def _point_temp(synergy: Synergy, domain: str, account: dict[str, Any]) -> bool:
+    """Add the A record for a temporary address. True when it is in place."""
+    import socket
+    ip = ""
+    info: dict[str, Any] = {}
+    try:
+        if account.get("hoid"):
+            info = synergy.hosting_info(str(account["hoid"])) or {}
+    except SynergyError as exc:
+        log.warning("temporary address %s: could not read the service: %s", domain, exc)
+    for key in ("serverIPAddress", "serverIP", "dedicatedIPv4", "ipAddress", "ip"):
+        value = str(info.get(key) or account.get(key) or "")
+        if re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", value):
+            ip = value
+            break
+    if not ip:
+        host = str(info.get("server") or account.get("server") or "")
+        try:
+            ip = socket.gethostbyname(host) if host else ""
+        except OSError:
+            ip = ""
+    if not ip:
+        log.error("temporary address %s: no server address found", domain)
+        return False
+    try:
+        for name in (domain, "www." + domain):
+            synergy.call("addDNSRecord", domainName=TEMP_ZONE, recordName=name, recordType="A",
+                         recordContent=ip, recordTTL=3600, recordPrio=0)
+    except SynergyError as exc:
+        log.error("temporary address %s: record not added: %s", domain, exc)
+        return False
+    return True
 
 
 def _clean_domain(value: Any) -> str:
@@ -537,6 +586,9 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
             first_name=contact.get("first_name"),
             last_name=contact.get("last_name"),
         )
+        if line.get("temp"):
+            account["temp"] = True
+            account["temp_ready"] = _point_temp(synergy, line["domain"], account)
         # Synergy has no welcome email for hosting, so this server sends it,
         # from Hostral. The password goes to the customer and nowhere else.
         password = account.pop("password", None)
