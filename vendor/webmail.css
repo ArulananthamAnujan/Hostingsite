@@ -30,8 +30,8 @@ body.task-login #login-footer a{color:#2F6BFF;font-weight:600}
    middle (unread in bold on white, read on a soft tint) and the message on
    the right. Hostral's own name, colours and logo throughout. */
 body:not(.task-login):not(.iframe) #layout{box-sizing:border-box;padding-top:52px;position:relative;background:#F6F8FC}
-body:not(.task-login):not(.iframe) #layout::before{content:"";position:absolute;top:0;left:0;right:0;height:52px;background:#2F6BFF url(https://hostral.com.au/vendor/hostral-mail-logo.svg) 18px center/118px auto no-repeat;z-index:2}
-body:not(.task-login):not(.iframe) #layout::after{content:"Mail";position:absolute;top:0;left:142px;height:52px;line-height:52px;color:#fff;font:600 19px/52px "Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:-.01em;z-index:3}
+body:not(.task-login):not(.iframe) #layout::before{content:"";position:absolute;top:0;left:0;right:0;height:52px;background:#2F6BFF url(https://hostral.com.au/vendor/hostral-mail-logo-bar.svg) 16px center/112px auto no-repeat;z-index:2}
+body:not(.task-login):not(.iframe) #layout::after{content:"Mail";position:absolute;top:0;left:136px;height:52px;line-height:52px;color:#fff;font:600 19px/52px "Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:-.01em;z-index:3}
 
 /* left rail */
 body:not(.task-login) #layout-menu{background:#F6F8FC;border-right:0}
@@ -71,3 +71,89 @@ body:not(.task-login) .btn-primary,body:not(.task-login) button.mainaction{backg
 body:not(.task-login) .btn-primary:hover,body:not(.task-login) button.mainaction:hover{background:#1F56E0;border-color:#1F56E0}
 body:not(.task-login) .toolbar a.selected,body:not(.task-login) .toolbar a:hover{color:#1F56E0}
 body:not(.task-login) .message-part a,body:not(.task-login) .message-htmlpart a{color:#1F56E0}
+
+/* the rail stays light top to bottom */
+body:not(.task-login) #layout-menu,body:not(.task-login) #layout-menu .popover-header,body:not(.task-login) #taskmenu,body:not(.task-login) #taskmenu .special-buttons,body:not(.task-login) #taskmenu .action-buttons{background:#F6F8FC!important}
+body:not(.task-login) #taskmenu .special-buttons a:hover{background:#E4E9F2;color:#1F2430}
+body:not(.task-login) #taskmenu a.logout{color:#B3261E}
+
+/* who is signed in, at the right of the bar */
+#hm-acct{position:absolute;top:0;right:14px;height:52px;display:flex;align-items:center;gap:10px;z-index:6;font-family:"Segoe UI",Roboto,system-ui,sans-serif}
+#hm-acct .hm-mail{color:#fff;font-size:13.5px;opacity:.92;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hm-ava{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:#fff;color:#1F56E0;font-weight:700;font-size:15px;line-height:1;cursor:pointer;padding:0}
+#hm-ava:hover{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+#hm-ava:focus-visible,#hm-new:focus-visible,#hm-tabs button:focus-visible{outline:2px solid #14337F;outline-offset:2px}
+#hm-menu{position:absolute;top:48px;right:0;min-width:220px;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(20,23,31,.18),0 0 0 1px rgba(20,23,31,.06);padding:6px;z-index:20}
+#hm-menu[hidden]{display:none}
+#hm-menu .hm-who{padding:8px 12px 10px;font-size:13px;color:#5E6472;border-bottom:1px solid #EEF1F6;margin-bottom:4px;word-break:break-all}
+#hm-menu a{display:block;padding:9px 12px;border-radius:8px;color:#1F2430;font-size:14px;text-decoration:none}
+#hm-menu a:hover{background:#EEF3FF;color:#1F56E0}
+#hm-ribbon,#hm-tabs{display:none}
+
+/* ---------- desktop layout: search in the bar, ribbon, inbox tabs ---------- */
+html.hm body.task-mail.action-none #layout{padding-top:124px}
+html.hm body.task-mail.action-none #layout-menu{margin-top:-72px}
+
+/* search sits in the bar */
+html.hm #layout-list>.searchbar{position:fixed;top:8px;left:232px;width:min(560px,calc(100vw - 620px));height:36px;margin:0;z-index:6;background:#fff;border-radius:8px;box-shadow:0 1px 2px rgba(10,30,90,.25)}
+html.hm #layout-list>.searchbar:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #14337F}
+html.hm #layout-list>.searchbar input{height:36px;font-size:14.5px}
+html.hm #layout-list>.searchbar a.button{height:36px;line-height:36px}
+html.hm #layout-list>#searchmenu:not(.hidden){position:fixed;top:50px;left:232px;width:min(560px,calc(100vw - 620px));max-height:calc(100vh - 80px);z-index:19;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(20,23,31,.22),0 0 0 1px rgba(20,23,31,.06)}
+
+/* ribbon */
+html.hm #hm-ribbon{display:flex;align-items:center;gap:6px;position:absolute;top:60px;left:88px;right:12px;height:56px;padding:0 12px;background:#fff;border-radius:12px;box-shadow:0 1px 2px rgba(20,23,31,.08),0 2px 8px rgba(20,23,31,.06);z-index:4}
+#hm-new{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px 0 14px;border-radius:8px;background:#2F6BFF;color:#fff!important;font:600 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;text-decoration:none!important;white-space:nowrap}
+#hm-new::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h12v2H5v12h12V9h2v12H3zM20.3 2.3l1.4 1.4-9 9-2.1.7.7-2.1z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h12v2H5v12h12V9h2v12H3zM20.3 2.3l1.4 1.4-9 9-2.1.7.7-2.1z'/%3E%3C/svg%3E") center/contain no-repeat}
+#hm-new:hover{background:#1F56E0}
+html.hm #hm-tools{flex:1;min-width:0;display:flex;align-items:center;border-left:1px solid #E6EAF1;margin-left:10px;padding-left:6px}
+html.hm #hm-tools #toolbar-menu{display:flex;align-items:center;margin:0;padding:0;background:transparent;border:0;height:56px}
+html.hm #hm-tools #toolbar-menu a{color:#2B3140}
+html.hm #hm-tools #toolbar-menu a.disabled{color:#A6ADBA;opacity:1}
+html.hm #hm-tools #toolbar-menu a:not(.disabled):hover{color:#1F56E0}
+html.hm body.task-mail.action-none #taskmenu a.compose{display:none}
+html.hm body.task-mail.action-none #layout-content>.header{height:0;min-height:0;padding:0;border:0;overflow:visible}
+html.hm body.task-mail.action-none #layout-content>.header>.header-title,html.hm body.task-mail.action-none #layout-content>.header>a.button{display:none!important}
+
+/* inbox tabs, with the list tools as small icons beside them */
+html.hm #messagelist-header{display:flex;align-items:stretch;height:46px;min-height:46px;padding:0 6px 0 4px}
+html.hm #messagelist-header>.header-title{display:none}
+html.hm #messagelist-header.hm-plain>.header-title{display:flex;align-items:center;flex:1;margin:0;padding-left:12px;font-weight:600;font-size:15px;justify-content:flex-start}
+html.hm #hm-tabs{display:flex;flex:1;gap:2px;padding-left:8px}
+html.hm #messagelist-header.hm-plain #hm-tabs{display:none}
+#hm-tabs button{position:relative;border:0;background:transparent;padding:0 12px;font:500 14.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;color:#5E6472;cursor:pointer}
+#hm-tabs button:hover{color:#14171F}
+#hm-tabs button[aria-selected=true]{color:#14171F;font-weight:700}
+#hm-tabs button[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#2F6BFF}
+html.hm #messagelist-header #toolbar-list-menu{display:flex;align-items:center;margin:0;padding:0;height:46px;flex:none}
+html.hm #messagelist-header #toolbar-list-menu li{display:flex;margin:0;padding:0}
+html.hm #messagelist-header #toolbar-list-menu a,html.hm #messagelist-header>a.refresh{position:relative;width:34px;min-width:0;max-width:34px;height:46px;margin:0;padding:0;overflow:hidden;font-size:0;line-height:0;color:#5E6472;flex:none}
+html.hm #messagelist-header #toolbar-list-menu a .inner,html.hm #messagelist-header>a.refresh .inner{display:none}
+html.hm #messagelist-header #toolbar-list-menu a.threads{display:none}
+html.hm #messagelist-header #toolbar-list-menu a::before,html.hm #messagelist-header>a.refresh::before{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);margin:0;width:auto;height:auto;font-size:15px;line-height:1;text-align:center;float:none}
+html.hm #messagelist-header #toolbar-list-menu a:not(.disabled):hover,html.hm #messagelist-header>a.refresh:hover{color:#1F56E0}
+
+/* a coloured initial beside each sender */
+html.hm .messagelist td.subject{position:relative;padding-left:56px}
+.hm-av{display:none}
+html.hm .hm-av{display:flex;align-items:center;justify-content:center;position:absolute;left:12px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;color:#fff;font:600 12.5px/1 "Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:.02em}
+html.hm .messagelist td.subject .msgicon.status{display:none}
+html.hm .messagelist td.subject .fromto{padding-left:0;margin-left:0}
+html.hm .messagelist tr.unread td.subject .date{color:#1F56E0;font-weight:600}
+html.hm .messagelist tr.message td.subject{padding-top:7px;padding-bottom:7px}
+
+/* plain-text mail reads in the same face as everything else */
+.message-part div.pre,.message-part pre{font-family:"Segoe UI",Roboto,system-ui,sans-serif;font-size:14.5px;line-height:1.6;color:#1F2430}
+html.hm #hm-tools #toolbar-menu li:has(>a.delete),html.hm #hm-tools #toolbar-menu li:has(>a.mark){border-left:1px solid #E6EAF1;margin-left:8px;padding-left:8px}
+html.hm #messagelist-header{justify-content:flex-start;overflow:hidden}
+html.hm #hm-tabs{min-width:0}
+html.hm.layout-normal #hm-tabs{padding-left:2px;gap:0}
+html.hm.layout-normal #hm-tabs button{padding:0 8px;font-size:13.5px}
+html.hm.layout-normal #hm-tabs button[aria-selected=true]::after{left:8px;right:8px}
+html.hm.layout-normal #messagelist-header #toolbar-list-menu a.select{display:none}
+html.hm #messagelist-header>a.button.icon{width:34px;min-width:0;height:46px;margin:0;padding:0;flex:none}
+html.hm #messagelist-header>a.button.icon,html.hm #messagelist-header #toolbar-list-menu,html.hm #messagelist-header #toolbar-list-menu li,html.hm #messagelist-header #toolbar-list-menu a{position:relative!important;top:auto!important;left:auto!important;right:auto!important;float:none!important}
+html.hm #messagelist-header>a.back-sidebar-button{order:-1}
+html.hm #messagelist-header>a.toolbar-menu-button,html.hm #messagelist-header>a.task-menu-button{display:none!important}
+html.hm #messagelist-header #toolbar-list-menu{position:static!important;width:auto!important;background:transparent!important;box-shadow:none!important;visibility:visible!important;opacity:1!important}
+html.hm.layout-normal #messagelist-header>#toolbar-list-menu{display:none!important}

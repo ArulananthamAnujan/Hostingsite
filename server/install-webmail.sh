@@ -29,6 +29,10 @@ $config['draft_autosave'] = 60;
 $config['mime_param_folding'] = 0;
 $config['identities_level'] = 3;
 $config['useragent'] = 'Hostral Mail';
+$config['message_sort_col'] = 'date';
+$config['message_sort_order'] = 'DESC';
+$config['archive_mbox'] = 'Archive';
+$config['create_default_folders'] = true;
 PHP
 
 docker rm -f hostral-webmail >/dev/null 2>&1 || true
@@ -40,6 +44,7 @@ docker run -d --name hostral-webmail --restart unless-stopped \
   -e ROUNDCUBEMAIL_SMTP_PORT=465 \
   -e ROUNDCUBEMAIL_DB_TYPE=sqlite \
   -e ROUNDCUBEMAIL_SKIN=elastic \
+  -e ROUNDCUBEMAIL_PLUGINS=archive,markasjunk \
   -e ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE=20M \
   -v "$DIR/config:/var/roundcube/config" \
   -v "$DIR/db:/var/roundcube/db" \
@@ -57,10 +62,10 @@ server {
         proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_read_timeout 120s;
-        # Hostral's look and wording on the sign-in page.
+        # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css"></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=3"><script src="https://hostral.com.au/vendor/webmail.js?v=3" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 80" width="300" height="80">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#19C2D9"/></linearGradient></defs>
+  <rect x="4" y="8" width="64" height="64" rx="16" fill="#fff"/>
+  <g fill="#2F6BFF"><rect x="20" y="23" width="7" height="34" rx="3.5"/><rect x="45" y="23" width="7" height="34" rx="3.5"/><rect x="20" y="46" width="32" height="7" rx="3.5"/></g>
+  <text x="84" y="54" font-family="'Helvetica Neue',Arial,sans-serif" font-size="42" font-weight="700" fill="#fff" letter-spacing="-1">Hostral</text>
+</svg>
