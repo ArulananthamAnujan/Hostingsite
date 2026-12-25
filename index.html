@@ -876,6 +876,34 @@ body[data-page] .h3-facts{display:none}
 .svc-fact{background:rgba(11,13,18,.62);backdrop-filter:blur(14px)}.svc-fact:nth-child(even){background:rgba(11,13,18,.72)}
 .h3-shot{will-change:transform}
 @media (max-width:900px){.band{min-height:460px}.band-in{padding-top:180px;padding-bottom:44px}.duo{padding:0 0 14% 8%}.split.flip .duo{padding:0 8% 14% 0}.svc-photo{width:100%;opacity:.28;-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);mask-image:linear-gradient(180deg,#000,transparent 85%)}}
+
+.ab{position:relative}
+.authbar .ab-b{display:flex;align-items:center;gap:9px;padding:5px 12px 5px 5px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#fff}
+.authbar .ab-b:hover{background:rgba(255,255,255,.13)}
+.ab-i{width:28px;height:28px;border-radius:50%;background:linear-gradient(140deg,var(--blue),var(--mint));color:#fff;font:700 13px var(--h);display:flex;align-items:center;justify-content:center}
+.ab-n{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ab-m{position:absolute;right:0;top:calc(100% + 10px);width:250px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 60px rgba(8,12,24,.28);padding:8px;z-index:80;animation:abin .16s ease-out}
+.ab-m[hidden]{display:none}
+@keyframes abin{from{opacity:0;transform:translateY(-6px)}}
+.ab-h{padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:6px;display:flex;flex-direction:column;gap:2px}
+.ab-h b{color:var(--text);font-size:14.5px}.ab-h span{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+.authbar .ab-m button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);padding:10px 12px;border-radius:10px;font-size:14px;font-weight:500}
+.authbar .ab-m button:hover{background:var(--paperw);border:0}
+.authbar .ab-m button.ab-o{color:var(--muted);border-top:1px solid var(--line);border-radius:0 0 10px 10px;margin-top:6px}
+@media (max-width:560px){.ab-n{display:none}.authbar .ab-b{padding:4px 8px 4px 4px}}
+.drw.mid{top:50%;left:50%;right:auto;height:auto;max-height:calc(100% - 32px);width:min(560px,calc(100% - 24px));border-radius:20px;overflow:hidden;transform:translate(-50%,-46%);opacity:0;pointer-events:none;box-shadow:0 40px 100px rgba(4,8,20,.5)}
+.drw.mid.on{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+.drw.mid .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+@media (max-width:520px){.drw.mid .two{grid-template-columns:1fr}}
+button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
+#ostat{background:radial-gradient(900px 520px at 50% -10%,rgba(47,107,255,.28),transparent 60%),var(--ink)}
+.ostat-in{width:100%;max-width:520px}
+.ostat-logo{justify-content:center;margin-bottom:22px}
+#ostat .box{box-shadow:0 40px 100px rgba(0,0,0,.45);border:0}
+.ostat-ic{width:46px;height:46px;border-radius:50%;background:var(--paperw);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.ostat-ic.ok{background:#E4F6EC;color:#12814A}.ostat-ic svg{width:22px;height:22px}
+.ostat-ic i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--blue);animation:ospin .8s linear infinite}
+@keyframes ospin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -1665,7 +1693,7 @@ var cart=null;
 function openDrawer(kind,payload){
   cart={kind:kind,payload:payload||{}};
   if (kind==="order" && PUBLIC && BACKEND){ try{ sessionStorage.setItem("hostral_cart",JSON.stringify(cart.payload)); }catch(e){} if (location.hash==="#/checkout") route(); else location.hash="#/checkout"; return; }
-  $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
+  $("drw").classList.toggle("mid",kind==="contact"); $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
   drawer();
   if (kind==="order" && typeof ACCT!=="undefined" && ACCT.token && ACCT.email && $("o_email") && !$("o_email").value) $("o_email").value=ACCT.email;
   setTimeout(function(){ var f=$("drwbody").querySelector("input,select,textarea"); if(f) f.focus(); },80);
@@ -1688,12 +1716,13 @@ function fld(id,l,t,ph){ return "<div class=\"f\"><label for=\""+id+"\">"+l+"</l
 
 function drawer(){
   if (cart.kind==="contact"){
-    $("drwtitle").textContent="Contact us";
-    $("drwbody").innerHTML="<p class=\"sm muted\">Tell us where the site lives now. We quote the move and the plan that fits it, usually the same day.</p>"
-      + fld("c_name","Your name","text") + fld("c_biz","Business name","text")
-      + fld("c_email","Email","email") + fld("c_phone","Phone","tel")
-      + "<div class=\"f\"><label for=\"c_msg\">What needs moving?</label><textarea id=\"c_msg\" rows=\"3\" placeholder=\"One WordPress site and five mailboxes, currently with…\"></textarea></div>";
-    $("drwfoot").innerHTML="<button class=\"btn btn-p full\" onclick=\"sendContact()\">Send request</button>";
+    $("drwtitle").textContent="Send us a message";
+    $("drwbody").innerHTML="<p class=\"sm muted\" style=\"margin-top:0\">Ask anything: which plan fits, moving a site, a bill. A person reads it and replies by email. For a quicker answer, <button class=\"lk\" onclick=\"closeDrawer();if(!CHAT.open)chatToggle()\">chat with us now</button>.</p>"
+      + "<div class=\"two\">"+fld("q_name","Your name","text") + fld("q_biz","Business name (optional)","text")+"</div>"
+      + "<div class=\"two\">"+fld("q_email","Email","email","you@yourbusiness.com.au") + fld("q_phone","Phone (optional)","tel")+"</div>"
+      + "<div class=\"f\"><label for=\"q_msg\">Your message</label><textarea id=\"q_msg\" rows=\"4\" placeholder=\"What can we help with?\"></textarea></div>";
+    $("drwfoot").innerHTML="<button class=\"btn btn-p full\" onclick=\"sendContact()\">Send message</button>";
+    if (typeof ACCT!=="undefined" && ACCT.token){ $("q_name").value=ACCT.name||""; $("q_email").value=ACCT.email||""; }
     return;
   }
   if (cart.kind==="newbiz"){
@@ -1756,18 +1785,20 @@ function drawer(){
 }
 function toggleNew(){ var n=$("nb"); if (n) n.style.display = $("o_biz").value ? "none" : "block"; }
 function sendContact(){
-  var n=($("c_name").value||"").trim(); if(!n){ toast("Add your name so we know who to call."); $("c_name").focus(); return; }
-  if (!BACKEND){ closeDrawer(); toast("Request sent. In the live build this lands in the ticket queue."); return; }
-  var em=val("c_email"), ph=val("c_phone");
-  if (!/.+@.+\..+/.test(em) && ph.length<6){ toast("Add an email address or phone number so we can reply."); $("c_email").focus(); return; }
+  var n=val("q_name"); if(!n){ toast("Add your name so we know who is asking."); $("q_name").focus(); return; }
+  var em=val("q_email"), ph=val("q_phone");
+  if (!/.+@.+\..+/.test(em)){ toast("Add your email address so we can reply."); $("q_email").focus(); return; }
+  if (!val("q_msg")){ toast("Write your message first."); $("q_msg").focus(); return; }
+  if (!BACKEND){ closeDrawer(); toast("Message sent."); return; }
   var b=$("drwfoot").querySelector("button"); if (b){ b.disabled=true; b.textContent="Sending\u2026"; }
+  function back(){ if (b){ b.disabled=false; b.textContent="Send message"; } }
   fetch(BACKEND+"/contact",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({name:n,business:val("c_biz"),email:em,phone:ph,message:val("c_msg")})})
+    body:JSON.stringify({name:n,business:val("q_biz"),email:em,phone:ph,message:val("q_msg")})})
     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
     .then(function(x){
       if (x.ok){ closeDrawer(); toast("Thanks, your message is with us. A person will reply by email."); }
-      else { toast(x.j&&x.j.error?x.j.error:"That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } }
-    }).catch(function(){ toast("That did not send. Please try again."); if (b){ b.disabled=false; b.textContent="Send request"; } });
+      else { toast(x.j&&x.j.error?x.j.error:"That did not send. Please try again."); back(); }
+    }).catch(function(){ toast("That did not send. Please try again."); back(); });
 }
 
 async function addBusiness(){
@@ -1867,10 +1898,18 @@ var NAV=[["overview","Overview","M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6v-9h-6v9zm0-
 
 function authBar(){
   var b=$("authbar"); if (!b || !BACKEND) return; b.style.display="";
-  b.innerHTML = ACCT.token
-    ? "<span class=\"who\">"+esc(ACCT.email)+"</span><button class=\"solid\" onclick=\"openAccount()\">My account</button><button onclick=\"acctOut()\">Sign out</button>"
-    : "<button onclick=\"openAccount('in')\">Sign in</button><button class=\"solid\" onclick=\"openAccount('up')\">Create account</button>";
+  if (!ACCT.token){ b.innerHTML="<button onclick=\"openAccount('in')\">Sign in</button><button class=\"solid\" onclick=\"openAccount('up')\">Create account</button>"; return; }
+  var first=(ACCT.name||"").trim().split(/\s+/)[0]||"", ini=(first||ACCT.email||"?").charAt(0).toUpperCase();
+  b.innerHTML="<div class=\"ab\"><button class=\"ab-b\" id=\"ab_b\" aria-haspopup=\"true\" aria-expanded=\"false\" onclick=\"abToggle(event)\"><span class=\"ab-i\">"+esc(ini)+"</span><span class=\"ab-n\">"+esc(first||"My account")+"</span><svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button>"
+    + "<div class=\"ab-m\" id=\"ab_m\" hidden><div class=\"ab-h\"><b>"+esc(ACCT.name||"Your account")+"</b><span>"+esc(ACCT.email)+"</span></div>"
+    + "<button onclick=\"abGo('')\">My account</button><button onclick=\"abGo('/order/hosting')\">Add a service</button><button onclick=\"abGo('/billing')\">Billing</button><button onclick=\"abGo('/profile')\">Profile and security</button>"
+    + "<button class=\"ab-o\" onclick=\"abShut();acctOut()\">Sign out</button></div></div>";
 }
+function abShut(){ var m=$("ab_m"); if (m){ m.hidden=true; $("ab_b").setAttribute("aria-expanded","false"); } }
+function abToggle(e){ e.stopPropagation(); var m=$("ab_m"); m.hidden=!m.hidden; $("ab_b").setAttribute("aria-expanded",String(!m.hidden)); }
+function abGo(p){ abShut(); var h="#/account"+p; if (location.hash===h) route(); else location.hash=h; }
+document.addEventListener("click",function(e){ var m=$("ab_m"); if (m && !m.hidden && !e.target.closest(".ab")) abShut(); });
+document.addEventListener("keydown",function(e){ if (e.key==="Escape") abShut(); });
 function openAccount(mode){ var h = ACCT.token ? "#/account" : (mode==="up" ? "#/signup" : "#/signin"); if (location.hash===h) route(); else location.hash=h; }
 function acctApi(path,method,bodyObj){
   var h={"Content-Type":"application/json"}; if (ACCT.token) h.Authorization="Bearer "+ACCT.token;
@@ -2680,15 +2719,15 @@ function orderReturn(){
   function show(o, note){
     var lines=(o&&o.lines)||[], prog={}; ((o&&o.progress)||[]).forEach(function(p){ prog[p.name]=p.state; });
     var finished = o && (o.state==="active" || o.state==="partial");
-    el.innerHTML="<div class=\"box\"><h3>"+(finished?"Thank you. Your order is in.":"Thank you. We are setting things up.")+"</h3>"
-      + "<div class=\"sm muted\">Order "+esc(id)+(o&&o.total?", "+money(o.total):"")+"</div><ul>"
+    el.innerHTML="<div class=\"ostat-in\"><div class=\"logo ostat-logo\">"+LOGO+"</div><div class=\"box\"><div class=\"ostat-ic"+(finished?" ok":"")+"\">"+(finished?"<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>":"<i></i>")+"</div><h3>"+(finished?"Thank you. Your order is ready.":"Thank you. We are setting things up.")+"</h3>"
+      + "<div class=\"sm muted\">"+(o&&o.total?"Paid "+money(o.total)+", reference ":"Reference ")+esc(id.slice(4,12).toUpperCase())+"</div><ul>"
       + lines.map(function(l){ return "<li><span>"+esc(l.name)+"</span><b>"+(WORDS[prog[l.name]]||WORDS.pending)+"</b></li>"; }).join("")
       + "</ul><p class=\"sm muted\" style=\"margin:0 0 16px\">"+esc(note|| (finished
           ? (o.state==="partial" ? "Part of your order needs a person to finish it. We have it and will email you shortly; you do not need to do anything." : "Your confirmation email is on its way. You can see everything you have with us under My account.")
           : "This usually takes a minute or two. You can close this page; we will email you when it is ready."))+"</p>"
       + (ACCT.token ? "<button class=\"btn btn-p full\" onclick=\"ostatDone('account')\">Go to my account</button>"
                     : "<button class=\"btn btn-p full\" onclick=\"ostatDone('signup')\">Create your account to manage this</button><p class=\"xs muted center\" style=\"margin:10px 0 0\">Use the same email address you ordered with.</p>")
-      + "<button class=\"btn btn-o full\" style=\"margin-top:8px\" onclick=\"ostatDone('')\">Back to the website</button></div>";
+      + "<button class=\"btn btn-o full\" style=\"margin-top:8px\" onclick=\"ostatDone('')\">Back to the website</button></div></div>";
     return finished;
   }
   show(null);
@@ -2894,7 +2933,7 @@ function clientView(){
   });
   h += "</tbody></table></div></div>";
   h += "<div class=\"card\"><div class=\"ch\"><h3>Support</h3></div><div class=\"cb\"><p class=\"sm muted\">Weekdays 8am–6pm AEST. Outages monitored around the clock.</p>"
-    + "<button class=\"btn btn-o full s\" onclick=\"openDrawer('contact')\">Open a ticket</button></div></div>";
+    + "<button class=\"btn btn-o full s\" onclick=\"openDrawer('contact')\">Send us a message</button></div></div>";
   h += "</div></div>";
   b0.innerHTML=h;
 
