@@ -250,7 +250,7 @@
 .tog::after{content:"";position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(16,24,40,.3);transition:transform .15s}
 .tog[aria-checked=true]{background:var(--ok)}.tog[aria-checked=true]::after{transform:translateX(19px)}
 .tog[disabled]{opacity:.5;cursor:default}
-.app .hd select,.app dialog.dg select,.app .hd input[type=text],.app .hd input[type=email],.app .hd input[type=password],.app .hd textarea,.app dialog.dg input[type=text],.app dialog.dg input[type=email],.app dialog.dg input[type=password],.app dialog.dg textarea{width:100%;min-height:44px;border:1px solid #CBD4E2;border-radius:10px;background:#fff;padding:10px 13px;font:400 15px/1.4 var(--b);color:#101828;box-shadow:none}
+.app .hd select,.app dialog.dg select,.app .hd input[type=text],.app .hd input[type=email],.app .hd input[type=tel],.app .hd input[type=password],.app .hd textarea,.app dialog.dg input[type=text],.app dialog.dg input[type=email],.app dialog.dg input[type=tel],.app dialog.dg input[type=password],.app dialog.dg textarea{width:100%;min-height:44px;border:1px solid #CBD4E2;border-radius:10px;background:#fff;padding:10px 13px;font:400 15px/1.4 var(--b);color:#101828;box-shadow:none}
 .app .hd select,.app dialog.dg select{padding-right:34px;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B6577' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center/16px}
 .app .hd input:focus,.app .hd select:focus,.app .hd textarea:focus,.app dialog.dg input:focus,.app dialog.dg select:focus,.app dialog.dg textarea:focus{border-color:#2F6BFF;box-shadow:0 0 0 3px rgba(47,107,255,.16);outline:0}
 .app .hd .sets select{width:auto;min-width:130px}
@@ -307,6 +307,7 @@
 .tb2 tr:last-child td{border-bottom:0}
 .tb2 th:first-child,.tb2 td:first-child{padding-left:24px}.tb2 th:last-child,.tb2 td:last-child{padding-right:24px;text-align:right}
 .c:not(.flt) .tb2 th:first-child,.c:not(.flt) .tb2 td:first-child{padding-left:0}.c:not(.flt) .tb2 th:last-child,.c:not(.flt) .tb2 td:last-child{padding-right:0}
+.tb2.lf th:first-child,.tb2.lf td:first-child{padding-left:2px}.tb2.lf th:last-child,.tb2.lf td:last-child{text-align:left;padding-right:2px}
 .tb2 code{font:500 13.5px var(--m);overflow-wrap:anywhere}
 .tw2{overflow-x:auto}
 
@@ -320,6 +321,9 @@ dialog.dg.wide{width:min(980px,calc(100vw - 28px))}
 .dg-h h2{flex:1;font:700 20px/1.25 var(--h);letter-spacing:-.02em;margin:4px 0 0;overflow-wrap:anywhere}
 .dg-b{padding:8px 24px 4px;overflow-y:auto;min-height:0}
 .dg-b>p{margin:0 0 16px;color:#5B6577}
+.dg.two .dg-b{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.dg.two .dg-b>p,.dg.two .dg-b>.err,.dg.two .dg-b>.full{grid-column:1/-1}
+@media (max-width:560px){.dg.two .dg-b{grid-template-columns:1fr}}
 .dg-f{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px 22px;flex-wrap:wrap}
 .dg-f .lft{margin-right:auto}
 .dg .say{margin:0 0 16px}

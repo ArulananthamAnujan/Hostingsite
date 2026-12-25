@@ -693,6 +693,10 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
             au=au,
         )
         try:
+            synergy.use_our_dns(line["domain"])
+        except SynergyError as exc:           # tried again when the name is joined up (names.py)
+            log.warning("order %s: %s does not keep its records here yet: %s", order["id"], line["domain"], exc)
+        try:
             mailer.domain_welcome(order["email"], order["business"], line["domain"], line["years"])
         except mailer.MailError as exc:
             log.error("domain email for order %s not sent: %s", order["id"], exc)

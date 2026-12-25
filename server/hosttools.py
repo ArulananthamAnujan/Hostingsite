@@ -147,8 +147,9 @@ def _dns(name: str, kind: str) -> list[str]:
             reply = json.loads(r.read(200_000))
     except (urllib.error.URLError, OSError, ValueError):
         return []
-    code = {"MX": 15, "TXT": 16, "A": 1, "NS": 2}[kind]
-    return [str(a.get("data") or "").replace('" "', "").strip('"').rstrip(".") for a in reply.get("Answer") or [] if a.get("type") == code]
+    code = {"MX": 15, "TXT": 16, "A": 1, "NS": 2, "AAAA": 28, "CNAME": 5, "SRV": 33, "CAA": 257}[kind]
+    data = [str(a.get("data") or "") for a in reply.get("Answer") or [] if a.get("type") == code]
+    return [d if kind == "CAA" else d.replace('" "', "").strip('"').rstrip(".") for d in data]
 
 
 def _ask_dns(panel: Any, name: str, kind: str) -> list[str]:
@@ -1043,13 +1044,34 @@ _NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}")
 def _mine(email: str, name: str) -> tuple[str, int] | None:
     """The order and line of a domain this customer registered with us."""
     import accounts
+    import names
     for order in accounts._orders_for(email):
-        if order["state"] != "active":
+        if order["state"] not in manage.LIVE:
             continue
+        built = {str(r.get("line")) for r in order.get("results", []) if r.get("state") == "done"}
         for i, line in enumerate(order["lines"]):
-            if line.get("type") in ("domain", "transfer") and str(line.get("domain") or "").lower() == name:
+            if str(line.get("domain") or "").lower() == name and str(i) in built and (
+                    line.get("type") == "domain" or (line.get("type") == "transfer" and names.move_state(order["id"], i) == "here")):
                 return order["id"], i
     return None
+
+
+def _ours(email: str, name: str, synergy: Any) -> bool | str:
+    """Whether one press can change this name's records. True when they are kept
+    here. For a name registered with us whose records are kept at another
+    company, where its own page is ("order/line"), so the owner can be sent
+    there to bring them over. False for every other name."""
+    found = _mine(email, name)
+    if not found:
+        return False
+    try:
+        return _kept(f"records:{name}", 120, lambda: bool(manage.domain_view(email, *found, synergy)["dns"])) or f"{found[0]}/{found[1]}"
+    except ManageError:
+        return f"{found[0]}/{found[1]}"
+
+
+def forget_name(name: str) -> None:
+    _SEEN.pop(f"records:{name}", None)
 
 
 def _parent(name: str, roots: list[str]) -> str:
@@ -1076,7 +1098,7 @@ def domains_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syn
     def row(name: str, kind: str, folder: str = "") -> dict[str, Any]:
         at = _at(panel, name)
         return {"name": name, "kind": kind, "folder": folder, "here": bool(ip) and at == ip, "points_to": at, "secure": name in covered,
-                "ours": bool(_mine(email, _parent(name, roots) if kind == "sub" else name)) if kind != "main" else False,
+                "ours": False if name.endswith(TEMP) or (ip and at == ip) else _ours(email, _parent(name, roots) if kind == "sub" else name, synergy),
                 "parent": _parent(name, roots) if kind == "sub" else "", "temporary": name.endswith(TEMP)}
 
     def place(path: str) -> str:
@@ -1138,7 +1160,7 @@ def domain_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syner
             log.info("domain not added: %s", text[:200])
             raise ManageError("That domain is already on another hosting account here. Remove it there first, or send us a message from Support."
                               if re.search(r"already (exists|configured|owned)|in use", text, re.I) else "Your hosting did not accept that domain. Check the spelling, or send us a message from Support.")
-        if b.get("point") and _mine(email, name):
+        if b.get("point") and _ours(email, name, synergy) is True:
             _point(email, name, panel, synergy)
     forget(order_id, line_no)
     try:
@@ -1322,7 +1344,7 @@ def mail_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synerg
             "mailboxes": [{"address": str(x.get("email") or ""), "used": str(x.get("humandiskused") or "").replace("\u00a0", " ")} for x in got["boxes"]
                           if isinstance(x, dict) and "@" in str(x.get("email") or "")],
             "forwards": forwards,
-            "domains": [{"name": n, "temporary": n.endswith(TEMP), "ours": bool(_mine(email, n)), "records": more.get("r:" + n) or []} for n in names]}
+            "domains": [{"name": n, "temporary": n.endswith(TEMP), "ours": False if n.endswith(TEMP) else _ours(email, n, synergy), "records": more.get("r:" + n) or []} for n in names]}
 
 
 def _server(panel: Any) -> str:
@@ -1511,7 +1533,7 @@ def box_view(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
     from catalogue import MAIL_SERVER
     address, name = _box(email, order_id, line_no)
     away = [m.split()[-1].rstrip(".") for m in _look_up(synergy, name, "MX") if m.split() and not m.rstrip(".").lower().endswith("." + MAIL_SERVER)]
-    return {"address": address, "domain": name, "ours": bool(_mine(email, name)), "server": MAIL_SERVER, "records": _box_records(synergy, name), "away": ", ".join(away)[:200]}
+    return {"address": address, "domain": name, "ours": _ours(email, name, synergy), "server": MAIL_SERVER, "records": _box_records(synergy, name), "away": ", ".join(away)[:200]}
 
 
 def box_fix(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:

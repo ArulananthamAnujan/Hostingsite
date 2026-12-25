@@ -135,7 +135,7 @@ After=network-online.target
 User=$USER
 EnvironmentFile=$ENVFILE
 WorkingDirectory=$APP
-ExecStart=$APP/venv/bin/gunicorn -w 2 --timeout 120 -b 127.0.0.1:8080 --access-logfile - app:app
+ExecStart=$APP/venv/bin/gunicorn -w 1 --threads 24 --timeout 120 -b 127.0.0.1:8080 --access-logfile - app:app
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
@@ -198,7 +198,11 @@ server {
         proxy_request_buffering off;
     }
 
-    client_max_body_size 1m;
+    # Website files and pictures come through here on their way to a hosting
+    # account (up to 60 MB each), and a backup or an install can take a minute.
+    client_max_body_size 64m;
+    proxy_read_timeout 180s;
+    proxy_send_timeout 180s;
 }
 NGINXEOF
 ln -sf /etc/nginx/sites-available/synapvex /etc/nginx/sites-enabled/synapvex
@@ -225,6 +229,12 @@ if [ -n "$SITE" ]; then
   fi
   chown -R www-data:www-data /var/www/hostral
 
+  cat > /etc/nginx/conf.d/hostral-keep.conf <<'KEEPEOF'
+map $arg_v $hostral_keep {
+    ""      "public, max-age=3600";
+    default "public, max-age=2592000, immutable";
+}
+KEEPEOF
   cat > /etc/nginx/sites-available/hostral-site <<SITEEOF
 server {
     listen 80;
@@ -235,6 +245,12 @@ server {
     # One page, so everything that is not a real file falls back to it.
     location / {
         try_files \$uri \$uri/ /index.html;
+    }
+
+    # Files asked for by version (dash.js?v=...) never change under that name;
+    # the rest of this folder may, so browsers check back within the hour.
+    location /vendor/ {
+        add_header Cache-Control \$hostral_keep;
     }
 
     # The page changes when you redeploy; the brand files almost never do.

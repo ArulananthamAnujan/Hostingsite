@@ -518,6 +518,12 @@ def stripe_webhook():
             with _BUILDING_LOCK:
                 _BUILDING.discard(order_id)
         _tell_owner(order_id, session_ref)
+        try:                                   # connect a new name to the website and mailbox it was bought with
+            import names
+            names.after_order(order_id)
+            names.run_joins(Synergy.from_env(), only=done["email"])
+        except Exception:
+            log.exception("joining up order %s", order_id)
         try:
             used = order_pipeline.temp_sites_this_week()
             if used >= 35 and any(line.get("temp") for line in done.get("lines", [])):
@@ -692,6 +698,22 @@ def _watch_certificates() -> None:
             log.warning("certificate check failed: %s", exc)
 
 
+def _watch_names() -> None:
+    """Every minute, joins up names that are due; every ten, asks after names
+    that are being moved here."""
+    import names
+    turn = 0
+    while True:
+        time.sleep(60)
+        turn += 1
+        try:
+            names.run_joins(Synergy.from_env())
+            if turn % 10 == 0:
+                names.follow_moves(Synergy.from_env())
+        except Exception as exc:                      # never let the watcher die
+            log.warning("names: %s", exc)
+
+
 def _weekly_backups() -> None:
     """Between two and five in the morning in Sydney, goes through the websites
     whose weekly backup is due. A site already done this week is passed over,
@@ -709,6 +731,7 @@ def _weekly_backups() -> None:
 if os.environ.get("HOSTRAL_NO_WATCHERS") != "1":
     threading.Thread(target=_watch_certificates, daemon=True, name="certs").start()
     threading.Thread(target=_weekly_backups, daemon=True, name="weekly").start()
+    threading.Thread(target=_watch_names, daemon=True, name="names").start()
     threading.Thread(target=lambda: __import__("hosttools").write_mail_map(), daemon=True, name="mail-map").start()
 
 
@@ -733,6 +756,7 @@ def account_service(order_id: str, line_no: str, what: str):
     import manage
     import hostpanel
     import hosttools
+    import names
     import sites
     try:
         email = accounts.who(_bearer())
@@ -742,7 +766,7 @@ def account_service(order_id: str, line_no: str, what: str):
         return jsonify(error="That is a lot of changes; try again in an hour."), 429
     syn = Synergy.from_env()
     try:
-        call = hosttools.CALLS.get((what, request.method))
+        call = hosttools.CALLS.get((what, request.method)) or names.CALLS.get((what, request.method))
         if call:
             asked = request.args.to_dict() if request.method == "GET" else body()
             return jsonify(call(email, order_id, line_no, asked if isinstance(asked, dict) else {}, syn)), 200
@@ -1077,8 +1101,8 @@ def _confirm_to_customer(o: dict) -> None:
                 "\n".join([f"Hello {o.get('business') or ''},", "", "Thank you. We have your payment and your order:", ""]
                            + rows
                            + ["", f"Total today: ${float(o.get('total') or 0):.2f} (GST included)", "",
-                              f"See your services, invoices and card any time at {site}:",
-                              "choose Create account and use this email address (or Sign in if you have one).",
+                              "Everything is in your dashboard: your website, domains, email and invoices.", f"  {site}/#/account",
+                              "Sign in with this email address, or create an account with it if you have not yet.",
                               "", "Questions? Reply to this email. A person reads it.", "", "Hostral"]))
 
 

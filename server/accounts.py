@@ -30,6 +30,7 @@ LOCK_FOR = 15 * 60
 MIN_PASSWORD = 10
 
 PAID_STATES = ("paid", "provisioning", "active", "partial", "suspended", "cancelled")
+LIVE = ("active", "partial", "provisioning")          # finished services in these can be managed
 
 
 class AccountError(Exception):
@@ -369,6 +370,20 @@ def rename(email: str, name: Any) -> str:
     return name
 
 
+def prove(email: str, password: Any) -> None:
+    """Asks for the account password once more before something that cannot be
+    taken back. Wrong answers count towards the same lock as at sign-in."""
+    with _db() as conn:
+        row = conn.execute("SELECT pw_hash, fails, locked_until FROM account_users WHERE email = ?", (email,)).fetchone()
+        right = bool(row) and row["locked_until"] <= time.time() and _password_ok(str(password or ""), row["pw_hash"])
+        if row and not right and row["locked_until"] <= time.time():
+            fails = row["fails"] + 1
+            conn.execute("UPDATE account_users SET fails = ?, locked_until = ? WHERE email = ?",
+                         (0 if fails >= MAX_FAILS else fails, time.time() + LOCK_FOR if fails >= MAX_FAILS else 0, email))
+    if not right:
+        raise AccountError("Too many wrong passwords. Try again in fifteen minutes." if row and row["locked_until"] > time.time() else "Your password is not right.")
+
+
 def change_password(email: str, token: Any, current: Any, new: Any) -> None:
     """Change the password from inside the account. The current password is
     asked for again, and every other device is signed out; this one stays."""
@@ -462,15 +477,18 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open webmail", "url": f"https://{domain}/webmail"})
             if kind == "item" and str(line.get("item_id", "")).startswith("mail-") and result.get("state") == "done":
                 links.append({"label": "Open webmail", "url": "https://ax.email"})
-            if kind == "transfer" and result.get("state") == "done" and order["state"] == "active":
-                status = "Transfer under way"
+            moved = ""
+            if kind == "transfer" and result.get("state") == "done" and order["state"] in LIVE:
+                import names
+                moved = names.move_state(order["id"], line_no)
+                status = {"here": "Active", "refused": "Move refused"}.get(moved, "On its way to us")
             cert = None
             if (result.get("detail") or {}).get("cert_id") and result.get("state") == "done":
                 import certs
                 d = result["detail"]
                 cert = {"id": d["cert_id"], "issued": certs.state_of(d["cert_id"]) == "issued"}
                 domain = d.get("common_name") or domain
-                if not cert["issued"] and order["state"] == "active":
+                if not cert["issued"] and order["state"] in LIVE:
                     status = "Waiting for your domain check"
             if (result.get("detail") or {}).get("server_id"):
                 domain = (result["detail"].get("hostname") or "") + (" \u00b7 " + result["detail"]["ip"] if result["detail"].get("ip") else "")
@@ -479,10 +497,10 @@ def services(email: str) -> list[dict[str, Any]]:
                 links.append({"label": "Open Drive", "url": team.get("url") or ""})
             out.append({
                 "line": line_no,
-                "manage": ("hosting" if kind == "hosting" else "mailbox" if (kind == "item" and line.get("address")) else "domain" if kind == "domain" else None)
-                          if (result.get("state") == "done" and order["state"] == "active") else None,
+                "manage": ("hosting" if kind == "hosting" else "mailbox" if (kind == "item" and line.get("address")) else "domain" if kind == "domain" or moved == "here" else None)
+                          if (result.get("state") == "done" and order["state"] in LIVE) else None,
                 "cert": cert,
-                "team": bool(team.get("group")) and order["state"] == "active",
+                "team": bool(team.get("group")) and order["state"] in LIVE,
                 "order_id": order["id"], "name": line.get("name"), "type": kind, "domain": domain,
                 "status": status, "price": line.get("price"),
                 "renews": {"month": "monthly", "year": "yearly"}.get(line.get("renews"), "one-off"),
@@ -518,7 +536,7 @@ def _team_for(email: str, order_id: Any) -> dict[str, Any]:
             for r in order.get("results", []):
                 d = r.get("detail") or {}
                 if r.get("type") == "storage" and r.get("state") == "done" and d.get("group"):
-                    if order["state"] != "active":
+                    if order["state"] not in LIVE:
                         raise AccountError("This team is suspended. Bring the account up to date to manage it.")
                     return d
     raise AccountError("That is not one of your Drive teams.")

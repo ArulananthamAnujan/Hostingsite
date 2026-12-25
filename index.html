@@ -55,7 +55,6 @@ button{font:inherit;cursor:pointer}
 #ostat li{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14.5px;list-style:none}
 #ostat ul{margin:16px 0 18px;padding:0}
 .center{text-align:center}
-
 /* ---------- header ---------- */
 .hdr{position:sticky;top:0;z-index:60;background:rgba(7,13,31,.86);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(255,255,255,.07)}
 .hdr .wrap{display:flex;align-items:center;gap:26px;height:68px}
@@ -77,11 +76,9 @@ button{font:inherit;cursor:pointer}
 .seg button{background:none;border:0;color:rgba(255,255,255,.7);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;transition:.15s}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--navy)}
 .burger{display:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;padding:7px 11px}
-
 .bar{background:#FFF4DC;border-bottom:1px solid #F3E2BC;color:#7A5300;font-size:13.5px}
 .bar.err{background:#FDECEB;border-bottom-color:#F6CFCD;color:#9C2F2A}
 .bar .wrap{padding:10px 24px}
-
 /* ---------- buttons ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:12px;
   padding:12px 20px;font-size:15px;font-weight:600;transition:.16s;white-space:nowrap}
@@ -103,14 +100,12 @@ button{font:inherit;cursor:pointer}
 .btn[disabled]{opacity:.5;cursor:not-allowed;box-shadow:none}
 .link{background:none;border:0;padding:0;color:var(--blue);font-weight:600;font-size:14px}
 .link:hover{text-decoration:underline;text-underline-offset:3px}
-
 /* ---------- hero ---------- */
 .hero{position:relative;background:var(--navy);color:#fff;overflow:hidden;padding:88px 0 110px}
 .hero:before,.hero:after{content:"";position:absolute;border-radius:50%;filter:blur(90px);opacity:.55;pointer-events:none}
 .hero:before{width:620px;height:620px;background:#2F6BFF;top:-240px;left:-140px}
 .hero:after{width:520px;height:520px;background:#12D9A0;bottom:-280px;right:-120px;opacity:.3}
 .hero .wrap{position:relative;z-index:1}
-.hgrid{display:grid;grid-template-columns:1.05fr .95fr;gap:60px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
   border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:#D9E4FF;margin-bottom:22px}
 .chip .pulse{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 0 rgba(18,217,160,.7);animation:pl 2.4s infinite}
@@ -119,10 +114,7 @@ button{font:inherit;cursor:pointer}
 .hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--mint),#7FE8FF);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero .lede{font-size:18.5px;color:#B9C6DF;max-width:50ch;margin-top:20px}
 .hcta{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
-.hnote{display:flex;gap:22px;margin-top:28px;flex-wrap:wrap;color:#8EA0C2;font-size:13.5px}
-.hnote span{display:flex;align-items:center;gap:7px}
 .tick{width:16px;height:16px;flex:none}
-
 .glass{background:linear-gradient(170deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.14);
   border-radius:22px;padding:22px;backdrop-filter:blur(8px);box-shadow:0 30px 70px rgba(0,0,0,.35)}
 .glass .gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
@@ -134,7 +126,6 @@ button{font:inherit;cursor:pointer}
 .metric .mt b{font-family:var(--m);font-size:14px;font-weight:600;color:#fff}
 .metric .mt span{font-size:13.5px;color:#C2CFE6}
 .metric .ms{font-size:12px;color:#8EA0C2;margin-top:7px}
-
 .meter{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
 .meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue-2),var(--mint));transition:width .5s}
 .meter.warn i{background:linear-gradient(90deg,#FFC65C,var(--amber))}
@@ -144,18 +135,15 @@ button{font:inherit;cursor:pointer}
 .meter.lt.warn i{background:linear-gradient(90deg,var(--amber),#FF8F3C)}
 .meter.lt.over i{background:linear-gradient(90deg,#FF7A70,var(--rose))}
 .meter.tall{height:11px}
-
 /* ---------- sections ---------- */
 section{padding:84px 0}
 .shead{max-width:660px;margin:0 auto 46px;text-align:center}
 .shead .kick{color:var(--blue);font-weight:700;font-size:13.5px;margin-bottom:12px}
 .shead p{color:var(--muted);font-size:17px;margin:14px 0 0}
-
 .stripe{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:30px 0}
 .stripe .row{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;text-align:center}
 .stripe .n{font-family:var(--h);font-weight:800;font-size:28px;letter-spacing:-.03em;background:linear-gradient(120deg,var(--blue),var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
 .stripe .l{font-size:13.5px;color:var(--muted);margin-top:4px}
-
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .fcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:26px;transition:.18s}
 .fcard:hover{transform:translateY(-3px);box-shadow:var(--sh-lg);border-color:#D4DEF0}
@@ -164,7 +152,6 @@ section{padding:84px 0}
 .ico svg{width:21px;height:21px;color:var(--blue)}
 .fcard h3{margin-bottom:8px}
 .fcard p{color:var(--muted);font-size:14.8px;margin:0}
-
 /* ---------- pricing ---------- */
 .toggle{display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:36px}
 .sw{position:relative;width:54px;height:30px;border-radius:999px;background:var(--line);border:0;padding:0;transition:.2s}
@@ -179,7 +166,7 @@ section{padding:84px 0}
 .pop-tag{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--blue),var(--blue-dk));
   color:#fff;font-size:11.5px;font-weight:700;padding:5px 14px;border-radius:999px;letter-spacing:.02em;white-space:nowrap}
 .pcard .pn{font-family:var(--h);font-weight:800;font-size:19px;letter-spacing:-.02em}
-.pcard .pd{color:var(--muted);font-size:13.5px;margin-top:4px;min-height:38px}
+.pcard .pd{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:4px;min-height:3.2em}
 .price{display:flex;align-items:baseline;gap:4px;margin:16px 0 2px}
 .price b{font-family:var(--h);font-weight:800;font-size:38px;letter-spacing:-.04em}
 .price span{color:var(--muted);font-size:14px}
@@ -189,7 +176,6 @@ section{padding:84px 0}
 .flist svg{width:17px;height:17px;flex:none;margin-top:2px;color:var(--mint-dk)}
 .flist li.off{color:var(--faint)}
 .flist li.off svg{color:#C3CDDF}
-
 /* ---------- domain search ---------- */
 .dwrap{max-width:780px;margin:0 auto}
 .dbox{display:flex;gap:10px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 8px 8px 22px;box-shadow:var(--sh)}
@@ -199,7 +185,6 @@ section{padding:84px 0}
 .dres{margin-top:26px;display:flex;flex-direction:column;gap:10px}
 .drow{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);padding:14px 18px;flex-wrap:wrap}
 .drow .dn{font-family:var(--m);font-size:15.5px;font-weight:500;flex:1;min-width:170px}
-
 /* ---------- storage ---------- */
 .sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .scard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;transition:.18s}
@@ -215,7 +200,6 @@ section{padding:84px 0}
 .slab .out{text-align:right}
 .slab .big{font-family:var(--h);font-weight:800;font-size:46px;letter-spacing:-.045em;background:linear-gradient(120deg,#fff,var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
 input[type=range]{width:100%;accent-color:var(--mint);height:22px}
-
 /* ---------- quotes / faq ---------- */
 .qgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .quote{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:24px}
@@ -224,7 +208,6 @@ input[type=range]{width:100%;accent-color:var(--mint);height:22px}
 .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(140deg,var(--blue),var(--mint));color:#fff;
   display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;font-family:var(--h)}
 .stars{color:var(--amber);font-size:14px;letter-spacing:2px;margin-bottom:10px}
-
 .faq{max-width:760px;margin:0 auto}
 .fq{background:#fff;border:1px solid var(--line);border-radius:var(--r-sm);margin-bottom:10px;overflow:hidden}
 .fq button{width:100%;text-align:left;background:none;border:0;padding:18px 20px;font-size:16px;font-weight:600;
@@ -233,13 +216,11 @@ input[type=range]{width:100%;accent-color:var(--mint);height:22px}
 .fq.open .ans{display:block}
 .fq .pm{font-size:22px;color:var(--blue);line-height:1;transition:.2s;flex:none}
 .fq.open .pm{transform:rotate(45deg)}
-
 .cta{background:linear-gradient(135deg,var(--blue),#6D4DF2);border-radius:26px;padding:52px;text-align:center;color:#fff;position:relative;overflow:hidden}
 .cta:after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:var(--mint);filter:blur(120px);opacity:.3;bottom:-240px;left:-80px}
 .cta > *{position:relative;z-index:1}
 .cta h2{color:#fff}
 .cta p{color:rgba(255,255,255,.85);max-width:52ch;margin:14px auto 26px;font-size:17px}
-
 /* ---------- dashboards ---------- */
 .dash{padding:34px 0 80px}
 .dhead{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:24px;flex-wrap:wrap}
@@ -260,7 +241,6 @@ input[type=range]{width:100%;accent-color:var(--mint);height:22px}
 .cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .cols-a{display:grid;grid-template-columns:1.65fr 1fr;gap:18px}
 .stack{display:flex;flex-direction:column;gap:18px}
-
 table.t{width:100%;border-collapse:collapse}
 table.t th,table.t td{padding:13px 18px;text-align:left;font-size:14px;border-bottom:1px solid var(--line-2);vertical-align:middle}
 table.t thead th{font-size:12px;color:var(--faint);font-weight:600;letter-spacing:.02em;background:#FAFBFE}
@@ -272,7 +252,6 @@ table.t tbody tr:hover{background:#FAFBFE}
 .tag.warn{background:#FFF3DB;color:#8A5B00}
 .tag.bad{background:#FDECEB;color:#A93832}
 .tag.neu{background:#EEF2F9;color:var(--muted)}
-
 label{display:block;font-size:13px;color:var(--muted);font-weight:500;margin-bottom:6px}
 input[type=text],input[type=email],input[type=password],input[type=number],input[type=tel],select,textarea{
   width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff;
@@ -282,7 +261,6 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-s
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .hint{font-size:12.5px;color:var(--faint);margin-top:6px}
 .err{font-size:12.5px;color:var(--rose);margin-top:6px}
-
 .unit{padding:18px 20px;border-bottom:1px solid var(--line-2)}
 .unit:last-child{border-bottom:0}
 .ut{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px;flex-wrap:wrap}
@@ -292,7 +270,6 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-s
 .chipx{display:inline-flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 13px;font-size:13px}
 .chipx button{background:none;border:0;color:var(--faint);font-size:16px;line-height:1;padding:0 4px;border-radius:50%}
 .chipx button:hover{color:var(--rose)}
-
 /* ---------- drawer ---------- */
 .scrim{position:fixed;inset:0;background:rgba(7,13,31,.5);backdrop-filter:blur(3px);z-index:70;opacity:0;pointer-events:none;transition:.18s}
 .scrim.on{opacity:1;pointer-events:auto}
@@ -310,11 +287,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--blue);box-s
 .lrow b{font-family:var(--m);font-weight:600}
 .tot{display:flex;justify-content:space-between;gap:12px;padding:14px 0 0;margin-top:8px;border-top:2px solid var(--text);font-size:18px;font-weight:700}
 .tot b{font-family:var(--h)}
-
 .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,24px);background:var(--navy);color:#fff;padding:13px 22px;
   border-radius:12px;font-size:14.5px;font-weight:500;z-index:90;opacity:0;pointer-events:none;transition:.2s;max-width:92vw;box-shadow:var(--sh-lg)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
-
 footer{background:var(--navy);color:#95A5C4;padding:62px 0 32px;font-size:14.5px}
 footer .fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:34px}
 footer h4{color:#fff;font-size:13.5px;margin-bottom:14px}
@@ -324,14 +299,11 @@ footer li button{background:none;border:0;padding:0;color:#95A5C4;font-size:14.5
 footer li button:hover{color:#fff}
 footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12.8px;color:#6F80A0}
 .todo{border:1px dashed rgba(255,255,255,.26);padding:2px 9px;border-radius:999px;color:var(--amber)}
-
 .empty{padding:44px 20px;text-align:center;color:var(--muted)}
 .empty h4{color:var(--text);margin-bottom:8px;font-size:16px}
 .empty p{font-size:14.5px;margin-bottom:16px}
 .sk{height:11px;border-radius:999px;background:rgba(255,255,255,.1)}
-
 @media (max-width:1000px){
-  .hgrid{grid-template-columns:1fr;gap:44px}
   .pgrid,.fgrid,.qgrid,.sgrid{grid-template-columns:repeat(2,1fr)}
   .cols2,.cols-a,.slab .in{grid-template-columns:1fr}
   .slab .out{text-align:left}
@@ -397,13 +369,14 @@ body[data-page] #view-site > section.svc-on .shead{display:none}
 .svc-faq summary::-webkit-details-marker{display:none}
 .svc-faq summary:after{content:"+";color:var(--blue);font-weight:400;font-size:22px;line-height:1}
 .svc-faq details[open] summary:after{content:"\2212"}
+.svc-lead,.svc-how span,.svc-get span,.fcard p{text-wrap:pretty}
 .svc-faq p{color:var(--muted);margin:10px 0 0;max-width:68ch;line-height:1.6}
 @media (max-width:900px){.svc-hg{grid-template-columns:1fr;gap:34px}.svc-head{padding:48px 0 52px}.svc-get{grid-template-columns:1fr}.svc-how{grid-template-columns:1fr;gap:26px}.svc-how:before{display:none}.svc-fq{grid-template-columns:1fr;gap:26px}.svc-fq > div:first-child{position:static}.svc-sec{padding:52px 0}}
 @media (max-width:520px){.svc-facts{grid-template-columns:1fr}}
 .svc-ask{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px 32px}
 .svc-ask h2{font-size:24px;margin-bottom:6px}.svc-ask p{margin:0;color:var(--muted);max-width:52ch}
 .public .nav button.on{color:#fff;font-weight:700}
-@media (max-width:900px){.svc-head{padding:44px 0 36px}.svc-pts{grid-template-columns:1fr}.svc-how{grid-template-columns:1fr}.svc-sec{padding:44px 0}.svc-ask{padding:24px 20px}}
+@media (max-width:900px){.svc-head{padding:44px 0 36px}.svc-how{grid-template-columns:1fr}.svc-sec{padding:44px 0}.svc-ask{padding:24px 20px}}
 /* live chat */
 .chatw{position:fixed;right:20px;bottom:20px;z-index:64}
 body.inapp .chatw{z-index:70}
@@ -451,7 +424,6 @@ body.inapp{overflow:hidden}
 .note{font-size:14px;margin:12px 0;padding:10px 14px;border-radius:10px}
 .note.good{background:#E3F8F1;color:#0A6B50}
 .note.bad{background:#FDECEB;color:#9C2F2A}
-
 .au{min-height:100%;display:grid;grid-template-columns:minmax(320px,5fr) 7fr}
 .au-side{background:var(--navy);color:#fff;padding:36px 44px;display:flex;flex-direction:column;
   background-image:radial-gradient(900px 500px at -10% 110%,rgba(47,107,255,.35),transparent 60%),radial-gradient(600px 400px at 110% -10%,rgba(18,217,160,.16),transparent 60%)}
@@ -461,32 +433,17 @@ body.inapp{overflow:hidden}
 .au-pitch li{padding:14px 0 14px 30px;border-top:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.82);font-size:15.5px;position:relative}
 .au-pitch li:before{content:"";position:absolute;left:2px;top:21px;width:13px;height:7px;border-left:2px solid var(--mint);border-bottom:2px solid var(--mint);transform:rotate(-45deg)}
 .au-foot{color:rgba(255,255,255,.55);font-size:13.5px;margin:0}
+.ld{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#fff;color:var(--muted);font-size:15px;animation:ldin .3s .35s both}.ld .logo{color:var(--text)}.ld p{margin:0}@keyframes ldin{from{opacity:0}}
 .au-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px}
 .au-card{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:36px 34px 30px;box-shadow:var(--sh)}
 .au-card h1{font-size:28px;margin-bottom:6px}
 .au-sub{color:var(--muted);font-size:15px;margin:0 0 22px}
 .au-card #au_b{margin-top:20px}
-.au-row{font-size:14px;margin:-4px 0 4px;text-align:right}
+.au-row{font-size:14px;margin:-2px 0 20px;text-align:right}
 .au-alt{font-size:14px;color:var(--muted);text-align:center;margin:16px 0 0}
 .au-back{margin-top:22px;color:var(--muted)}
 .app .au-logo{display:none;color:var(--text);margin-bottom:22px}
-
 .ds{min-height:100%;display:grid;grid-template-columns:256px 1fr}
-.ds-side{background:var(--navy);color:#fff;padding:24px 16px 20px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;height:100dvh}
-.ds-side .logo{padding:2px 10px 22px}
-.ds-nav{display:flex;flex-direction:column;gap:2px}
-.app .ds-nav a{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:rgba(255,255,255,.7);font-size:14.5px;font-weight:500;transition:.12s}
-.ds-nav a:hover{background:rgba(255,255,255,.07);color:#fff}
-.app .ds-nav a.on{background:rgba(255,255,255,.12);color:#fff;font-weight:600}
-.ds-nav svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.ds-user{margin-top:auto;border-top:1px solid rgba(255,255,255,.1);padding:16px 10px 0}
-.ds-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ds-mail{color:rgba(255,255,255,.55);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:12px}
-.ds-user button{display:block;background:none;border:0;color:rgba(255,255,255,.7);font-size:13.5px;padding:5px 0}
-.ds-user button:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
-.ds-main{min-width:0;padding:34px 40px 60px;max-width:1120px}
-.ds-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
-.ds-top h1{font-size:28px}
 .pn{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px 26px;margin-bottom:18px}
 .pn.flush{padding:0;overflow:hidden}
 .pn.quiet{background:transparent}
@@ -497,52 +454,24 @@ body.inapp{overflow:hidden}
 .pn.empty p,.pn.empty > p.muted{max-width:460px;margin:10px auto 22px}
 .pn h3{margin-bottom:4px}
 .pn > p.muted{font-size:14.5px;margin:4px 0 18px}
-.pn-h{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
-.pn-h.pad,.pad{padding-left:26px;padding-right:26px}.pn-h.pad{padding-top:22px}
-.sum{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid var(--line);border-radius:16px;margin-bottom:18px}
-.sum div{padding:20px 26px;border-left:1px solid var(--line)}
-.sum div:first-child{border-left:0}
-.sum span{display:block;color:var(--muted);font-size:13.5px}
-.sum b{font-family:var(--h);font-size:26px;letter-spacing:-0.02em}
+.pad{padding-left:26px;padding-right:26px}
 .cols{display:grid;grid-template-columns:3fr 2fr;gap:18px;align-items:start}
 .cols .pn{margin-bottom:0}
 .li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-top:1px solid var(--line-2)}
-.li-t{font-weight:600;font-size:15px}
-.li-s{color:var(--muted);font-size:13.5px}
 .app .todo a{display:block;padding:13px 0;border-top:1px solid var(--line-2);color:var(--text)}
 .todo a b{display:block;font-size:15px}
 .todo a span{color:var(--muted);font-size:13.5px;font-weight:400}
 .todo a:hover b{color:var(--blue)}
 .sv{display:flex;justify-content:space-between;gap:20px;padding:20px 26px;border-top:1px solid var(--line-2);flex-wrap:wrap}
 .sv:first-child{border-top:0}
-.sv-name{font-family:var(--h);font-weight:700;font-size:17px}
-.sv-dom{font-size:13.5px;color:var(--text);margin-top:2px}
-.sv-meta{color:var(--muted);font-size:13.5px;margin-top:4px}
-.sv-side{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.sv-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .tw{overflow-x:auto}
-.tb{width:100%;border-collapse:collapse;font-size:14.5px}
-.tb th{text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);padding:10px 26px;background:#F8FAFD;border-top:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap}
-.tb td{padding:14px 26px;border-bottom:1px solid var(--line-2);vertical-align:middle}
-.tb tr:last-child td{border-bottom:0}
-.tb .r{text-align:right}
-.tb .ref{color:var(--faint);font-size:12px;margin-top:2px}
 .pn:not(.flush) .tw{margin:0 -26px}
-.use{margin:0 0 18px}.use .li-s{margin-top:7px}
+.use{margin:0 0 18px}
 .add{display:flex;gap:12px;align-items:flex-end;margin-top:20px;flex-wrap:wrap}
 .add .f{flex:1;min-width:230px;margin:0}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 18px}
-
 .trbox{display:flex;gap:10px;flex-wrap:wrap;align-items:center;max-width:420px}
 .trbox input{flex:1;min-width:200px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;font-size:15px}
 .trbox #tr_n{flex-basis:100%}
-.plans4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.pl{border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.pl.on{border-color:var(--blue);background:#F5F8FF}
-.pl b{font-family:var(--h);font-size:17px}.pl-p{font-family:var(--h);font-size:22px;font-weight:700}.pl-p span{font-family:var(--b);font-size:13px;font-weight:400;color:var(--muted)}
-.pl .btn,.pl .tag{margin-top:8px}
-@media (max-width:900px){.plans4{grid-template-columns:1fr 1fr}}
 .bd{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff;z-index:60}
 .bd-top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .bd-t{flex:1 1 180px;min-width:120px;max-width:320px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:500 14px var(--b);color:var(--text)}
@@ -582,7 +511,6 @@ body.inbuilder .chatw{display:none}
 .bd .gjs-blocks-c{padding:10px}.bd .gjs-block-label{font:500 13px var(--b)}
 .bd .gjs-cv-canvas{background:#EEF1F6}
 @media (max-width:760px){.bd-tpl{grid-template-columns:1fr}.bd-s{text-align:left;flex-basis:100%}}
-.ts-qr{margin:4px 0 14px}.ts-qr svg{display:block;border:1px solid var(--line);border-radius:10px}
 .dk-tool{max-width:760px;margin:18px auto;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:#fff}.dk-tool summary{cursor:pointer;font:600 14px var(--b)}
 .pcard .pn{border:0;background:none;box-shadow:none;padding:0;margin:0 0 6px;border-radius:0}
 .app .todo a{position:relative;padding-right:26px}
@@ -590,74 +518,22 @@ body.inbuilder .chatw{display:none}
 .app .todo a:hover b{color:var(--blue-dk)}
 body.inapp .chat-fab span{display:none}
 body.inapp .chat-fab{padding:14px}
-.ds-main{padding-bottom:96px}
-@media (max-width:900px){.ds-nav{-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}.ds-main{padding-bottom:88px}}
 .public:not([data-page]) #sec-email,.public:not([data-page]) #sec-storage,.public:not([data-page]) #sec-vps{display:none}
 body:not(.public) #sec-more{display:none}
 .more3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .more3 a{display:flex;flex-direction:column;gap:8px;padding:26px;border:1px solid var(--line);border-radius:16px;color:var(--text);background:#fff;transition:.12s}
 .more3 a:hover{border-color:var(--blue);transform:translateY(-2px)}
 .more3 b{font-family:var(--h);font-size:19px;letter-spacing:-.02em}.more3 span{color:var(--muted);font-size:15px;line-height:1.55;flex:1}.more3 i{font-style:normal;font-weight:600;color:var(--blue-dk);font-size:14.5px}
-.addg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-.app .addg a{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--line);border-radius:12px;color:var(--text)}
-.app .addg a:hover{border-color:var(--blue)}
-.addg b{font-size:15px}.addg span{color:var(--muted);font-size:13.5px;line-height:1.45}
-.ov-h{font-family:var(--h);font-size:19px;letter-spacing:-.02em;margin:0 0 12px}
-.ov-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-top:30px}
-.ov-top .muted{font-size:14px}
-.ov-more{color:var(--muted);font-size:14px;margin:12px 2px 0}
-.app .addg a{background:#fff;padding:18px;gap:3px;border-radius:14px;transition:.12s}
-.app .addg a:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.07)}
-.addg svg{width:26px;height:26px;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
-.addg b{font-size:16px}.addg em{font-style:normal;font-weight:600;font-size:13.5px;color:var(--blue-dk)}
-.addg span{margin-top:4px}
-.ds-add{display:block;text-align:center;margin:0 6px 16px;padding:10px 12px;font-size:14.5px}
-.otabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
-.otabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font:600 14px var(--b);color:var(--muted);cursor:pointer}
-.otabs button.on{background:var(--text);border-color:var(--text);color:#fff}
-.ord-l{max-width:70ch;margin:0 0 16px;font-size:15px}
-.ocg{display:grid;gap:14px}.ocg.c4{grid-template-columns:repeat(4,1fr)}.ocg.c3{grid-template-columns:repeat(3,1fr)}.ocg.c2{grid-template-columns:repeat(2,1fr)}
-.oc{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:6px;position:relative}
-.oc.pop{border-color:var(--blue);box-shadow:0 10px 30px rgba(47,107,255,.10)}
-.oc .tag{align-self:flex-start;margin-bottom:4px}
-.oc b{font:700 18px var(--h);letter-spacing:-.02em}
-.oc-p{font:800 26px var(--h);letter-spacing:-.03em}.oc-p span{font:400 14px var(--b);color:var(--muted);letter-spacing:0}
-.oc ul{list-style:none;padding:0;margin:8px 0 16px;flex:1;color:var(--muted);font-size:14.5px;line-height:1.5}.oc li{padding:3px 0}
-.oc .btn{width:100%}
 .app .dres{margin-top:14px}
-@media (max-width:1100px){.ocg.c4{grid-template-columns:1fr 1fr}}
-@media (max-width:900px){.ds-add{display:none}.ocg.c4,.ocg.c3,.ocg.c2{grid-template-columns:1fr}.otabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px}.otabs button{white-space:nowrap}}
-.dns-h{font:600 15px var(--b);margin:22px 0 10px}
 #d_hint{margin-bottom:6px}
-.dnsadd{display:grid;grid-template-columns:120px 1fr 1.6fr 110px auto;gap:12px;align-items:end}
-.dnsadd .f{margin:0;min-width:0}
-.dnsadd input,.dnsadd select,.add input,.add select{height:48px}
-.dnsadd .btn,.add .btn{height:48px;padding-top:0;padding-bottom:0;white-space:nowrap}
-.dnsadd [hidden]{display:none}
-.oc.pop .tag{position:absolute;top:-11px;left:20px;margin:0}
-@media (max-width:900px){.dnsadd{grid-template-columns:1fr 1fr}.dnsadd .btn{grid-column:1/-1}}
-.ds-sub{margin:6px 0 0;color:var(--muted);font-size:15px}
-.ds-top{align-items:flex-start}
+.add input,.add select{height:48px}
+.add .btn{height:48px;padding-top:0;padding-bottom:0;white-space:nowrap}
 @media (min-width:901px){#ds_a [data-act="shop"]{display:none}}
 .cols{margin-bottom:18px}
 @media (max-width:900px){
-  .more3{grid-template-columns:1fr}.addg{grid-template-columns:1fr 1fr}
-  .ds-side{display:flex;flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px}
-  .ds-side .logo{padding:0}
-  .ds-user{padding:0;margin:0;border:0;gap:14px;flex-wrap:nowrap}.ds-mail{display:none}
-  .app .ds-side .ds-nav{position:fixed;left:0;right:0;bottom:0;z-index:65;background:var(--navy);padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:0;justify-content:space-around;overflow:visible;-webkit-mask-image:none;mask-image:none;border-top:1px solid rgba(255,255,255,.12);flex-direction:row}
-  .app .ds-side .ds-nav a{flex:1;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;font-size:0;white-space:nowrap;border-radius:8px;min-width:0;text-align:center}
-  .app .ds-side .ds-nav svg{display:block;width:20px;height:20px}
-  .app .ds-side .ds-nav a span::after{content:attr(data-s);font-size:11px;font-weight:500}
-  .ds-main{padding-bottom:150px}
+  .more3{grid-template-columns:1fr}
   body.inapp .chatw{bottom:76px}
 }
-.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px}
-.kv span{display:block;color:var(--muted);font-size:13px}.kv b{font-size:14.5px;overflow-wrap:anywhere}
-.dnsadd{display:grid;grid-template-columns:110px 1fr 1.4fr 100px auto;gap:12px;align-items:end;margin-top:20px}
-.dnsadd .f{margin:0}
-.pwshow{font-size:18px;background:#fff;border:1px dashed #9BD9C4;border-radius:10px;padding:10px 14px;margin:8px 0;user-select:all}
-@media (max-width:900px){.kv,.dnsadd{grid-template-columns:1fr}}
 .lg{max-width:720px;margin:0 auto;padding:40px 24px 80px;font-size:16px;line-height:1.7}
 .lg h1{font-size:34px;margin:22px 0 4px}
 .lg p{margin:0 0 16px}.lg ul{margin:0 0 16px;padding-left:22px}.lg li{margin-bottom:6px}
@@ -687,23 +563,12 @@ body:not(.public) #sec-more{display:none}
   .au{grid-template-columns:1fr}.au-side{display:none}.app .au-logo{display:flex}
   .au-main{justify-content:flex-start;padding-top:32px}
   .ds{grid-template-columns:1fr;display:block}
-  .ds-side{position:static;height:auto;padding:14px 14px 0}
-  .ds-side .logo{padding:0 4px 12px}
-  .ds-nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:10px;scrollbar-width:none}
-  .ds-nav::-webkit-scrollbar{display:none}
-  .app .ds-nav a{white-space:nowrap;padding:8px 12px;font-size:14px}.ds-nav svg{display:none}
-  .ds-user{margin:0;padding:10px 4px 12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-  .ds-name{display:none}.ds-mail{margin:0;flex:1;min-width:120px}
-  .ds-main{padding:22px 16px 48px}
-  .ds-top h1{font-size:24px}
-  .cols,.grid2,.grid3{grid-template-columns:1fr}
+  .cols{grid-template-columns:1fr}
   .cols .pn{margin-bottom:0}
-  .sum{grid-template-columns:1fr}.sum div{border-left:0;border-top:1px solid var(--line);padding:14px 20px}.sum div:first-child{border-top:0}
-  .pn{padding:20px 18px}.sv{padding:18px}.sv-side{align-items:flex-start}.sv-acts{justify-content:flex-start}
-  .tb th,.tb td{padding-left:18px;padding-right:18px}.pn:not(.flush) .tw{margin:0 -18px}
-  .pn-h.pad,.pad{padding-left:18px;padding-right:18px}
+  .pn{padding:20px 18px}.sv{padding:18px}
+  .pn:not(.flush) .tw{margin:0 -18px}
+  .pad{padding-left:18px;padding-right:18px}
 }
-
 /* ================= 2027 look: light, airy, product-led ================= */
 .btn{border-radius:999px}
 .hdr{background:rgba(247,245,242,.86);border-bottom:1px solid var(--line)}
@@ -721,13 +586,8 @@ body:not(.public) #sec-more{display:none}
 @keyframes olfill{to{background-size:100% 100%;-webkit-text-stroke-color:transparent}}
 .hero.v2 .lede{color:var(--muted);font-size:19px;max-width:46ch}
 .hero.v2 .chip{background:#fff;border-color:var(--line);color:var(--text);box-shadow:var(--sh)}
-.hero.v2 .hnote{color:var(--muted)}.hero.v2 .hnote svg{color:var(--mint-dk)}
-.bgword{position:absolute;right:-30px;top:-40px;font:800 300px/1 var(--h);letter-spacing:-.06em;color:rgba(20,23,31,.035);pointer-events:none;user-select:none}
-.hshots{position:relative;min-height:440px}
 .shot{margin:0;border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 30px 70px rgba(20,23,31,.16),0 4px 12px rgba(20,23,31,.06)}
 .shot img{display:block;width:100%;height:auto}
-.hshots .main{width:118%;transform:perspective(1600px) rotateY(-9deg) rotateX(3deg);transform-origin:left center}
-.hshots .ph{position:absolute;width:26%;left:-7%;bottom:-36px;border-radius:26px;border:6px solid #14171F;box-shadow:0 24px 50px rgba(20,23,31,.28)}
 .float{position:absolute;background:#fff;border:1px solid var(--line);border-radius:999px;padding:10px 16px 10px 12px;font:600 14px var(--b);box-shadow:0 14px 34px rgba(20,23,31,.14);display:flex;align-items:center;gap:9px;animation:bob 5s ease-in-out infinite}
 .float i{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(18,217,160,.18)}
 .float.f1{top:-14px;right:6%}.float.f2{bottom:22px;right:-2%;animation-delay:-2.4s}
@@ -751,7 +611,7 @@ body:not(.public) #sec-more{display:none}
 #sec-domains{background:var(--navy);color:#fff}
 #sec-domains .shead h2{color:#fff}#sec-domains .shead p{color:rgba(255,255,255,.72)}#sec-domains .shead .kick{color:var(--mint)}
 #sec-domains h3{color:#fff}#sec-domains > .wrap > p.muted,#sec-domains .sm.muted.center{color:rgba(255,255,255,.7) !important}
-#sec-domains .drow,#sec-domains .card,#sec-domains .scard,#sec-domains .icard{color:var(--text)}
+#sec-domains .drow,#sec-domains .card,#sec-domains .scard{color:var(--text)}
 .svc-head{background:var(--bg);color:var(--text);background-image:radial-gradient(700px 380px at 0% 110%,#D6E4FF,transparent 62%),radial-gradient(620px 340px at 100% -10%,#CFF6E8,transparent 62%);position:relative;overflow:hidden}
 .svc-head:after{content:attr(data-w);position:absolute;right:-20px;bottom:-70px;font:800 260px/1 var(--h);letter-spacing:-.06em;color:rgba(20,23,31,.04);pointer-events:none;text-transform:capitalize}
 .svc-head .wrap{position:relative;z-index:1}
@@ -766,12 +626,11 @@ body:not(.public) #sec-more{display:none}
 .public .hdr .nav button.on{color:var(--text);background:rgba(20,23,31,.07);font-weight:600}
 .burger{background:#fff;border-color:var(--line);color:var(--text)}
 #sec-domains [class*="card"] h3,#sec-domains [class*="card"] h4,#sec-domains [class*="card"] b{color:var(--text)}
-@media (max-width:1000px){.hshots .main{width:100%;transform:none}.hshots .ph{left:auto;right:4%;width:24%}.float.f2{right:auto;left:0}.bgword{font-size:180px}}
-@media (max-width:900px){.sp-g{grid-template-columns:1fr;gap:34px}.split.flip .sp-t{order:0}.split{padding:64px 0}.sideword{display:none}.hero.v2{padding:44px 0 70px}.hshots{min-height:0;margin-top:14px}.bgword{display:none}.svc-fact:nth-child(even){transform:none}.svc-head:after{display:none}}
+@media (max-width:1000px){.float.f2{right:auto;left:0}}
+@media (max-width:900px){.sp-g{grid-template-columns:1fr;gap:34px}.split.flip .sp-t{order:0}.split{padding:64px 0}.sideword{display:none}.hero.v2{padding:44px 0 70px}.svc-fact:nth-child(even){transform:none}.svc-head:after{display:none}}
 @media (max-width:900px){.steps4 .svc-how li,.svc-how li{text-align:left;padding:0 0 0 66px;min-height:48px}.svc-how li:before{position:absolute;left:0;top:0;margin:0}.svc-h{text-align:left}
   .nav{background:var(--bg) !important;border-color:var(--line) !important}}
-@media (max-width:520px){.float{display:none}.hshots .ph{display:none}}
-
+@media (max-width:520px){.float{display:none}}
 /* ================= refinement pass: quieter, darker opening, finer detail ================= */
 :root{--ink:#0B0D12;--ink-2:#12151C;--paperw:#F3F1EC;--hair:rgba(255,255,255,.11);--peri:#8FA6FF}
 .public h1,.public h2{font-weight:500;letter-spacing:-.045em}
@@ -799,7 +658,7 @@ body.public{background:var(--bg)}
 .hero.v3 .chip{background:rgba(255,255,255,.06);border-color:var(--hair);color:rgba(255,255,255,.86);box-shadow:none;font-weight:500}
 .hero.v3 h1{color:var(--paperw);font-size:clamp(38px,5.6vw,76px);line-height:1.02;margin:26px auto 0}
 .hero.v3 h1 .soft{background:linear-gradient(95deg,#9DB2FF 10%,#7FE6CF 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.hero.v3 .lede{color:#A9AFBC;font-size:19px;line-height:1.6;max-width:56ch;margin:26px auto 0}
+.hero.v3 .lede{color:#A9AFBC;font-size:19px;line-height:1.6;max-width:56ch;margin:26px auto 0;text-wrap:balance}
 .hero.v3 .hcta{justify-content:center;margin-top:34px}
 .hero.v3 .btn-p,.svc-head .btn-p,.cta .btn-m{background:var(--paperw);color:var(--ink);box-shadow:none}.hero.v3 .btn-p:hover,.svc-head .btn-p:hover{background:#fff}
 .hero.v3 .btn-g,.svc-head .btn-g{background:transparent;color:#fff;border-color:rgba(255,255,255,.24)}.hero.v3 .btn-g:hover,.svc-head .btn-g:hover{background:rgba(255,255,255,.07)}
@@ -819,7 +678,7 @@ body.public{background:var(--bg)}
 .sp-t .kick,.shead .kick{color:var(--muted);font-weight:500;letter-spacing:0;display:inline-flex;align-items:center;gap:10px}
 .sp-t .kick:before,.shead .kick:before{content:"";width:22px;height:1px;background:currentColor}
 .shot{box-shadow:0 40px 90px rgba(20,23,31,.14);border-color:#DCD7CC;border-radius:18px}
-.fcard,.pcard,.oc,.more3 a,.svc-get li,.svc-faq details{box-shadow:none}
+.fcard,.pcard,.more3 a,.svc-get li,.svc-faq details{box-shadow:none}
 .fcard{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:26px 4px}
 .fcard:hover{transform:none;box-shadow:none;border-color:var(--text)}
 .fcard .ico{background:none;color:var(--text);width:auto;height:auto;margin-bottom:14px}
@@ -844,11 +703,8 @@ body.public{background:var(--bg)}
 .svc-ic{background:rgba(255,255,255,.08);border:1px solid var(--hair);color:#C9D4FF}
 footer{background:var(--ink)}
 body[data-page] .h3-facts{display:none}
-.app a.ds-add,.ds-add{background:var(--paperw);color:var(--ink)}.app a.ds-add:hover{background:#fff}
-.ds-side{background:var(--ink)}
 .tag.ok{font-weight:600}
 @media (max-width:900px){.hero.v3{padding-top:56px}.h3-facts .wrap{grid-template-columns:1fr 1fr}.h3-facts .wrap > div{padding:22px 16px}.h3-facts .wrap > div:nth-child(odd){border-left:0;padding-left:0}.h3-facts .wrap > div:nth-child(n+3){border-top:1px solid var(--hair)}.h3-shot{margin-top:44px}.h3-from span{display:block;border:0;margin:6px 0 0;padding:0}}
-
 /* ---------- photographs and motion ---------- */
 .band{position:relative;overflow:hidden;padding:0;min-height:600px;display:flex;align-items:flex-end;color:#fff;background:var(--ink)}
 .band-img{position:absolute;inset:-14% 0;will-change:transform}
@@ -878,7 +734,6 @@ body[data-page] .h3-facts{display:none}
 .svc-fact{background:rgba(11,13,18,.62);backdrop-filter:blur(14px)}.svc-fact:nth-child(even){background:rgba(11,13,18,.72)}
 .h3-shot{will-change:transform}
 @media (max-width:900px){.band{min-height:460px}.band-in{padding-top:180px;padding-bottom:44px}.duo{padding:0 0 14% 8%}.split.flip .duo{padding:0 8% 14% 0}.svc-photo{width:100%;opacity:.28;-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);mask-image:linear-gradient(180deg,#000,transparent 85%)}}
-
 .ab{position:relative}
 .authbar .ab-b{display:flex;align-items:center;gap:9px;padding:5px 12px 5px 5px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#fff}
 .authbar .ab-b:hover{background:rgba(255,255,255,.13)}
@@ -906,81 +761,17 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
 .ostat-ic.ok{background:#E4F6EC;color:#12814A}.ostat-ic svg{width:22px;height:22px}
 .ostat-ic i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--blue);animation:ospin .8s linear infinite}
 @keyframes ospin{to{transform:rotate(360deg)}}
-
-.how3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
-.how3>div{background:var(--paperw);border-radius:14px;padding:16px 18px}
-.how3 ol{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px;line-height:1.55}
-.copyrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.copyrow code{background:var(--paperw);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:13.5px;overflow-wrap:anywhere}
-@media (max-width:820px){.how3{grid-template-columns:1fr}}
-
 .pick2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
 .pick{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
 .pick:hover{border-color:#CFC9BD}.pick.on{border-color:var(--text);box-shadow:0 0 0 3px rgba(20,23,31,.06)}
 .pick input{margin-top:3px;accent-color:var(--text)}
 .pick b{display:block;font-size:15px}.pick small{color:var(--muted);font-size:13px}
 @media (max-width:560px){.pick2{grid-template-columns:1fr}}
-
-.hs-site{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
-.hs-k{display:block;font-size:13px;color:var(--muted);margin-bottom:2px}
-.hs-url{font:700 21px var(--h);color:var(--text);letter-spacing:-.02em;overflow-wrap:anywhere}
-.hs-url:hover{color:var(--blue)}
-.hs-ssl{display:inline-block;margin-left:12px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--paperw);border-radius:999px;padding:4px 10px;vertical-align:3px}
-.hs-ssl:empty{display:none}.hs-ssl.ok{background:#E4F6EC;color:#12814A}.hs-ssl.warn{background:#FFF1D6;color:#8A5A00}
 .hs-act{display:flex;gap:8px;flex-wrap:wrap}
-.hs-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
-.hs-tool{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px;color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s;font:inherit}
-.hs-tool:hover{border-color:var(--text);transform:translateY(-1px);box-shadow:0 8px 22px rgba(20,23,31,.07)}
-.hs-tool.busy{opacity:.55;pointer-events:none}
-.hs-tool svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
-.hs-tool b{display:block;font-size:14.5px;color:var(--text)}a.hs-tool{text-decoration:none}.hs-tool small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
-.hs-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hs-two>.pn{margin:0 0 16px}
-.hs-bar{height:10px;border-radius:999px;background:var(--paperw);overflow:hidden;margin-top:14px}
-.hs-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--mint))}
-.hs-add{display:grid;grid-template-columns:1.3fr 1fr auto;gap:12px;align-items:end;margin-top:16px}
-.hs-add .f{margin:0}.hs-add .btn{height:46px}
-.hs-at{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-.hs-at:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,107,255,.14)}
-.hs-at input{border:0!important;box-shadow:none!important;flex:1;min-width:60px;border-radius:0}
-.hs-at span{padding:0 12px;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
-.hs-list{margin-top:18px;border-top:1px solid var(--line)}
-.hs-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
-.hs-row small{display:block;color:var(--muted);font-size:12.5px}
-.hs-ra{display:flex;gap:6px;flex-wrap:wrap}
-.hs-rx{flex-basis:100%}.hs-rx:empty{display:none}
-.hs-in{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.hs-in input{flex:1;min-width:220px}
-.hs-none{margin:18px 0 0;padding:16px;border-radius:12px;background:var(--paperw);color:var(--muted);font-size:14.5px}
 .btn.danger{background:#B3261E;border-color:#B3261E;color:#fff}
-@media (max-width:1100px){.hs-tools{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:760px){.hs-two{grid-template-columns:1fr}.hs-add{grid-template-columns:1fr}.hs-tools{grid-template-columns:1fr}.hs-ssl{margin:6px 0 0;display:table}}
-
-.hs-tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 16px;padding-bottom:2px;scrollbar-width:none}
-.hs-tabs::-webkit-scrollbar{display:none}
-.hs-tabs button{flex:none;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:999px;padding:9px 16px;font:500 14px var(--b);cursor:pointer;transition:.15s}
-.hs-tabs button:hover{border-color:#CFC9BD}.hs-tabs button.on{background:var(--text);border-color:var(--text);color:#fff}
-.hs-big{font:800 34px var(--h);letter-spacing:-.03em;margin-top:10px}
-.hs-log{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--line)}
-.hs-log li{padding:10px 0;border-bottom:1px solid var(--line);font-size:13.5px;overflow-wrap:anywhere;color:var(--muted)}.hs-log li b{color:var(--text)}
-.hs-tips{margin:10px 0 0;padding-left:18px;color:var(--muted);line-height:1.7}.hs-tips b{color:var(--text)}
-.hf-top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
-.hf-crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;margin-top:6px;color:var(--muted)}.hf-crumb b{color:var(--text)}
-.hf-btns{display:flex;gap:6px;flex-wrap:wrap}.sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.hf-list{border-top:1px solid var(--line)}
-.hf-row{display:grid;grid-template-columns:22px minmax(0,1fr) 80px 110px auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px}
-.hf-row svg{width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linejoin:round}
-.hf-n{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}span.hf-n{font-weight:500}
-.hf-s,.hf-d{color:var(--muted);font-size:13px}.hf-a{display:flex;gap:6px;justify-content:flex-end}
-.hf-ed{border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:16px}
-.hf-edh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;background:var(--paperw)}
-.hf-ed textarea{display:block;width:100%;min-height:340px;border:0;border-radius:0;padding:14px;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;resize:vertical;box-shadow:none}
-.hf-new{margin-bottom:16px}
-.hc-add{display:grid;grid-template-columns:200px 110px 1fr auto;gap:12px;align-items:end;margin-top:16px}.hc-add .f{margin:0}.hc-add .btn{height:46px}
-@media (max-width:860px){.hf-row{grid-template-columns:22px minmax(0,1fr) auto}.hf-s,.hf-d{display:none}.hf-a{grid-column:2/-1;justify-content:flex-start}.hc-add{grid-template-columns:1fr 1fr}.hc-cmd{grid-column:1/-1}}
-
+.sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .bd-card-w{border-color:var(--text)!important;background:var(--paperw)!important}
 .bd-form{max-width:560px;text-align:left;margin-top:18px}
-.hf-tc{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--paperw)}
-.hf-tc b{display:block}.hf-tc span{display:block;color:var(--muted);font-size:13.5px;max-width:560px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -1025,12 +816,12 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
         <button class="btn btn-g" onclick="chatToggle()">Talk to a person</button>
       </div>
       <p class="h3-from">Hosting from <b>$14.95</b> a month <span>Prices include GST</span></p>
-      <figure class="h3-shot"><img src="vendor/img/overview.webp" width="1280" height="820" alt="The Hostral account, showing a customer's services and the products they can add"></figure>
+      <figure class="h3-shot"><img src="vendor/img/overview.webp" width="1920" height="1230" alt="The Hostral dashboard, showing a customer's website with its address, email, backup and plan beside it"></figure>
     </div>
     <div class="glass" id="fleet" hidden></div>
   </div>
   <div class="h3-facts"><div class="wrap">
-    <div><b>Every hour</b><span>Hosting is backed up, and you can restore it yourself</span></div>
+    <div><b>Every week</b><span>Your website is backed up, and one press puts it back</span></div>
     <div><b>Sydney</b><span>Websites and mail run in an Australian data centre</span></div>
     <div><b>Free SSL</b><span>Issued and renewed automatically on every site</span></div>
     <div><b>Day and night</b><span>A person answers the chat, whatever the hour</span></div>
@@ -1051,7 +842,7 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
         <li><b>Pick what you need</b><span>Hosting, a domain, email or team storage. Add more whenever you like.</span></li>
         <li><b>Pay securely</b><span>You pay on Stripe's page. Your card details never touch this site.</span></li>
         <li><b>It is built straight away</b><span>Hosting, domains and mailboxes are created within minutes of payment.</span></li>
-        <li><b>Run it from your account</b><span>Sign-in details arrive by email, and a person is there if you get stuck.</span></li>
+        <li><b>Run it from your dashboard</b><span>Files, email, domains and backups are in one place, and a person is there if you get stuck.</span></li>
       </ol>
     </div>
   </section>
@@ -1076,13 +867,13 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
     <div class="sideword" aria-hidden="true">Manage</div>
     <div class="wrap sp-g rv">
       <div class="sp-t">
-        <div class="kick">Your account</div>
+        <div class="kick">Your dashboard</div>
         <h2>Everything you run, in one tidy place.</h2>
-        <p>Change plan, edit DNS records, reset a password or download an invoice yourself, in a few clicks. No tickets, no waiting.</p>
+        <p>See your website and its visitors, add an email address, connect a domain or put back a backup yourself, in a few clicks. No tickets, no waiting.</p>
         <ul class="ticks"><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Add a service without leaving your account</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> DNS records explained in plain words</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Two-step sign-in to keep it safe</li></ul>
         <button class="btn btn-o" onclick="openAccount()">Go to my account</button>
       </div>
-      <div class="duo"><figure class="duo-ph" data-par="-0.05"><img src="vendor/photos/hands.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Two people pointing at a laptop screen"></figure><figure class="shot duo-sc" data-par="0.07"><img src="vendor/img/dns.webp" width="1280" height="820" loading="lazy" decoding="async" alt="A domain's page in the Hostral account, showing its renewal date and DNS records"></figure></div>
+      <div class="duo"><figure class="duo-ph" data-par="-0.05"><img src="vendor/photos/hands.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="Two people pointing at a laptop screen"></figure><figure class="shot duo-sc" data-par="0.07"><img src="vendor/img/dns.webp" width="1920" height="1230" loading="lazy" decoding="async" alt="A domain's page in the Hostral dashboard, showing its renewal date, where it leads and its DNS records"></figure></div>
     </div>
   </section>
 
@@ -1096,7 +887,7 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
         <ul class="ticks"><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Pay for space, not per person</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Works in any browser and on phones</li><li><svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> You add and remove people yourself</li></ul>
         <button class="btn btn-o" onclick="go('site','storage')">See Drive plans</button>
       </div>
-      <div class="duo"><figure class="duo-ph" data-par="-0.05"><img src="vendor/photos/team.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="A small team working on laptops around a table"></figure><figure class="shot duo-sc" data-par="0.07"><img src="vendor/img/drive.webp" width="1280" height="820" loading="lazy" decoding="async" alt="The Drive team page, showing space used and the people who have access"></figure></div>
+      <div class="duo"><figure class="duo-ph" data-par="-0.05"><img src="vendor/photos/team.webp" width="1600" height="1067" loading="lazy" decoding="async" alt="A small team working on laptops around a table"></figure><figure class="shot duo-sc" data-par="0.07"><img src="vendor/img/drive.webp" width="1920" height="1230" loading="lazy" decoding="async" alt="The Drive team page, showing space used and the people who have access"></figure></div>
     </div>
   </section>
 
@@ -1366,12 +1157,12 @@ function rateFor(g){ for (var i=0;i<RATECARD.length;i++) if (g<=RATECARD[i].upTo
 function priceForGB(g){ return Math.max(MINP, Math.round(g*rateFor(g).rate*100)/100); }
 
 var WHY = [
-  ["shield","Backed up every hour","Your hosting is backed up hourly. Restore a file, a database or a mailbox yourself from the control panel, free of charge."],
-  ["bolt","Fast by default","Sites run on LiteSpeed with its cache built in, and WordPress installs in one click from the control panel."],
+  ["shield","Backed up every week","We copy your website and its databases every week, and you can make a copy whenever you like. One press puts it back, free of charge."],
+  ["bolt","Fast by default","Sites run on LiteSpeed with its cache built in, and WordPress installs in one click from your dashboard."],
   ["lock","Free SSL on every site","Each hosting plan includes a certificate that is issued and renewed automatically."],
   ["pin","Australian hosting","Websites and mailboxes run in a Sydney data centre, so your customers get local speed. Drive files are stored in the United States."],
   ["chat","A person, not a queue","Chat with a person from any page, day or night. Customers can also send a message from their account, and we reply by email."],
-  ["move","Build it and run it yourself","A website builder comes with every plan. Change plan, edit DNS records, reset passwords and download invoices from one account."]
+  ["move","Build it and run it yourself","A website builder comes with every plan. Upload files, add email addresses, connect domains and change plan from one dashboard."]
 ];
 var ICONS = {
   search:"<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>",
@@ -1401,7 +1192,7 @@ var FAQS = [
   ["How quickly is my service ready?","Hosting, mailboxes, domains and Drive are created automatically within a minute or two of paying. Servers and extended-validation certificates are set up by our team within one business day."],
   ["What do I need for a .com.au domain?","An ABN or ACN connected to the name. We check the details on the order form, before you pay."],
   ["Can I leave if it does not suit?","Any time. No lock-in and no exit fee. The first 30 days are refundable."],
-  ["What counts against my disk space?","Your site files, databases and the mailboxes on your hosting plan."],
+  ["What counts against my disk space?","Your site files, databases, backups and the mailboxes on your hosting plan."],
   ["Do you support 24/7?","Yes. Live chat is answered by a person day and night, from the button at the bottom of any page. You can also email support@hostral.com.au or send a message from your account."]
 ];
 
@@ -1663,7 +1454,7 @@ function fleet(){
     $("fleet").innerHTML="<div style=\"font-family:var(--h);font-weight:800;font-size:17px;margin-bottom:14px\">What happens when you order</div>"
       + [["Pay by card on Stripe","Your card details never touch this site."],
          ["We build it straight away","Hosting accounts and domains are created within minutes of payment."],
-         ["You get a welcome email","Sign-in details for your hosting, and a link to set up your Drive."],
+         ["You get a welcome email","A link to your dashboard, and one to set up your Drive."],
          ["A person is on the other end","Reply to that email, or open the chat, and a person answers."]]
         .map(function(r){ return "<div style=\"padding:12px 0;border-top:1px solid rgba(255,255,255,.1)\"><div style=\"font-weight:600\">"+r[0]+"</div><div style=\"opacity:.72;font-size:13.5px;margin-top:3px\">"+r[1]+"</div></div>"; }).join("");
     return;
@@ -1695,12 +1486,12 @@ function planCards(){
       [true, p.ram+" GB memory, "+(p.cpu*100)+"% CPU"],
       [true, "Unlimited mailboxes at your domain"],
       [true, "Free SSL, renewed automatically"],
-      [true, "Hourly backups you can restore yourself"],
+      [true, "Weekly backups you can restore yourself"],
       [true, "Unlimited bandwidth"],
       [true, "Website builder included"],
       [true, "Change plan any time, yourself"]
     ];
-    return "<div class=\"pcard"+(p.popular?" pop":"")+"\">"+(p.popular?"<span class=\"pop-tag\">Most popular</span>":"")
+    return "<div class=\"pcard"+(p.popular?" pop":"")+"\">"+(p.popular?"<span class=\"pop-tag\">Our pick</span>":"")
       + "<div class=\"pn\">"+esc(p.name)+"</div><div class=\"pd\">"+esc(p.desc)+"</div>"
       + "<div class=\"price\"><b>"+moneyX(planPrice(p))+"</b><span>/mo</span></div>"
       + "<div class=\"sub\">"+(ses.annual ? "billed yearly at "+money0(p.price*10)+", inc GST" : "inc GST, cancel any time")+"</div>"
@@ -2037,7 +1828,7 @@ function accountStart(){
 function authPage(title,sub,body,foot){
   appShow("<div class=\"au\"><aside class=\"au-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a>"
     + "<div class=\"au-pitch\"><h2>One sign-in for everything you run with us.</h2><ul>"
-    + "<li>Your hosting, domains and mailboxes, and whether each one is up</li><li>Your Drive team: add your people, remove the ones who leave</li><li>Invoices, card details and plan changes</li></ul></div>"
+    + "<li>Your website: files, email, domains, backups and visitors</li><li>Your Drive team: add your people, remove the ones who leave</li><li>Invoices, card details and plan changes</li></ul></div>"
     + "<p class=\"au-foot\">Stuck? Email support@hostral.com.au or use the chat button, day or night.</p></aside>"
     + "<main class=\"au-main\"><div class=\"au-card\"><a class=\"logo au-logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><h1>"+esc(title)+"</h1>"+(sub?"<p class=\"au-sub\">"+sub+"</p>":"")
     + "<div id=\"au_b\">"+body+"</div><div id=\"amsg\" role=\"status\"></div><div id=\"au_f\">"+foot+"</div></div>"
@@ -2210,10 +2001,10 @@ function deskRead(first){
    The shopfront is one document. On the live site each service is shown as
    its own page: the header for that service, its plans, how it works and its
    questions, with the rest of the document hidden. */
-var SVC={"hosting": {"sec": "plans", "t": "Managed web hosting", "l": "Your website on fast Australian servers, looked after by people you can reach. Pick a size and your account is ready within minutes.", "pts": ["Set up within minutes of paying", "Free SSL certificate on every site, renewed automatically", "Backed up every hour, and you can restore it yourself", "LiteSpeed web server with caching, and one-click WordPress", "Control panel and webmail included", "Website builder included: design your home page without code", "Move up or down a plan yourself, from your account"], "how": [["Choose a plan", "Pick the size that fits your site. You can change it later from your account."], ["Pay securely", "You pay on Stripe's page. Your hosting account is created straight away."], ["Get your sign-in", "A welcome email arrives with your control panel address and password."], ["Put your site on it", "Build a page with the website builder in your account, or upload a site you already have through the control panel. Stuck? Chat with us."]], "faq": [["Can I host a site I already have?", "Yes. Upload it through the control panel, then point your domain at us. Our team can guide you through it in chat."], ["What if I outgrow my plan?", "Change plan from your account in two clicks. Your site stays online and the difference goes on your next invoice."], ["Is there a website builder?", "Yes, with every hosting plan. Pick a starting layout, drag sections into place, change the words and pictures, and publish to your domain. If a home page is already there, it is kept as a copy."], ["Do I get email with hosting?", "Yes. Create as many mailboxes at your domain as you need, yourself, in the control panel. They share the disk space of your plan."], ["Where is my site hosted?", "In a data centre in Sydney."], ["Is my site backed up?", "Yes, every hour. Open the control panel from your account and use its backup tool to restore files, databases or mail yourself, at no charge."], ["Can you move my site from another host?", "Yes, free of charge. Once you have a hosting plan, open it in your account and choose Move my site to Hostral. We arrange the move of your site files, databases and email with you."]]}, "domains": {"sec": "domains", "t": "Domain names", "l": "Search and register your business name. The check is live against the registry, so what you see available really is.", "pts": ["Live availability check", "Registered in your name, not ours", "Renews each year until you cancel", "We point it at your hosting and email for you"], "how": [["Search for a name", "Type the name you want. We check the common endings at once."], ["Give your details", "An .au name needs your ABN and the exact name it is registered to."], ["Pay securely", "The name is registered to you the moment payment clears."], ["We connect it", "Tell us where it should point and we set the records."]], "faq": [["Why do you need my ABN?", "The .au registry only lets Australian businesses hold .au names, and checks the details you give against the ABN register."], ["Who owns the domain?", "You do. It is registered in your name and you can move it to another provider at any time."], ["What happens if I forget to renew?", "It renews automatically each year. If a payment fails we email you before the name is at risk."], ["Can I move a domain I already own to you?", "Yes. Use the transfer box on this page. You need the domain unlocked and its transfer code from your current provider."]]}, "email": {"sec": "email", "t": "Business email and SSL", "l": "Mailboxes at your own domain, and certificates for sites that need more than the free one.", "pts": ["Mailboxes created the moment you pay", "Spam and virus filtering on every mailbox", "Mail stored in Australia", "Works in Outlook, Apple Mail and on your phone", "Webmail from any browser", "Paid SSL certificates, ordered automatically"], "how": [["Choose a mailbox size", "Small for light use, large for people who keep everything."], ["Tell us the address", "Such as info@yourbusiness.com.au. The domain must be one you own."], ["Pay securely", "The mailbox is created straight away."], ["Start using it", "A welcome email gives you the password and the settings for your phone and computer."]], "faq": [["Do I need hosting to have a mailbox?", "No. You only need a domain name."], ["Can I have several mailboxes?", "Yes. Order one for each address you need."], ["Is there a free SSL certificate?", "Yes, every hosting plan includes one. The paid certificates are for businesses that want a commercial certificate or need to cover several domains."], ["How does a paid certificate get issued?", "We order it when you pay and email you one small step to prove the domain is yours. It is issued as soon as that check passes, and you download it from your account."]]}, "storage": {"sec": "storage", "t": "Hostral Drive", "l": "One shared place for your business files. You buy the space, then give each of your people their own login.", "pts": ["A login for every staff member, at no extra cost", "Use it from any browser or phone", "Add and remove people yourself from your account", "Private to your team: only people you add can sign in"], "how": [["Choose how much space", "Everyone in your team shares the space you buy."], ["Pay securely", "Your team space is created straight away and you are its admin."], ["Add your people", "In your account, type each person's email. They get a link to set their own password."], ["Work from the same folders", "When someone leaves, remove them. Their files stay with the team."]], "faq": [["Do I pay per person?", "No. You pay for the space. Add as many people as you need to share it."], ["Where are the files kept?", "In data centres in the United States."], ["What happens if we fill the space?", "Ask for a bigger plan from your account and we raise the limit."], ["What if I stop paying?", "The team is switched off, not deleted. It is switched back on when the account is paid."]]}, "servers": {"sec": "vps", "t": "Virtual servers", "l": "A server of your own for software that will not run on ordinary hosting.", "pts": ["Your own memory, processor and disk", "Run it yourself, or have us set it up with a control panel", "Set up within one business day", "Australian data centres"], "how": [["Choose managed or self-managed", "Self-managed gives you root access. Fully managed is set up by our team and includes a control panel, backups, a hardware firewall and monitoring."], ["Pay securely", "We are told the moment your order is paid."], ["We build it", "Your server is set up within one business day."], ["Get your sign-in", "We email you the address and sign-in details."]], "faq": [["How fast is it ready?", "Within one business day. A person sets each server up and checks it before handing it over."], ["Which should I choose?", "Self-managed if you have someone technical. Fully managed if you want a control panel, backups, a firewall and monitoring included."], ["Can I change later?", "Yes. Send us a message from your account."]]}, "support": {"sec": "faq", "t": "Support", "l": "Answers to the common questions, and a person to ask when yours is not here.", "pts": ["Live chat with a person, day or night", "Customers: send a message from your account", "Email support@hostral.com.au, or chat with us from any page"], "how": [], "faq": []}}, PAGEOF={"plans": "hosting", "domains": "domains", "email": "email", "storage": "storage", "vps": "servers", "faq": "support"};
+var SVC={"hosting": {"sec": "plans", "t": "Managed web hosting", "l": "Your website on fast Australian servers, looked after by people you can reach. Pick a size and your account is ready within minutes.", "pts": ["Set up within minutes of paying", "Free SSL certificate on every site, renewed automatically", "Backed up every week, and whenever you press the button", "LiteSpeed web server with caching, and one-click WordPress", "One dashboard for your files, email, databases and domains", "Website builder included: design your home page without code", "Move up or down a plan yourself, from your account"], "how": [["Choose a plan", "Pick the size that fits your site. You can change it later from your account."], ["Pay securely", "You pay on Stripe's page. Your hosting account is created straight away."], ["Open your dashboard", "Sign in to your Hostral account. Your website is waiting on a free address, with everything you can do to it on one page."], ["Put your site on it", "Design a page with the website builder, install WordPress in one click, or upload a site you already have. Stuck? Chat with us."]], "faq": [["Can I host a site I already have?", "Yes. Upload it from your dashboard, then connect your domain. Our team can guide you through it in chat."], ["What if I outgrow my plan?", "Change plan from your account in two clicks. Your site stays online and the difference goes on your next invoice."], ["Is there a website builder?", "Yes, with every hosting plan. Pick a starting layout, drag sections into place, change the words and pictures, and publish to your domain. If a home page is already there, it is kept as a copy."], ["Do I get email with hosting?", "Yes. Create as many addresses at your domain as you need, yourself, from your dashboard. Read them in Hostral Mail or in the mail app you use now. They share the storage of your plan."], ["Where is my site hosted?", "In a data centre in Sydney."], ["Is my site backed up?", "Yes. We copy your website and its databases every week and keep the two latest copies. You can also make one whenever you like, put it back in one press, or download it. Backups are kept in your plan's storage, so download a copy of anything you cannot afford to lose."], ["Do I need to know about servers?", "No. Everything is on plain pages in your dashboard: your website, its files, email, domains, backups and visitors. Developers can still reach every technical tool."], ["Can you move my site from another host?", "Yes, free of charge. Once you have a hosting plan, open Plan and storage in your dashboard and choose Ask us to move it. We arrange the move of your site files, databases and email with you."]]}, "domains": {"sec": "domains", "t": "Domain names", "l": "Search and register your business name. The check is live against the registry, so what you see available really is.", "pts": ["Live availability check", "Registered in your name, not ours", "Renews each year until you cancel", "We point it at your hosting and email for you"], "how": [["Search for a name", "Type the name you want. We check the common endings at once."], ["Give your details", "An .au name needs your ABN and the exact name it is registered to."], ["Pay securely", "The name is registered to you the moment payment clears."], ["We connect it", "Tell us where it should point and we set the records."]], "faq": [["Why do you need my ABN?", "The .au registry only lets Australian businesses hold .au names, and checks the details you give against the ABN register."], ["Who owns the domain?", "You do. It is registered in your name and you can move it to another provider at any time."], ["What happens if I forget to renew?", "It renews automatically each year. If a payment fails we email you before the name is at risk."], ["Can I move a domain I already own to you?", "Yes. Use the transfer box on this page. You need the domain unlocked and its transfer code from your current provider."]]}, "email": {"sec": "email", "t": "Business email and SSL", "l": "Mailboxes at your own domain, and certificates for sites that need more than the free one.", "pts": ["Mailboxes created the moment you pay", "Spam and virus filtering on every mailbox", "Mail stored in Australia", "Works in Outlook, Apple Mail and on your phone", "Webmail from any browser", "Paid SSL certificates, ordered automatically"], "how": [["Choose a mailbox size", "Small for light use, large for people who keep everything."], ["Tell us the address", "Such as info@yourbusiness.com.au. The domain must be one you own."], ["Pay securely", "The mailbox is created straight away."], ["Start using it", "A welcome email gives you the password and the settings for your phone and computer."]], "faq": [["Do I need hosting to have a mailbox?", "No. You only need a domain name."], ["Can I have several mailboxes?", "Yes. Order one for each address you need."], ["Is there a free SSL certificate?", "Yes, every hosting plan includes one. The paid certificates are for businesses that want a commercial certificate or need to cover several domains."], ["How does a paid certificate get issued?", "We order it when you pay and email you one small step to prove the domain is yours. It is issued as soon as that check passes, and you download it from your account."]]}, "storage": {"sec": "storage", "t": "Hostral Drive", "l": "One shared place for your business files. You buy the space, then give each of your people their own login.", "pts": ["A login for every staff member, at no extra cost", "Use it from any browser or phone", "Add and remove people yourself from your account", "Private to your team: only people you add can sign in"], "how": [["Choose how much space", "Everyone in your team shares the space you buy."], ["Pay securely", "Your team space is created straight away and you are its admin."], ["Add your people", "In your account, type each person's email. They get a link to set their own password."], ["Work from the same folders", "When someone leaves, remove them. Their files stay with the team."]], "faq": [["Do I pay per person?", "No. You pay for the space. Add as many people as you need to share it."], ["Where are the files kept?", "In data centres in the United States."], ["What happens if we fill the space?", "Ask for a bigger plan from your account and we raise the limit."], ["What if I stop paying?", "The team is switched off, not deleted. It is switched back on when the account is paid."]]}, "servers": {"sec": "vps", "t": "Virtual servers", "l": "A server of your own for software that will not run on ordinary hosting.", "pts": ["Your own memory, processor and disk", "Run it yourself, or have us set it up with a control panel", "Set up within one business day", "Australian data centres"], "how": [["Choose managed or self-managed", "Self-managed gives you root access. Fully managed is set up by our team and includes a control panel, backups, a hardware firewall and monitoring."], ["Pay securely", "We are told the moment your order is paid."], ["We build it", "Your server is set up within one business day."], ["Get your sign-in", "We email you the address and sign-in details."]], "faq": [["How fast is it ready?", "Within one business day. A person sets each server up and checks it before handing it over."], ["Which should I choose?", "Self-managed if you have someone technical. Fully managed if you want a control panel, backups, a firewall and monitoring included."], ["Can I change later?", "Yes. Send us a message from your account."]]}, "support": {"sec": "faq", "t": "Support", "l": "Answers to the common questions, and a person to ask when yours is not here.", "pts": ["Live chat with a person, day or night", "Customers: send a message from your account", "Email support@hostral.com.au, or chat with us from any page"], "how": [], "faq": []}}, PAGEOF={"plans": "hosting", "domains": "domains", "email": "email", "storage": "storage", "vps": "servers", "faq": "support"};
 function homePage(){ document.body.removeAttribute("data-page"); var a=$("svc-head"), b=$("svc-more"); if (a) a.remove(); if (b) b.remove(); }
 var SVCX={
- hosting:{h:"Your website, online in minutes.",from:"from $14.95 a month",cta:"See hosting plans",facts:[["bolt","Ready in minutes","Your hosting account is created as soon as you pay."],["shield","Backed up every hour","Restore files, databases or mail yourself."],["lock","Free SSL","Issued and renewed for you, automatically."],["pin","Hosted in Sydney","Local speed for your Australian visitors."]]},
+ hosting:{h:"Your website, online in minutes.",from:"from $14.95 a month",cta:"See hosting plans",facts:[["bolt","Ready in minutes","Your hosting account is created as soon as you pay."],["shield","Backed up every week","One press puts your website back."],["lock","Free SSL","Issued and renewed for you, automatically."],["pin","Hosted in Sydney","Local speed for your Australian visitors."]]},
  domains:{h:"Find your name before someone else does.",from:"from $24.95 a year",cta:"Search for a name",facts:[["search","Live registry check","If it shows as available, it really is."],["user","Yours, not ours","Registered in your name. Move it away any time."],["refresh","Renews itself","Every year until you cancel, so it never lapses by accident."],["sliders","DNS in your hands","Add and change records from your account."]]},
  email:{h:"Email at your own name.",from:"from $4 a month",cta:"See mailbox sizes",facts:[["bolt","Ready when you pay","Your mailbox is created straight away."],["shield","Spam and virus filtering","On every mailbox, at no extra cost."],["pin","Stored in Australia","Your mail stays on Australian servers."],["phone","Works everywhere","Outlook, Apple Mail, your phone and webmail."]]},
  storage:{h:"One place for your team's files.",from:"from $9 a month",cta:"See Drive plans",facts:[["users","Pay for space, not people","Add as many of your staff as you like."],["key","A login for each person","Everyone signs in with their own email."],["phone","Any browser or phone","Open your files wherever you are."],["sliders","You stay in charge","Add and remove people yourself, in seconds."]]},
@@ -2242,12 +2033,12 @@ function servicePage(k){
 }
 
 /* ------------------------------------------------------------ legal pages */
-var LEGAL={terms:["Terms of service","<p><b>Who we are.</b> Hostral provides web hosting, domain names, mailboxes, SSL certificates, virtual servers and Hostral Drive file storage to Australian businesses. These terms apply to everything you buy from us at hostral.com.au.</p><p><b>Your account.</b> You need an account to manage your services. Keep your password private. You are responsible for what is done through your account and through any logins you give your staff.</p><p><b>What we provide.</b> The services described on the plan you order. Some services are supplied to us by other companies and we provide them to you under the Hostral name.</p><p><b>Prices and billing.</b> Prices are in Australian dollars and include GST. Monthly services are charged every month and yearly services every year, in advance, to the card you pay with. Payments are handled by Stripe. Your services renew automatically until you cancel.</p><p><b>Price changes.</b> If a price is going to change, we will email you at least 30 days before your next renewal. You can cancel before the new price applies.</p><p><b>Cancelling.</b> You can cancel at any time from your account. A cancelled service runs until the end of the period you have paid for and is not renewed.</p><p><b>If a payment fails.</b> We will email you and the card is tried again. If the account stays unpaid, the affected services are suspended. Suspension switches a service off; it does not delete it. A suspended service is switched back on when the account is paid.</p><p><b>After a service ends.</b> We keep your data for 30 days after a service is cancelled or ends, so you can ask for a copy. After that it may be permanently deleted.</p><p><b>Domain names.</b> A domain is registered in your name for the period you pay for. Registration is subject to the rules of the registry, including auDA's rules for .au names, which require a valid Australian connection such as an ABN. If the details you give are wrong, the registry may refuse or cancel the registration. If you do not renew a domain, it expires and may be registered by someone else.</p><p><b>Your content and your backups.</b> Your websites, emails and files remain yours. You are responsible for keeping your own copies of anything you cannot afford to lose.</p><p><b>Acceptable use.</b> You must not use our services to break the law, send spam, distribute malware, attack or probe other systems, infringe someone else's rights, or use resources in a way that harms other customers. We may suspend a service that is doing any of these, and where we reasonably can we will tell you first.</p><p><b>Availability.</b> We work to keep services running and to fix problems quickly. Services may be interrupted for maintenance or by faults outside our control.</p><p><b>Your rights under Australian Consumer Law.</b> Our services come with guarantees that cannot be excluded under the Australian Consumer Law. Nothing in these terms removes or limits those rights.</p><p><b>Our liability.</b> To the extent the law allows, we are not liable for indirect or consequential loss, such as lost profit or lost data. Where the law allows our liability to be limited, it is limited to supplying the service again or paying the cost of having it supplied again.</p><p><b>Changes to these terms.</b> If we change these terms in a way that affects you, we will email you at least 30 days before the change applies.</p><p><b>Governing law.</b> These terms are governed by the law of Victoria, Australia.</p><p><b>Contact.</b> Use support@hostral.com.au, or Support in your account.</p>"],refunds:["Refund policy","<p><b>30-day money-back.</b> If you are not happy with a new hosting plan, mailbox or Hostral Drive plan, tell us within 30 days of first buying it and we will refund what you paid for that service.</p><p><b>What the 30-day refund does not cover.</b></p><ul><li>Domain names, once registered. The registry does not refund us, so we cannot refund you.</li><li>SSL certificates, once issued.</li><li>Renewals. The 30 days applies to your first purchase of a service, not to later renewals.</li><li>Services suspended or ended for breaking the acceptable use rules.</li></ul><p><b>How to ask.</b> Send a message from Support in your account, or use support@hostral.com.au, with your order number. Refunds go back to the card you paid with, usually within 5 to 10 business days.</p><p><b>Cancelling without a refund.</b> You can cancel at any time. The service runs to the end of the period you have paid for and is not charged again.</p><p><b>Your rights under Australian Consumer Law.</b> This policy is in addition to your rights under the Australian Consumer Law. If a service has a major failure, you are entitled to cancel it and to a refund for the unused part. If the failure is not major, you are entitled to have it fixed within a reasonable time.</p>"],privacy:["Privacy policy","<p><b>What this covers.</b> This policy explains what personal information Hostral collects and what we do with it.</p><p><b>What we collect.</b></p><ul><li>Your name, business name, email address, phone number and address, when you order or contact us.</li><li>Your ABN and registrant details, when you register a domain.</li><li>Your account sign-in details. Your password is stored only as a scrambled hash that we cannot read.</li><li>Records of your orders, services and messages to us.</li><li>The email addresses of people you add to your Hostral Drive team.</li></ul><p>We do not see or store your card number. Card details are entered on Stripe's payment page and held by Stripe.</p><p><b>Why we collect it.</b> To set up and run your services, take payment, send receipts and service emails, register domains, answer your questions and meet our legal obligations.</p><p><b>Who we share it with.</b> Only the companies needed to deliver your services:</p><ul><li>Our hosting, email and domain supplier, to run your hosting and mailboxes and register domains (Australia).</li><li>Domain registries, including auDA. Some registrant details appear in the public WHOIS record.</li><li>Stripe, to take payments (United States and other countries).</li><li>Our file storage provider, which stores Hostral Drive files (United States).</li><li>Our server provider, which runs our ordering and account system (India).</li></ul><p>We do not sell your information and we do not share it for advertising.</p><p><b>The files and emails you store.</b> The content of your websites, mailboxes and Drive belongs to you. We do not look at it except where needed to fix a problem you have asked us to fix, or where the law requires it.</p><p><b>Security.</b> Connections to our site are encrypted. Access to customer systems is limited to the people who need it. If a data breach is likely to cause you serious harm, we will tell you and the Office of the Australian Information Commissioner.</p><p><b>How long we keep it.</b> Account and billing records are kept for as long as you are a customer and for the period tax law requires afterwards. Service data is kept for 30 days after a service ends.</p><p><b>Emails from us.</b> We send emails about your services, such as receipts and renewal notices. We will only send marketing emails if you have agreed, and every one will have an unsubscribe link.</p><p><b>Seeing or correcting your information.</b> You can see and change your details in your account, or ask us for a copy of what we hold about you.</p><p><b>Complaints.</b> Tell us first through support@hostral.com.au and we will respond within 30 days. If you are not satisfied, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au.</p><p><b>Changes.</b> We will update this page when our practices change and email you about significant changes.</p>"]};
+var LEGAL={terms:["Terms of service","<p><b>Who we are.</b> Hostral provides web hosting, domain names, mailboxes, SSL certificates, virtual servers and Hostral Drive file storage to Australian businesses. These terms apply to everything you buy from us at hostral.com.au.</p><p><b>Your account.</b> You need an account to manage your services. Keep your password private. You are responsible for what is done through your account and through any logins you give your staff.</p><p><b>What we provide.</b> The services described on the plan you order. Some services are supplied to us by other companies and we provide them to you under the Hostral name.</p><p><b>Prices and billing.</b> Prices are in Australian dollars and include GST. Monthly services are charged every month and yearly services every year, in advance, to the card you pay with. Payments are handled by Stripe. Your services renew automatically until you cancel.</p><p><b>Price changes.</b> If a price is going to change, we will email you at least 30 days before your next renewal. You can cancel before the new price applies.</p><p><b>Cancelling.</b> You can cancel at any time from your account. A cancelled service runs until the end of the period you have paid for and is not renewed.</p><p><b>If a payment fails.</b> We will email you and the card is tried again. If the account stays unpaid, the affected services are suspended. Suspension switches a service off; it does not delete it. A suspended service is switched back on when the account is paid.</p><p><b>After a service ends.</b> We keep your data for 30 days after a service is cancelled or ends, so you can ask for a copy. After that it may be permanently deleted.</p><p><b>Domain names.</b> A domain is registered in your name for the period you pay for. Registration is subject to the rules of the registry, including auDA's rules for .au names, which require a valid Australian connection such as an ABN. If the details you give are wrong, the registry may refuse or cancel the registration. If you do not renew a domain, it expires and may be registered by someone else.</p><p><b>Your content and your backups.</b> Your websites, emails and files remain yours. We make a copy of each website and its databases every week and keep the two latest. They are there to help you undo a mistake, and they are kept in the storage of the same hosting plan. You are responsible for keeping your own copies of anything you cannot afford to lose.</p><p><b>Acceptable use.</b> You must not use our services to break the law, send spam, distribute malware, attack or probe other systems, infringe someone else's rights, or use resources in a way that harms other customers. We may suspend a service that is doing any of these, and where we reasonably can we will tell you first.</p><p><b>Availability.</b> We work to keep services running and to fix problems quickly. Services may be interrupted for maintenance or by faults outside our control.</p><p><b>Your rights under Australian Consumer Law.</b> Our services come with guarantees that cannot be excluded under the Australian Consumer Law. Nothing in these terms removes or limits those rights.</p><p><b>Our liability.</b> To the extent the law allows, we are not liable for indirect or consequential loss, such as lost profit or lost data. Where the law allows our liability to be limited, it is limited to supplying the service again or paying the cost of having it supplied again.</p><p><b>Changes to these terms.</b> If we change these terms in a way that affects you, we will email you at least 30 days before the change applies.</p><p><b>Governing law.</b> These terms are governed by the law of Victoria, Australia.</p><p><b>Contact.</b> Use support@hostral.com.au, or Support in your account.</p>"],refunds:["Refund policy","<p><b>30-day money-back.</b> If you are not happy with a new hosting plan, mailbox or Hostral Drive plan, tell us within 30 days of first buying it and we will refund what you paid for that service.</p><p><b>What the 30-day refund does not cover.</b></p><ul><li>Domain names, once registered. The registry does not refund us, so we cannot refund you.</li><li>SSL certificates, once issued.</li><li>Renewals. The 30 days applies to your first purchase of a service, not to later renewals.</li><li>Services suspended or ended for breaking the acceptable use rules.</li></ul><p><b>How to ask.</b> Send a message from Support in your account, or use support@hostral.com.au, with your order number. Refunds go back to the card you paid with, usually within 5 to 10 business days.</p><p><b>Cancelling without a refund.</b> You can cancel at any time. The service runs to the end of the period you have paid for and is not charged again.</p><p><b>Your rights under Australian Consumer Law.</b> This policy is in addition to your rights under the Australian Consumer Law. If a service has a major failure, you are entitled to cancel it and to a refund for the unused part. If the failure is not major, you are entitled to have it fixed within a reasonable time.</p>"],privacy:["Privacy policy","<p><b>What this covers.</b> This policy explains what personal information Hostral collects and what we do with it.</p><p><b>What we collect.</b></p><ul><li>Your name, business name, email address, phone number and address, when you order or contact us.</li><li>Your ABN and registrant details, when you register a domain.</li><li>Your account sign-in details. Your password is stored only as a scrambled hash that we cannot read.</li><li>Records of your orders, services and messages to us.</li><li>The email addresses of people you add to your Hostral Drive team.</li></ul><p>We do not see or store your card number. Card details are entered on Stripe's payment page and held by Stripe.</p><p><b>Why we collect it.</b> To set up and run your services, take payment, send receipts and service emails, register domains, answer your questions and meet our legal obligations.</p><p><b>Who we share it with.</b> Only the companies needed to deliver your services:</p><ul><li>Our hosting, email and domain supplier, to run your hosting and mailboxes and register domains (Australia).</li><li>Domain registries, including auDA. Some registrant details appear in the public WHOIS record.</li><li>Stripe, to take payments (United States and other countries).</li><li>Our file storage provider, which stores Hostral Drive files (United States).</li><li>Our server provider, which runs our ordering and account system (India).</li></ul><p>We do not sell your information and we do not share it for advertising.</p><p><b>The files and emails you store.</b> The content of your websites, mailboxes and Drive belongs to you. We do not look at it except where needed to fix a problem you have asked us to fix, or where the law requires it.</p><p><b>Security.</b> Connections to our site are encrypted. Access to customer systems is limited to the people who need it. If a data breach is likely to cause you serious harm, we will tell you and the Office of the Australian Information Commissioner.</p><p><b>How long we keep it.</b> Account and billing records are kept for as long as you are a customer and for the period tax law requires afterwards. Service data is kept for 30 days after a service ends.</p><p><b>Emails from us.</b> We send emails about your services, such as receipts and renewal notices. We will only send marketing emails if you have agreed, and every one will have an unsubscribe link.</p><p><b>Seeing or correcting your information.</b> You can see and change your details in your account, or ask us for a copy of what we hold about you.</p><p><b>Complaints.</b> Tell us first through support@hostral.com.au and we will respond within 30 days. If you are not satisfied, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au.</p><p><b>Changes.</b> We will update this page when our practices change and email you about significant changes.</p>"]};
 function legalPage(k){
   var L=LEGAL[k];
   appShow("<div class=\"ck\"><header class=\"ck-top\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><button class=\"link lg-back\" data-act=\"home\">Back to hostral.com.au</button></header>"
     + "<article class=\"lg\"><nav class=\"lg-nav\">"+Object.keys(LEGAL).map(function(x){ return "<a href=\"#/"+x+"\""+(x===k?" class=\"on\"":"")+">"+LEGAL[x][0]+"</a>"; }).join("")+"</nav>"
-    + "<h1>"+L[0]+"</h1><p class=\"muted\">Last updated 23 December 2026</p>"+L[1]+"</article></div>");
+    + "<h1>"+L[0]+"</h1><p class=\"muted\">Last updated 26 December 2026</p>"+L[1]+"</article></div>");
 }
 
 /* ------------------------------------------------------------ checkout page */

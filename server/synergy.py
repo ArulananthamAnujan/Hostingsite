@@ -393,7 +393,13 @@ class Synergy:
         return float(self.call("renewDomain", domainName=domain, years=years).get("costPrice") or 0)
 
     def update_nameservers(self, domain: str, nameservers: list[str]) -> None:
-        self.call("updateNameServers", domainName=domain, nameServers=nameservers)
+        """Point a name at name servers of the customer's own choosing."""
+        self.call("updateNameServers", domainName=domain, dnsConfigType=1, nameServers=nameservers)
+
+    def use_our_dns(self, domain: str) -> None:
+        """Keep a name's records here. Registering a name does not do this by
+        itself, and records cannot be added until it is done."""
+        self.call("updateNameServers", domainName=domain, dnsConfigType=4, nameServers=list(DNS_HOSTS))
 
     def domain_info(self, domain: str) -> dict[str, Any]:
         return self.call("domainInfo", domainName=domain)
@@ -554,7 +560,11 @@ def _redact(fields: dict[str, Any]) -> dict[str, Any]:
     return safe
 
 
+DNS_HOSTS = ("ns1.nameserver.net.au", "ns2.nameserver.net.au", "ns3.nameserver.net.au")
 _PRETEND_DNS: dict[str, list] = {}
+_PRETEND_NS: dict[str, dict] = {}     # name -> {"config", "servers"}; a new name keeps no records here until told to
+_PRETEND_MOVES: dict[str, str] = {}   # name -> "moving", "ok" or "transfer_rejected"; tests change it
+_PRETEND_WHO: dict[str, dict] = {}
 _PRETEND_ISSUED: list[bool] = []      # tests append True to make the pretend certificate issue
 
 
@@ -569,15 +579,32 @@ def _pretend(command: str, fields: dict[str, Any]) -> dict[str, Any]:
             raise SynergyError(command, "ERR_DOMAIN_NOT_TRANSFERRABLE", "Invalid authorisation code")
         return {"status": "OK", "internalTransfer": "false", "expiry": "2027-06-01"}
     if command == "transferDomain":
+        _PRETEND_MOVES[domain] = "moving"
+        _PRETEND_NS[domain] = {"config": "1", "servers": ["ns1.oldhost.example", "ns2.oldhost.example"]}
         return {"status": "OK", "costPrice": "12.75"}
+    if command == "updateNameServers":
+        _PRETEND_NS[domain] = {"config": str(fields.get("dnsConfigType")), "servers": list(fields.get("nameServers") or [])}
+        return {"status": "OK"}
+    if command in ("listContacts", "listProtectedContacts"):
+        return {"status": "OK", "registrant": dict(_PRETEND_WHO.get(domain) or {"firstname": "Anna", "lastname": "Baker", "organisation": "Example Bakery", "email": "anna@example.com",
+                                                                                 "phone": "+61.390001234", "address1": "1 Example St", "suburb": "Noble Park", "state": "VIC", "postcode": "3174", "country": "AU"})}
+    if command == "updateContact":
+        _PRETEND_WHO[domain] = {k[11:]: (v[0] if isinstance(v, list) else v) for k, v in fields.items() if k.startswith("registrant_")}
+        return {"status": "OK"}
     if command == "hostingGetLogin":
         return {"status": "OK", "url": "https://cp.example.net/login?session=dry"}
     if command == "hostingChangePassword":
         return {"status": "OK", "password": fields.get("newPassword")}
     if command == "domainInfo":
-        return {"status": "OK", "domain_status": "ok", "domain_expiry": "2027-12-23 00:00:00", "nameServers": ["ns1.example.net", "ns2.example.net"], "idProtect": "Disabled"}
+        ns, move = _PRETEND_NS.get(domain) or {"config": "5", "servers": list(DNS_HOSTS)}, _PRETEND_MOVES.get(domain, "ok")
+        if move == "moving":
+            return {"status": "OK", "transfer_status": "pending"}
+        return {"status": "OK", "domain_status": move if "." in domain and not domain.endswith(".com") else "clientTransferProhibited", "domain_expiry": "2027-12-23 00:00:00",
+                "nameServers": list(ns["servers"]), "dnsConfig": ns["config"], "idProtect": "Disabled", "domainPassword": "Move-" + re.sub(r"[^a-z]", "", domain)[:6] + "-42"}
     if command == "listDNSZone":
         return {"status": "OK", "records": list(_PRETEND_DNS.get(domain, []))}
+    if command in ("addDNSRecord", "updateDNSRecord") and domain != "hostral.com.au" and (_PRETEND_NS.get(domain) or {}).get("config") not in ("2", "4"):
+        raise SynergyError(command, "ERR_ADDDNSRECORD_FAILED", "DNS hosting is not enabled for this domain")
     if command in ("addDNSRecord", "updateDNSRecord"):
         zone = _PRETEND_DNS.setdefault(domain, [])
         rid = str(fields.get("recordID") or max([int(r["id"]) for r in zone] or [0]) + 1)

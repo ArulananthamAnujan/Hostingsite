@@ -3,7 +3,7 @@
   tools_live.py <order> <line> look            only reads
   tools_live.py <order> <line> change <what>   makes something small, checks it, takes it away again
 
-<what>: db  ftp  redirect  forward  sub  php  files  backup  wordpress  https
+<what>: db  ftp  redirect  forward  sub  php  files  backup  wordpress  https  weekly
 Nothing the owner made is touched: every name made here starts with "hstest".
 """
 import json
@@ -48,7 +48,7 @@ def wait():
 PW = "Hs-" + os.urandom(9).hex()
 if mode == "look":
     show("open", lambda: bool(hostpanel._open(*at, syn)))
-    for name in ("overview", "databases", "php", "wordpress", "backups", "ftp", "names", "redirects", "forwards", "visitors", "errors"):
+    for name in ("overview", "databases", "php", "wordpress", "backups", "ftp", "names", "redirects", "mail", "bin", "visitors", "errors"):
         if not what or what == name:
             show(name, lambda name=name: T.CALLS[(name, "GET")](*at, {"fresh": "1"}, syn))
     v = T.visitors(*at, {}, syn)
@@ -67,9 +67,24 @@ elif what == "ftp":
 elif what == "redirect":
     if show("add", lambda: T.redirect_add(*at, {"from": "/hstest-old", "to": "https://hostral.com.au/"}, syn)):
         show("remove", lambda: T.redirect_remove(*at, {"from": "/hstest-old"}, syn))
+elif what == "weekly":
+    # Three weekly copies in a row: the third must push out the first, and only
+    # a weekly one. Copies the owner made are counted before and after.
+    def kinds():
+        return [(b["why"], b["id"]) for b in T.backup_list(*at, {}, syn)["backups"]]
+    began = kinds(); print("   before:", began)
+    was = T._weekly(order_id, line)
+    for turn in range(3):
+        T._note(order_id, line, "weekly", {"on": True, "tried": 0, "said": ""})
+        print("   copy", turn + 1, show("weekly_one", lambda: T.weekly_one(*at, syn))); wait()
+    after = kinds(); print("   after:", after)
+    mine = [x for x in after if x not in began]
+    T._note(order_id, line, "weekly", {"on": was["on"], "tried": was["tried"], "said": was.get("said", "")})
+    for why, ident in mine:
+        show("remove " + why, lambda ident=ident: T.backup_remove(*at, {"id": ident}, syn), 80)
 elif what == "forward":
     if show("add", lambda: T.forward_add(*at, {"from": "hstest1", "to": "support@hostral.com.au"}, syn)):
-        show("remove", lambda: T.forward_remove(*at, {"from": "hstest1@" + T.forward_list(*at, {}, syn)["domain"], "to": "support@hostral.com.au"}, syn))
+        show("remove", lambda: T.forward_remove(*at, {"from": "hstest1@" + T.mail_view(*at, {}, syn)["domain"], "to": "support@hostral.com.au"}, syn))
 elif what == "sub":
     d = show("add", lambda: T.domain_add(*at, {"name": "hstest1", "kind": "sub"}, syn))
     if d:

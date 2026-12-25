@@ -500,7 +500,7 @@ check("a new hosting password is made and shown once", len(np["password"]) >= 16
 raises("nobody else can touch the service", manage.ManageError, lambda: manage.panel_link("eve@example.com", host["order_id"], host["line"], synergy), "not one of your")
 raises("a domain has no control panel", manage.ManageError, lambda: manage.panel_link(ME, dom["order_id"], dom["line"], synergy), "not available")
 v = manage.domain_view(ME, dom["order_id"], dom["line"], synergy)
-check("a domain shows its expiry and name servers", v["expires"] == "2027-12-23" and len(v["nameservers"]) == 2 and v["records"] == [], str(v))
+check("a domain shows its expiry and name servers", v["expires"] == "2027-12-23" and len(v["nameservers"]) == 3 and v["dns"] and v["records"] == [], str(v))
 manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "a", "name": "www", "content": "203.0.113.10"}, synergy)
 manage.dns_save(ME, dom["order_id"], dom["line"], {"type": "MX", "name": "@", "content": "mx1.example.net", "prio": "10"}, synergy)
 recs = manage.domain_view(ME, dom["order_id"], dom["line"], synergy)["records"]

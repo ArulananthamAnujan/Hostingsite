@@ -15,6 +15,9 @@ from typing import Any
 import orders as pipeline
 from synergy import SynergyError
 
+# A part-finished order still has finished services in it, and those are the
+# customer's to manage while a person completes the rest.
+LIVE = ("active", "partial", "provisioning")
 RECORD_TYPES = ("A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA")
 
 
@@ -31,7 +34,7 @@ def _find(email: str, order_id: Any, line_no: Any) -> tuple[dict[str, Any], dict
     order = pipeline.get_order(str(order_id or ""))
     if not order or str(order.get("email", "")).lower() != email or not (0 <= index < len(order["lines"])):
         raise ManageError("That is not one of your services.")
-    if order["state"] != "active":
+    if order["state"] not in LIVE:
         raise ManageError("This service is not active. Bring the account up to date to manage it.")
     result = next((r for r in order.get("results", []) if r.get("line") == str(index) and r.get("state") == "done"), None)
     if result is None:
@@ -92,10 +95,14 @@ def new_password(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[
 # ---------------------------------------------------------------- domains
 
 def _domain(email: str, order_id: Any, line_no: Any) -> str:
-    _, line, _ = _find(email, order_id, line_no)
-    if line.get("type") != "domain" or not line.get("domain"):
+    order, line, _ = _find(email, order_id, line_no)
+    if line.get("type") not in ("domain", "transfer") or not line.get("domain"):
         raise ManageError("That is not available for this service.")
-    return line["domain"]
+    if line["type"] == "transfer":
+        import names
+        if names.move_state(order["id"], line_no) != "here":
+            raise ManageError("This name is still on its way to us. You can manage it here as soon as it arrives.")
+    return str(line["domain"]).lower()
 
 
 _SUPPLIER = re.compile(r"synergy\s*wholesale", re.I)
@@ -127,18 +134,24 @@ def _records(reply: dict[str, Any]) -> list[dict[str, Any]]:
 
 def domain_view(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
     name = _domain(email, order_id, line_no)
+    moved_in = _find(email, order_id, line_no)[1].get("type") == "transfer"
     info: dict[str, Any] = {}
     try:
         info = synergy.call("domainInfo", domainName=name)
     except SynergyError:
         pass
+    config = str(info.get("dnsConfig") or "")
+    records, dns_ok, unread = [], False, False
     try:
         records, dns_ok = _records(synergy.call("listDNSZone", domainName=name)), True
-    except SynergyError:
-        records, dns_ok = [], False
+    except SynergyError as exc:
+        if config in ("2", "4"):                # kept here: either nothing is in it yet, or we could not read it
+            dns_ok = bool(re.search(r"no (dns )?records|not found|does not exist|no zone|empty", exc.message, re.I))
+            unread = not dns_ok
+    ours = config in ("2", "4") if config else dns_ok
     return {"domain": name, "expires": str(info.get("domain_expiry") or "")[:10], "status": str(info.get("domain_status") or ""),
             "nameservers": info.get("nameServers") or [], "privacy": str(info.get("idProtect") or "").lower() in ("enabled", "true", "1", "yes"),
-            "dns": dns_ok, "records": records, "types": list(RECORD_TYPES)}
+            "dns": dns_ok and ours, "unread": unread, "own_servers": config == "1", "moved_in": moved_in, "records": records if ours else [], "types": list(RECORD_TYPES)}
 
 
 def _record_fields(name: str, b: dict[str, Any]) -> dict[str, Any]:

@@ -198,7 +198,7 @@ check("a part of the domain gets its own folder", any(x["name"] == "shop.annasba
 refuses("a domain that is not here cannot be pointed", lambda: T.domain_point(*at, {"name": "elsewhere.com.au"}, syn), "first")
 d = T.domain_add(*at, {"name": "order", "kind": "sub", "root": "annascakes.com.au"}, syn)
 part = next(x for x in d["domains"] if x["name"] == "order.annascakes.com.au")
-check("a part of the customer's own domain works by itself when the name is ours", part["here"] and part["ours"] and part["parent"] == "annascakes.com.au" and any(r["name"] == "order.annascakes.com.au" for r in manage.domain_view(ME, D, 0, syn)["records"]), part)
+check("a part of the customer's own domain works by itself when the name is ours", part["here"] and part["ours"] is False and part["parent"] == "annascakes.com.au" and any(r["name"] == "order.annascakes.com.au" for r in manage.domain_view(ME, D, 0, syn)["records"]), part)
 refuses("names every domain already uses are refused", lambda: T.domain_add(*at, {"name": "mail", "kind": "sub"}, syn), "already in use")
 refuses("not on a domain that is somewhere else", lambda: T.domain_add(*at, {"name": "x", "kind": "sub", "root": "elsewhere.com.au"}, syn), "first")
 check("it can be pointed again", T.domain_point(*at, {"name": "order.annascakes.com.au"}, syn)["domains"])

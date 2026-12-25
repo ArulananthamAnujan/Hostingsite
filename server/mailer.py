@@ -187,6 +187,27 @@ def transfer_started(to: str, business: str, domain: str) -> None:
                     "", "Hostral", _settings()["sender"] or ""]))
 
 
+def transfer_done(to: str, business: str, domain: str) -> None:
+    send(to, f"{domain} has arrived at Hostral",
+         "\n".join([f"Hello {business},", "", f"{domain} is now with us, with a year added to it.", "",
+                    "Your website and email carry on as before, because the name still uses the name",
+                    "servers it came with. Some companies switch those off for names that have left them,",
+                    "so bring its records here soon. One press copies them and switches over:", "",
+                    f"  {_site()}/#/account/domains", "  Open the name, then choose Bring its records here.", "",
+                    "Not sure? Reply to this email and we will do it with you.", "", "Hostral", _settings()["sender"] or ""]))
+
+
+def transfer_refused(to: str, business: str, domain: str) -> None:
+    send(to, f"The move of {domain} did not go through",
+         "\n".join([f"Hello {business},", "", f"The move of {domain} to Hostral was refused, cancelled or ran out of time.",
+                    "The name is still with your current provider and still works.", "",
+                    "The usual reasons are a lock on the name, an old transfer code, or an email from your",
+                    "provider that asked you to approve the move.", "",
+                    "To try again, unlock the name there, get a fresh transfer code and reply to this email.",
+                    "There is nothing more to pay. If you would rather leave it where it is, tell us and we will",
+                    "refund the transfer.", "", "Hostral", _settings()["sender"] or ""]))
+
+
 def domain_welcome(to: str, business: str, domain: str, years: int) -> None:
     sender = _settings()["sender"] or "us"
     send(to, f"{domain} is registered",
