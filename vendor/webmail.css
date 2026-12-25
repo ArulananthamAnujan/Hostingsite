@@ -2,7 +2,7 @@
 body.task-login{background:#0B0D12;background-image:radial-gradient(900px 520px at 50% -10%,rgba(47,107,255,.30),transparent 60%);min-height:100vh}
 body.task-login #layout,body.task-login #layout-content{background:transparent!important}
 body.task-login #layout-content{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 12px}
-body.task-login #logo{width:68px;height:auto;margin:0 0 18px}
+body.task-login #logo{width:170px;height:auto;margin:0 0 22px}
 body.task-login #login-form{background:#fff;border-radius:18px;padding:28px 26px 22px;box-shadow:0 40px 100px rgba(0,0,0,.45);width:min(390px,94vw);max-width:none}
 body.task-login #login-form::before{content:"Hostral Mail";display:block;font:700 23px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:#14171F;letter-spacing:-.02em}
 body.task-login #login-form table{margin-top:16px;width:100%}
@@ -11,5 +11,5 @@ body.task-login #login-form input.form-control{border-radius:0 10px 10px 0;heigh
 body.task-login #login-form .input-group-text{border-radius:10px 0 0 10px}
 body.task-login #rcmloginsubmit{background:#14171F;border-color:#14171F;border-radius:999px;text-transform:none!important;font-weight:600;height:46px;margin-top:6px}
 body.task-login #rcmloginsubmit:hover{background:#000}
-body.task-login #login-footer{color:#8f98a8;margin-top:18px}
-body.task-login #login-footer a{color:#cfd6e4}
+body.task-login #login-footer{color:#5E6472;margin-top:14px}
+body.task-login #login-footer a{color:#2F6BFF}

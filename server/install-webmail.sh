@@ -61,7 +61,7 @@ server {
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
         sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css"></head>';
-        sub_filter 'placeholder="Username"' 'placeholder="Email address"';
+        sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }
 }
