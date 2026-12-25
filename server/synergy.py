@@ -519,7 +519,7 @@ class AuEligibility:
     def check(self) -> None:
         if not self.registrant_name:
             raise SynergyError("eligibility", "NO_REGISTRANT_NAME",
-                               "registrantName must be the entity's legal name")
+                               "Enter the legal name of the business that will own this .au name, as it appears on its ABN.")
         if self.eligibility_type not in ELIGIBILITY_TYPES:
             raise SynergyError("eligibility", "BAD_ELIGIBILITY_TYPE",
                                f"{self.eligibility_type!r} is not one of: "
