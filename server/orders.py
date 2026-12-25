@@ -266,6 +266,20 @@ def _point_temp(synergy: Synergy, domain: str, account: dict[str, Any]) -> bool:
     return True
 
 
+def _start_certificate(synergy: Synergy, account: dict[str, Any]) -> None:
+    """Ask the new hosting account for its free certificate straight away
+    rather than waiting for the nightly run. Never fails the order."""
+    if getattr(synergy, "dry_run", False) or not account.get("hoid"):
+        return
+    try:
+        import sites
+        hoid = str(account["hoid"])
+        url = str(synergy.call("hostingGetLogin", identifier=hoid, hoid=hoid).get("url") or "")
+        account["ssl_started"] = bool(sites.Panel(url).uapi("SSL", "start_autossl_check").get("status"))
+    except Exception as exc:                      # noqa: BLE001 - best effort only
+        log.warning("certificate for %s not started: %s", account.get("domain"), exc)
+
+
 def _clean_domain(value: Any) -> str:
     domain = str(value or "").strip().lower().removeprefix("http://").removeprefix("https://")
     domain = domain.split("/")[0].removeprefix("www.")
@@ -603,6 +617,7 @@ def _build(line: dict[str, Any], contact: dict[str, Any], order: dict[str, Any],
         if line.get("temp"):
             account["temp"] = True
             account["temp_ready"] = _point_temp(synergy, line["domain"], account)
+        _start_certificate(synergy, account)
         # Synergy has no welcome email for hosting, so this server sends it,
         # from Hostral. The password goes to the customer and nowhere else.
         password = account.pop("password", None)

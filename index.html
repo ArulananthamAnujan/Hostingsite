@@ -920,6 +920,39 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
 .pick input{margin-top:3px;accent-color:var(--text)}
 .pick b{display:block;font-size:15px}.pick small{color:var(--muted);font-size:13px}
 @media (max-width:560px){.pick2{grid-template-columns:1fr}}
+
+.hs-site{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.hs-k{display:block;font-size:13px;color:var(--muted);margin-bottom:2px}
+.hs-url{font:700 21px var(--h);color:var(--text);letter-spacing:-.02em;overflow-wrap:anywhere}
+.hs-url:hover{color:var(--blue)}
+.hs-ssl{display:inline-block;margin-left:12px;font-size:12.5px;font-weight:600;color:var(--muted);background:var(--paperw);border-radius:999px;padding:4px 10px;vertical-align:3px}
+.hs-ssl:empty{display:none}.hs-ssl.ok{background:#E4F6EC;color:#12814A}.hs-ssl.warn{background:#FFF1D6;color:#8A5A00}
+.hs-act{display:flex;gap:8px;flex-wrap:wrap}
+.hs-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.hs-tool{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px;color:var(--text);cursor:pointer;transition:border-color .15s,transform .15s,box-shadow .15s;font:inherit}
+.hs-tool:hover{border-color:var(--text);transform:translateY(-1px);box-shadow:0 8px 22px rgba(20,23,31,.07)}
+.hs-tool.busy{opacity:.55;pointer-events:none}
+.hs-tool svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--blue);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.hs-tool b{display:block;font-size:14.5px;color:var(--text)}a.hs-tool{text-decoration:none}.hs-tool small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.hs-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hs-two>.pn{margin:0 0 16px}
+.hs-bar{height:10px;border-radius:999px;background:var(--paperw);overflow:hidden;margin-top:14px}
+.hs-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--mint))}
+.hs-add{display:grid;grid-template-columns:1.3fr 1fr auto;gap:12px;align-items:end;margin-top:16px}
+.hs-add .f{margin:0}.hs-add .btn{height:46px}
+.hs-at{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.hs-at:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,107,255,.14)}
+.hs-at input{border:0!important;box-shadow:none!important;flex:1;min-width:60px;border-radius:0}
+.hs-at span{padding:0 12px;color:var(--muted);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.hs-list{margin-top:18px;border-top:1px solid var(--line)}
+.hs-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}
+.hs-row small{display:block;color:var(--muted);font-size:12.5px}
+.hs-ra{display:flex;gap:6px;flex-wrap:wrap}
+.hs-rx{flex-basis:100%}.hs-rx:empty{display:none}
+.hs-in{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}.hs-in input{flex:1;min-width:220px}
+.hs-none{margin:18px 0 0;padding:16px;border-radius:12px;background:var(--paperw);color:var(--muted);font-size:14.5px}
+.btn.danger{background:#B3261E;border-color:#B3261E;color:#fff}
+@media (max-width:1100px){.hs-tools{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:760px){.hs-two{grid-template-columns:1fr}.hs-add{grid-template-columns:1fr}.hs-tools{grid-template-columns:1fr}.hs-ssl{margin:6px 0 0;display:table}}
 </style>
 </head>
 <body>
@@ -2452,6 +2485,7 @@ function managePage(o,l){
   $("ds_t").textContent=s.domain||s.name;
   var head="<section class=\"pn row\"><div><h3>"+esc(s.name)+"</h3><p class=\"muted\" style=\"margin:6px 0 0\">"+svcBill(s)+" \u00b7 since "+esc(niceDate(s.since))+"</p></div><span class=\"tag ok\">"+esc(s.status)+"</span></section><div id=\"mg_n\" role=\"status\"></div>";
   if (s.manage==="domain"){ $("ds_b").innerHTML=head+"<section class=\"pn\" id=\"mg_d\"><p class=\"muted\">Loading your domain\u2026</p></section>"; svcApi(o,l,"domain").then(function(x){ domDraw(o,l,x); }).catch(function(){ msg("mg_n","Could not load your domain. Try again.",true); }); return; }
+  if (s.manage==="hosting"){ hostPage(o,l,s,head); return; }
   $("ds_b").innerHTML=head
     + (s.manage==="hosting"?"<section class=\"pn row\"><div><h3>Control panel</h3><p class=\"muted\" style=\"margin:6px 0 0\">Files, databases, mailboxes and one-click apps. We sign you in, no password needed.</p></div><button class=\"btn btn-p\" id=\"mg_cp\" data-act=\"mgpanel\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Open control panel</button></section>":"")
     + (s.manage==="mailbox"?"<section class=\"pn row\"><div><h3>Read your mail</h3><p class=\"muted\" style=\"margin:6px 0 0\">Sign in with <b>"+esc(s.domain)+"</b> and your mailbox password.</p></div><a class=\"btn btn-p\" target=\"_blank\" rel=\"noopener\" href=\"https://ax.email\">Open webmail</a></section>":"")
@@ -2461,6 +2495,57 @@ function managePage(o,l){
     + (s.manage==="hosting"?"<section class=\"pn\" id=\"mg_mv\"><h3>Move my site to Hostral</h3><p class=\"muted\">Have a site or mailboxes with another host? We move the files, databases and email for you, free of charge, at a time that suits you.</p><div class=\"grid2\">"+fld("mv_from","Who hosts it now?","text","Name of your current host")+fld("mv_site","Website address to move","text",s.domain||"yourbusiness.com.au")+"</div><div class=\"f\"><label for=\"mv_what\">What should we move, and when?</label><textarea id=\"mv_what\" rows=\"3\" placeholder=\"The website and four mailboxes. Any evening this week.\"></textarea></div><p class=\"hint\">Do not put passwords here. We will email you to arrange access safely.</p><button class=\"btn btn-p\" id=\"mv_go\" data-act=\"mgmove\" data-o=\""+esc(o)+"\">Request my free move</button><div id=\"mv_n\" role=\"status\"></div></section>":"")
     + (s.manage==="hosting"?"<section class=\"pn\" id=\"mg_pl\"><h3>Change plan</h3><p class=\"muted\">Loading plans\u2026</p></section>":"");
   if (s.manage==="hosting") svcApi(o,l,"plan").then(function(x){ planDraw(o,l,x); }).catch(function(){});
+}
+var HTOOLS=[["builder","Website builder","Design your pages by dragging sections","M4 5h16v14H4zM4 9h16M9 9v10"],
+  ["wordpress","Install WordPress","One click, ready in a minute","M12 3a9 9 0 100 18 9 9 0 000-18zM4.5 9l4 10M9 9l3 9 3-9M15.5 9l3.5 9M3 12h18"],
+  ["files","File manager","Upload, edit and organise your files","M3 7h7l2 2h9v10H3z"],
+  ["databases","Databases","Create and manage MySQL databases","M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"],
+  ["backups","Backups","Download or bring back a copy","M12 8v4l3 2M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4"],
+  ["domains","Add a domain","Point another name at this hosting","M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.500 5.500 12 3z"],
+  ["php","PHP version","Choose the version your site needs","M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 6l-3 12"],
+  ["","Full control panel","Every advanced tool in one place","M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4"]];
+function hostPage(o,l,s,head){
+  var d=esc(s.domain||""), at="data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\"";
+  $("ds_b").innerHTML=head
+    + "<section class=\"pn hs-site\"><div><span class=\"hs-k\">Your website</span><a class=\"hs-url\" href=\"http://"+d+"\" target=\"_blank\" rel=\"noopener\">"+d+"</a><span id=\"hs_ssl\" class=\"hs-ssl\">Checking the secure padlock\u2026</span></div>"
+    + "<div class=\"hs-act\"><a class=\"btn btn-o\" href=\"http://"+d+"\" target=\"_blank\" rel=\"noopener\">Visit site</a><a class=\"btn btn-p\" href=\"#/account/builder/"+esc(o)+"/"+esc(l)+"\">Edit with the builder</a></div></section>"
+    + "<section class=\"pn\"><h3>Tools</h3><p class=\"muted\">Each one opens ready to use. We sign you in; there is no extra password.</p><div class=\"hs-tools\">"
+    + HTOOLS.map(function(t){ var inner="<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\""+t[3]+"\"/></svg><span><b>"+t[1]+"</b><small>"+t[2]+"</small></span>";
+        return t[0]==="builder" ? "<a class=\"hs-tool\" href=\"#/account/builder/"+esc(o)+"/"+esc(l)+"\">"+inner+"</a>" : "<button class=\"hs-tool\" data-act=\"mgtool\" data-t=\""+t[0]+"\" "+at+">"+inner+"</button>"; }).join("")
+    + "</div></section>"
+    + "<div class=\"hs-two\"><section class=\"pn\"><h3>Storage</h3><div id=\"hs_disk\"><p class=\"muted\">Loading\u2026</p></div></section>"
+    + "<section class=\"pn\"><h3>Secure padlock (SSL)</h3><div id=\"hs_sslbox\"><p class=\"muted\">Loading\u2026</p></div></section></div>"
+    + "<section class=\"pn\" id=\"hs_mail\"><h3>Email accounts</h3><p class=\"muted\">Loading your mailboxes\u2026</p></section>"
+    + "<section class=\"pn\"><h3>Hosting password</h3><p class=\"muted\">Only needed for FTP programs. Everything on this page signs you in without it. Setting a new one stops the old one working straight away.</p><div id=\"mg_pw\"></div><button class=\"btn btn-o\" id=\"mg_pb\" data-act=\"mgpw\" "+at+">Set a new password</button></section>"
+    + "<section class=\"pn\" id=\"mg_mv\"><h3>Move my site to Hostral</h3><p class=\"muted\">Have a site or mailboxes with another host? We move the files, databases and email for you, free of charge, at a time that suits you.</p><div class=\"grid2\">"+fld("mv_from","Who hosts it now?","text","Name of your current host")+fld("mv_site","Website address to move","text","yourbusiness.com.au")+"</div><div class=\"f\"><label for=\"mv_what\">What should we move, and when?</label><textarea id=\"mv_what\" rows=\"3\" placeholder=\"The website and four mailboxes. Any evening this week.\"></textarea></div><p class=\"hint\">Do not put passwords here. We will email you to arrange access safely.</p><button class=\"btn btn-p\" id=\"mv_go\" data-act=\"mgmove\" data-o=\""+esc(o)+"\">Request my free move</button><div id=\"mv_n\" role=\"status\"></div></section>"
+    + "<section class=\"pn\" id=\"mg_pl\"><h3>Change plan</h3><p class=\"muted\">Loading plans\u2026</p></section>";
+  svcApi(o,l,"plan").then(function(x){ planDraw(o,l,x); }).catch(function(){});
+  hostLoad(o,l);
+}
+function hostLoad(o,l){
+  svcApi(o,l,"host").then(function(x){ if (!$("hs_mail")) return;
+    if (!x.ok){ var m="<p class=\"note bad\">"+esc((x.j&&x.j.error)||"We could not read your hosting just now.")+" <button class=\"lk\" data-act=\"hsreload\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Try again</button></p>"; $("hs_disk").innerHTML=m; $("hs_sslbox").innerHTML=""; $("hs_ssl").textContent=""; $("hs_mail").innerHTML="<h3>Email accounts</h3>"+m; return; }
+    hostDraw(o,l,x.j); }).catch(function(){ if ($("hs_disk")) $("hs_disk").innerHTML="<p class=\"note bad\">Could not reach us. Try again.</p>"; });
+}
+function gbText(mb){ return mb>=1024 ? (Math.round(mb/102.4)/10)+" GB" : (Math.round(mb*10)/10)+" MB"; }
+function hostDraw(o,l,j){
+  var at="data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\"", dk=j.disk||{}, pct=dk.limit_mb?Math.min(100,Math.round(dk.used_mb/dk.limit_mb*100)):0;
+  $("hs_disk").innerHTML="<div class=\"hs-bar\"><i style=\"width:"+Math.max(pct,1)+"%\"></i></div><p class=\"muted\" style=\"margin:10px 0 0\"><b>"+gbText(dk.used_mb||0)+"</b> used"+(dk.limit_mb?" of "+gbText(dk.limit_mb):"")+". Files, databases and mail all count.</p>";
+  var st=(j.ssl||{}).state, badge=$("hs_ssl"), box=$("hs_sslbox"), url=document.querySelector(".hs-url"), vis=document.querySelector(".hs-act a");
+  if (st==="on"){ badge.className="hs-ssl ok"; badge.textContent="Secure padlock on"; if (url) url.href="https://"+j.domain; if (vis) vis.href="https://"+j.domain;
+    box.innerHTML="<p class=\"note good\" style=\"margin:0\">Your site has its free certificate. It renews itself"+(j.ssl.until?"; the current one runs to "+esc(niceDate(j.ssl.until)):"")+".</p>"; }
+  else if (st==="working"){ badge.className="hs-ssl"; badge.textContent="Padlock being issued";
+    box.innerHTML="<p class=\"muted\" style=\"margin:0 0 12px\">Your free certificate is being issued. This usually takes a few minutes.</p><button class=\"btn btn-o s\" data-act=\"hsreload\" "+at+">Check again</button>"; }
+  else if (st==="off"){ badge.className="hs-ssl warn"; badge.textContent="Padlock not on yet";
+    box.innerHTML="<p class=\"muted\" style=\"margin:0 0 12px\">Your free certificate has not been issued yet. It needs your website address to be pointing at this hosting.</p><button class=\"btn btn-p s\" id=\"hs_sb\" data-act=\"hsssl\" "+at+">Issue my free certificate</button><div id=\"hs_sn\" role=\"status\"></div>"; }
+  else { badge.textContent=""; box.innerHTML="<p class=\"muted\" style=\"margin:0\">We could not read the certificate just now.</p>"; }
+  var bx=j.mailboxes||[];
+  $("hs_mail").innerHTML="<h3>Email accounts</h3><p class=\"muted\">Mailboxes at <b>"+esc(j.domain)+"</b>. Your plan has no limit on how many.</p>"
+    + "<div class=\"hs-add\"><div class=\"f\"><label for=\"hb_n\">Name</label><div class=\"hs-at\"><input id=\"hb_n\" type=\"text\" placeholder=\"info\" autocomplete=\"off\"><span>@"+esc(j.domain)+"</span></div></div>"
+    + "<div class=\"f\"><label for=\"hb_p\">Password</label><input id=\"hb_p\" type=\"password\" placeholder=\"At least 10 characters\" autocomplete=\"new-password\"></div>"
+    + "<button class=\"btn btn-p\" id=\"hb_go\" data-act=\"hsbox\" "+at+">Create mailbox</button></div><div id=\"hb_m\" role=\"status\"></div>"
+    + (bx.length ? "<div class=\"hs-list\">"+bx.map(function(b,i){ return "<div class=\"hs-row\"><div><b>"+esc(b.address)+"</b><small>"+esc(b.used||"")+" used</small></div><div class=\"hs-ra\"><a class=\"btn btn-o s\" href=\"https://"+esc(j.domain)+"/webmail\" target=\"_blank\" rel=\"noopener\">Open webmail</a><button class=\"btn btn-o s\" data-act=\"hsboxpw\" data-a=\""+esc(b.address)+"\" "+at+">Change password</button><button class=\"btn btn-o s\" data-act=\"hsboxdel\" data-a=\""+esc(b.address)+"\" "+at+">Remove</button></div><div class=\"hs-rx\" id=\"hbx_"+i+"\"></div></div>"; }).join("")+"</div>"
+                 : "<p class=\"hs-none\">No mailboxes yet. Create the first one above; it works straight away.</p>");
 }
 function planDraw(o,l,x){
   var b=$("mg_pl"); if (!b || !x.ok) { if (b) b.innerHTML="<h3>Change plan</h3><p class=\"muted\">Plans could not be loaded just now.</p>"; return; }
@@ -2634,6 +2719,29 @@ var ACTS={
   mgpanel:function(el){ busy("mg_cp",true,"Opening\u2026"); var w=window.open("about:blank","_blank");
     svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"panel","POST",{}).then(function(x){ busy("mg_cp",false,"Open control panel");
       if (!x.ok){ if (w) w.close(); msg("mg_n",x.j.error||"Could not open the control panel.",true); return; } if (w) w.location=x.j.url; else location.href=x.j.url; }).catch(function(){ if (w) w.close(); busy("mg_cp",false,"Open control panel"); msg("mg_n","Could not reach us. Try again.",true); }); },
+  mgtool:function(el){ var w=window.open("about:blank","_blank"), t=el.getAttribute("data-t"); el.classList.add("busy");
+    svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"panel","POST",{tool:t}).then(function(x){ el.classList.remove("busy");
+      if (!x.ok){ if (w) w.close(); msg("mg_n",x.j.error||"Could not open that tool.",true); $("mg_n").scrollIntoView({block:"center"}); return; } if (w) w.location=x.j.url; else location.href=x.j.url; }).catch(function(){ el.classList.remove("busy"); if (w) w.close(); msg("mg_n","Could not reach us. Try again.",true); }); },
+  hsreload:function(el){ hostLoad(el.getAttribute("data-o"),el.getAttribute("data-l")); },
+  hsssl:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"); busy("hs_sb",true,"Starting\u2026");
+    svcApi(o,l,"ssl","POST",{}).then(function(x){ if (!x.ok){ busy("hs_sb",false,"Issue my free certificate"); msg("hs_sn",x.j.error||"That did not start.",true); return; }
+      $("hs_sslbox").innerHTML="<p class=\"note good\" style=\"margin:0 0 12px\">Started. Your certificate is usually ready within a few minutes.</p><button class=\"btn btn-o s\" data-act=\"hsreload\" data-o=\""+esc(o)+"\" data-l=\""+esc(l)+"\">Check again</button>"; $("hs_ssl").textContent="Padlock being issued"; }).catch(function(){ busy("hs_sb",false,"Issue my free certificate"); msg("hs_sn","Could not reach us. Try again.",true); }); },
+  hsbox:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"), n=val("hb_n"), p=$("hb_p").value;
+    if (!n){ msg("hb_m","Type the name you want before the @.",true); $("hb_n").focus(); return; } if (p.length<10){ msg("hb_m","Choose a password of at least 10 characters.",true); $("hb_p").focus(); return; }
+    busy("hb_go",true,"Creating\u2026");
+    svcApi(o,l,"mailbox","POST",{name:n,password:p}).then(function(x){ if (!x.ok){ busy("hb_go",false,"Create mailbox"); msg("hb_m",x.j.error||"That did not work.",true); return; }
+      toast(x.j.address+" is ready."); hostLoad(o,l); }).catch(function(){ busy("hb_go",false,"Create mailbox"); msg("hb_m","Could not reach us. Try again.",true); }); },
+  hsboxpw:function(el){ var row=el.closest(".hs-row").querySelector(".hs-rx"), a=el.getAttribute("data-a");
+    row.innerHTML="<div class=\"hs-in\"><input type=\"password\" placeholder=\"New password, at least 10 characters\" autocomplete=\"new-password\" aria-label=\"New password for "+esc(a)+"\"><button class=\"btn btn-p s\" data-act=\"hsboxpw2\" data-a=\""+esc(a)+"\" data-o=\""+esc(el.getAttribute("data-o"))+"\" data-l=\""+esc(el.getAttribute("data-l"))+"\">Save password</button><button class=\"btn btn-o s\" data-act=\"hsboxno\">Cancel</button></div>"; row.querySelector("input").focus(); },
+  hsboxno:function(el){ el.closest(".hs-rx").innerHTML=""; },
+  hsboxpw2:function(el){ var row=el.closest(".hs-rx"), p=row.querySelector("input").value, a=el.getAttribute("data-a");
+    if (p.length<10){ toast("Choose a password of at least 10 characters."); return; } el.disabled=true;
+    svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"mailbox","POST",{change:true,name:a.split("@")[0],password:p}).then(function(x){
+      if (!x.ok){ el.disabled=false; toast(x.j.error||"That did not work."); return; } row.innerHTML="<p class=\"note good\" style=\"margin:10px 0 0\">Password changed for "+esc(a)+".</p>"; }).catch(function(){ el.disabled=false; toast("Could not reach us. Try again."); }); },
+  hsboxdel:function(el){ var row=el.closest(".hs-row").querySelector(".hs-rx"), a=el.getAttribute("data-a");
+    row.innerHTML="<div class=\"hs-in\"><span>Remove <b>"+esc(a)+"</b> and all the mail in it? This cannot be undone.</span><button class=\"btn btn-p s danger\" data-act=\"hsboxdel2\" data-a=\""+esc(a)+"\" data-o=\""+esc(el.getAttribute("data-o"))+"\" data-l=\""+esc(el.getAttribute("data-l"))+"\">Yes, remove it</button><button class=\"btn btn-o s\" data-act=\"hsboxno\">Keep it</button></div>"; },
+  hsboxdel2:function(el){ var o=el.getAttribute("data-o"), l=el.getAttribute("data-l"), a=el.getAttribute("data-a"); el.disabled=true;
+    svcApi(o,l,"mailbox","DELETE",{name:a.split("@")[0]}).then(function(x){ if (!x.ok){ el.disabled=false; toast(x.j.error||"That did not work."); return; } toast(a+" removed."); hostLoad(o,l); }).catch(function(){ el.disabled=false; toast("Could not reach us. Try again."); }); },
   mgpw:function(el){ if (APP.confirm!=="pw"){ APP.confirm="pw"; el.textContent="Confirm: set a new password"; return; } APP.confirm=null; busy("mg_pb",true,"Setting\u2026");
     svcApi(el.getAttribute("data-o"),el.getAttribute("data-l"),"password","POST",{}).then(function(x){ busy("mg_pb",false,"Set a new password");
       if (!x.ok){ msg("mg_pw",x.j.error||"That did not work.",true); return; }

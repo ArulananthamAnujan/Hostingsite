@@ -701,6 +701,7 @@ def account_cert(cert_id: str):
 def account_service(order_id: str, line_no: str, what: str):
     """Self-service on one of the customer's own services."""
     import manage
+    import hostpanel
     import sites
     try:
         email = accounts.who(_bearer())
@@ -711,7 +712,22 @@ def account_service(order_id: str, line_no: str, what: str):
     syn = Synergy.from_env()
     try:
         if what == "panel" and request.method == "POST":
-            return jsonify(url=manage.panel_link(email, order_id, line_no, syn)), 200
+            tool = (request.get_json(silent=True) or {}).get("tool")
+            return jsonify(url=hostpanel.tool_link(email, order_id, line_no, tool, syn)), 200
+        if what == "host" and request.method == "GET":
+            return jsonify(hostpanel.view(email, order_id, line_no, syn)), 200
+        if what == "ssl" and request.method == "POST":
+            return jsonify(hostpanel.ssl_start(email, order_id, line_no, syn)), 200
+        if what == "mailbox":
+            box = request.get_json(silent=True) or {}
+            if request.method == "POST" and box.get("change"):
+                hostpanel.mailbox_password(email, order_id, line_no, box, syn)
+                return jsonify(ok=True), 200
+            if request.method == "POST":
+                return jsonify(hostpanel.mailbox_add(email, order_id, line_no, box, syn)), 200
+            if request.method == "DELETE":
+                hostpanel.mailbox_remove(email, order_id, line_no, box, syn)
+                return jsonify(ok=True), 200
         if what == "password" and request.method == "POST":
             return jsonify(manage.new_password(email, order_id, line_no, syn)), 200
         if what == "domain" and request.method == "GET":

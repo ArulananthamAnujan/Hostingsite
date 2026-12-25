@@ -127,7 +127,18 @@ class Panel:
         if not m:
             raise SiteError("Your hosting did not let the builder in. Send us a message from Support and we will publish it for you.")
         u = urllib.parse.urlsplit(landed)
-        self._base = f"https://{u.netloc}{m.group(0)}/execute/Fileman/"
+        self._root = f"https://{u.netloc}{m.group(0)}/execute/"
+        self._base = self._root + "Fileman/"
+
+    def uapi(self, module: str, function: str, **fields: str) -> dict[str, Any]:
+        """Any control-panel function, e.g. uapi("Email", "list_pops_with_disk")."""
+        data = urllib.parse.urlencode(fields).encode()
+        try:
+            with self._open(urllib.request.Request(f"{self._root}{module}/{function}", data=data), timeout=60) as r:
+                reply = json.loads(r.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
+        return reply if isinstance(reply, dict) else {}
 
     def _do(self, function: str, **fields: str) -> dict[str, Any]:
         data = urllib.parse.urlencode(fields).encode()
