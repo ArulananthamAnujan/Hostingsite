@@ -8,8 +8,11 @@ hosting and are stored nowhere.
 """
 from __future__ import annotations
 
+import posixpath
 import re
 import time
+import urllib.error
+import urllib.request
 from typing import Any
 
 import manage
@@ -61,7 +64,54 @@ class _Pretend:
             return {"status": 1}
         if (module, function) == ("SSL", "is_autossl_check_in_progress"):
             return {"status": 1, "data": 0}
+        if (module, function) == ("Fileman", "list_files"):
+            d = f.get("dir", "public_html")
+            out = []
+            for path, body in sorted(s.setdefault("files", {"public_html/index.html": "<h1>Hello</h1>"}).items()):
+                if posixpath.dirname(path) == d:
+                    isdir = body is None
+                    out.append({"file": posixpath.basename(path), "type": "dir" if isdir else "file",
+                                "size": 4096 if isdir else len(body), "mtime": int(time.time()), "humansize": "1 KB"})
+            return {"status": 1, "data": out}
+        if (module, function) == ("Fileman", "get_file_content"):
+            body = s.setdefault("files", {}).get(f"{f['dir']}/{f['file']}")
+            return {"status": 1, "data": {"content": body}} if isinstance(body, str) else {"status": 0, "errors": ["not found"]}
+        if (module, function) == ("Fileman", "save_file_content"):
+            s.setdefault("files", {})[f"{f['dir']}/{f['file']}"] = f.get("content", "")
+            return {"status": 1}
+        if (module, function) == ("Stats", "get_bandwidth"):
+            return {"status": 1, "data": [{"protocol": "http", "bytes": 52428800}]}
+        if (module, function) == ("Stats", "get_site_errors"):
+            return {"status": 1, "data": [{"entry": "2026-12-25 10:00:00 [error] File does not exist: /home/demo/public_html/favicon.ico"}]}
         return {"status": 1}
+
+    def api2(self, user: str, module: str, function: str, **f: str) -> list[dict[str, Any]]:
+        s = self.s
+        jobs = s.setdefault("cron", [])
+        if (module, function) == ("Cron", "listcron"):
+            return [dict(j, count=i + 1) for i, j in enumerate(jobs)] + [{"count": len(jobs) + 1}]
+        if (module, function) == ("Cron", "add_line"):
+            jobs.append({k: f.get(k, "*") for k in ("minute", "hour", "day", "month", "weekday", "command")})
+            return [{"status": 1}]
+        if (module, function) == ("Cron", "remove_line"):
+            i = int(f.get("line", "0")) - 1
+            if 0 <= i < len(jobs):
+                jobs.pop(i)
+            return [{"status": 1}]
+        if (module, function) == ("Fileman", "mkdir"):
+            s.setdefault("files", {})[re.sub(r"^/home/[^/]+/", "", f"{f['path']}/{f['name']}")] = None
+            return [{"result": 1}]
+        if (module, function) == ("Fileman", "fileop"):
+            s.setdefault("files", {}).pop(re.sub(r"^/home/[^/]+/", "", f.get("sourcefiles", "")), None)
+            return [{"result": 1}]
+        return []
+
+    def upload(self, folder: str, name: str, body: bytes) -> dict[str, Any]:
+        self.s.setdefault("files", {})[f"{folder}/{name}"] = body.decode("utf-8", "replace")
+        return {"status": 1}
+
+    def fetch(self, full_path: str, limit: int) -> bytes:
+        return str(self.s.setdefault("files", {}).get(re.sub(r"^/home/[^/]+/", "", full_path), "")).encode()
 
 
 def _open(email: str, order_id: Any, line_no: Any, synergy: Any) -> tuple[Any, str]:
@@ -169,3 +219,270 @@ def tool_link(email: str, order_id: Any, line_no: Any, tool: Any, synergy: Any) 
         from urllib.parse import quote
         url += ("&" if "?" in url else "?") + "goto_uri=" + quote(path, safe="")
     return url
+
+
+# ------------------------------------------------------------------- files
+# The customer's own file manager, kept to their web folder. Removing a file
+# moves it to the hosting account's bin; nothing here deletes for good.
+
+WEB = "public_html"
+TEXT_LIMIT = 400_000
+UPLOAD_LIMIT = 3_500_000
+DOWNLOAD_LIMIT = 25_000_000
+EDITABLE = (".html", ".htm", ".css", ".js", ".json", ".txt", ".md", ".php", ".xml", ".svg", ".htaccess", ".csv", ".ini", ".yml", ".yaml")
+
+
+def _user(email: str, order_id: Any, line_no: Any, synergy: Any) -> str:
+    _, line, result = manage._find(email, order_id, line_no)
+    name = str((result.get("detail") or {}).get("username") or "")
+    if not name and not getattr(synergy, "dry_run", False):
+        found = synergy.find_service(str(line.get("domain") or "")) or {}
+        name = str(found.get("username") or "")
+    if getattr(synergy, "dry_run", False):
+        return name or "demo"
+    if not re.fullmatch(r"[a-z0-9]{1,32}", name):
+        raise ManageError("We could not open your files just now. Send us a message from Support.")
+    return name
+
+
+def _path(value: Any) -> str:
+    """A path inside the web folder, or a refusal."""
+    raw = str(value or "").replace("\\", "/").strip().strip("/")
+    path = posixpath.normpath(raw) if raw else WEB
+    if path == "." or path == "":
+        path = WEB
+    if any(c in path for c in "\r\n\x00") or len(path) > 500:
+        raise ManageError("That is not a valid file name.")
+    if path != WEB and not path.startswith(WEB + "/"):
+        raise ManageError("Files can only be managed inside your website folder.")
+    return path
+
+
+def _name(value: Any) -> str:
+    name = str(value or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._()-]{0,119}", name) or name in (".", ".."):
+        raise ManageError("Use letters, numbers, spaces, dots and dashes in the name.")
+    return name
+
+
+def files_list(email: str, order_id: Any, line_no: Any, folder: Any, synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    path = _path(folder)
+    reply = panel.uapi("Fileman", "list_files", dir=path, include_mime="0", show_hidden="1")
+    _said(reply, "open that folder")
+    rows = []
+    for f in reply.get("data") or []:
+        if not isinstance(f, dict) or not f.get("file"):
+            continue
+        isdir = str(f.get("type")) == "dir"
+        name = str(f["file"])
+        rows.append({"name": name, "dir": isdir, "size": "" if isdir else str(f.get("humansize") or ""),
+                     "when": time.strftime("%Y-%m-%d", time.gmtime(int(f.get("mtime") or 0))),
+                     "edit": (not isdir) and name.lower().endswith(EDITABLE)})
+    rows.sort(key=lambda r: (not r["dir"], r["name"].lower()))
+    return {"folder": path, "up": posixpath.dirname(path) if path != WEB else "", "files": rows}
+
+
+def file_read(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    full = _path(path)
+    reply = panel.uapi("Fileman", "get_file_content", dir=posixpath.dirname(full), file=posixpath.basename(full))
+    _said(reply, "open that file")
+    content = str((reply.get("data") or {}).get("content") or "")
+    if len(content) > TEXT_LIMIT:
+        raise ManageError("That file is too large to edit here. Use the File manager tool for it.")
+    return {"path": full, "content": content}
+
+
+def file_write(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    folder = _path(b.get("folder"))
+    name = _name(b.get("name"))
+    content = str(b.get("content") or "")
+    if len(content) > TEXT_LIMIT:
+        raise ManageError("That is too much text to save here.")
+    _said(panel.uapi("Fileman", "save_file_content", dir=folder, file=name, content=content,
+                     from_charset="UTF-8", to_charset="UTF-8"), "save that file")
+    return {"saved": f"{folder}/{name}"}
+
+
+def file_upload(email: str, order_id: Any, line_no: Any, folder: Any, name: Any, body: bytes, synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    if not body:
+        raise ManageError("Choose a file to upload.")
+    if len(body) > UPLOAD_LIMIT:
+        raise ManageError("Files up to 3 MB can be uploaded here. For larger files, use the File manager tool.")
+    _said(panel.upload(_path(folder), _name(name), body), "upload that file")
+    return {"uploaded": _name(name)}
+
+
+def folder_new(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> None:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    rows = panel.api2(user, "Fileman", "mkdir", path=f"/home/{user}/{_path(b.get('folder'))}", name=_name(b.get("name")))
+    if rows and not int(rows[0].get("result") or 0):
+        raise ManageError(str(rows[0].get("reason") or "That folder could not be made.")[:160])
+
+
+def file_bin(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) -> None:
+    """Moves a file or folder to the hosting bin. It can be brought back from
+    the File manager tool; it is never removed for good from here."""
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    full = _path(path)
+    if full == WEB:
+        raise ManageError("The website folder itself cannot be removed.")
+    rows = panel.api2(user, "Fileman", "fileop", op="trash", sourcefiles=f"/home/{user}/{full}", doubledecode="0")
+    if rows and not int(rows[0].get("result") or 0):
+        raise ManageError(str(rows[0].get("reason") or "That could not be moved to the bin.")[:160])
+
+
+def file_download(email: str, order_id: Any, line_no: Any, path: Any, synergy: Any) -> tuple[str, bytes]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    user = _user(email, order_id, line_no, synergy)
+    full = _path(path)
+    return posixpath.basename(full), panel.fetch(f"/home/{user}/{full}", DOWNLOAD_LIMIT)
+
+
+# --------------------------------------------------------- scheduled tasks
+
+HOW_OFTEN = {  # what the customer picks -> minute, hour, day, month, weekday
+    "5min": ("*/5", "*", "*", "*", "*"), "15min": ("*/15", "*", "*", "*", "*"),
+    "hourly": ("0", "*", "*", "*", "*"), "daily": ("0", "{h}", "*", "*", "*"),
+    "weekly": ("0", "{h}", "*", "*", "1"), "monthly": ("0", "{h}", "1", "*", "*"),
+}
+_SAY = {("*/5", "*"): "Every 5 minutes", ("*/15", "*"): "Every 15 minutes", ("0", "*"): "Every hour"}
+
+
+def _when(j: dict[str, Any]) -> str:
+    m, h, d, mo, w = (str(j.get(k, "*")) for k in ("minute", "hour", "day", "month", "weekday"))
+    if (m, h) in _SAY and (d, mo, w) == ("*", "*", "*"):
+        return _SAY[(m, h)]
+    if m == "0" and h.isdigit() and mo == "*":
+        at = f"{int(h):02d}:00"
+        if (d, w) == ("*", "*"):
+            return f"Every day at {at}"
+        if d == "*" and w == "1":
+            return f"Every Monday at {at}"
+        if d == "1" and w == "*":
+            return f"On the 1st of each month at {at}"
+    return f"{m} {h} {d} {mo} {w}"
+
+
+def cron_list(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    rows = panel.api2(_user(email, order_id, line_no, synergy), "Cron", "listcron")
+    return {"tasks": [{"id": str(j.get("count")), "when": _when(j), "command": str(j.get("command"))}
+                      for j in rows if j.get("command")]}
+
+
+def cron_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy: Any) -> None:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    command = str(b.get("command") or "").strip()
+    if not command or len(command) > 500 or any(c in command for c in "\r\n\x00"):
+        raise ManageError("Enter the command to run, on one line.")
+    shape = HOW_OFTEN.get(str(b.get("often") or ""))
+    if not shape:
+        raise ManageError("Choose how often it should run.")
+    try:
+        hour = min(max(int(b.get("hour") or 3), 0), 23)
+    except (TypeError, ValueError):
+        hour = 3
+    m, h, d, mo, w = (x.replace("{h}", str(hour)) for x in shape)
+    panel.api2(_user(email, order_id, line_no, synergy), "Cron", "add_line",
+               command=command, minute=m, hour=h, day=d, month=mo, weekday=w)
+
+
+def cron_remove(email: str, order_id: Any, line_no: Any, task: Any, synergy: Any) -> None:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    if not re.fullmatch(r"\d{1,4}", str(task or "")):
+        raise ManageError("That task was not found.")
+    panel.api2(_user(email, order_id, line_no, synergy), "Cron", "remove_line", line=str(task))
+
+
+# -------------------------------------------------------------- statistics
+
+def stats(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    panel, domain = _open(email, order_id, line_no, synergy)
+    used = 0
+    for row in panel.uapi("Stats", "get_bandwidth").get("data") or []:
+        try:
+            used += int((row or {}).get("bytes") or 0)
+        except (TypeError, ValueError):
+            pass
+    errors = []
+    for row in (panel.uapi("Stats", "get_site_errors", domain=domain).get("data") or [])[:60]:
+        entry = str((row or {}).get("entry") or "")
+        if "[error]" in entry.lower() or " error " in entry.lower() or "denied" in entry.lower():
+            errors.append(re.sub(r"/home/[a-z0-9]+/", "", entry)[:220])
+    return {"domain": domain, "traffic_mb": round(used / 1048576, 1), "errors": errors[:8]}
+
+
+def speed(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    """Loads the home page once from our own server and times it."""
+    _, line, _ = manage._find(email, order_id, line_no)
+    domain = str(line.get("domain") or "")
+    if getattr(synergy, "dry_run", False):
+        return {"ok": True, "status": 200, "ms": 180, "kb": 12.4}
+    began = time.time()
+    try:
+        req = urllib.request.Request(f"http://{domain}/", headers={"User-Agent": "Hostral speed check"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            body = r.read(5_000_000)
+            status = r.status
+    except urllib.error.HTTPError as exc:
+        return {"ok": False, "status": exc.code, "ms": int((time.time() - began) * 1000), "kb": 0}
+    except (urllib.error.URLError, OSError):
+        return {"ok": False, "status": 0, "ms": 0, "kb": 0}
+    return {"ok": status < 400, "status": status, "ms": int((time.time() - began) * 1000), "kb": round(len(body) / 1024, 1)}
+
+
+# ---------------------------------------------------------- security check
+# Not an antivirus: it reads the site's own code files and flags the patterns
+# injected code most often leaves behind, so the owner knows where to look.
+
+SIGNS = [
+    (re.compile(r"eval\s*\(\s*(base64_decode|gzinflate|str_rot13|gzuncompress)\s*\(", re.I), "Hidden code that unpacks and runs itself"),
+    (re.compile(r"(assert|eval|system|passthru|shell_exec|exec)\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)", re.I), "Runs whatever a visitor sends it"),
+    (re.compile(r"preg_replace\s*\(\s*['\"][^'\"]*/e['\"]", re.I), "Old trick for running hidden code"),
+    (re.compile(r"\b(c99shell|r57shell|wso shell|FilesMan|b374k)\b", re.I), "Known break-in tool"),
+    (re.compile(r"document\.write\s*\(\s*unescape\s*\(", re.I), "Script that hides what it writes to the page"),
+    (re.compile(r"[A-Za-z0-9+/=]{3000,}"), "A very long block of scrambled text"),
+]
+SCAN_TYPES = (".php", ".phtml", ".js", ".html", ".htm", ".htaccess")
+
+
+def security(email: str, order_id: Any, line_no: Any, synergy: Any) -> dict[str, Any]:
+    panel, _ = _open(email, order_id, line_no, synergy)
+    began, checked, found, skipped = time.time(), 0, [], False
+    queue, seen = [WEB], 0
+    while queue:
+        folder = queue.pop(0)
+        for f in panel.uapi("Fileman", "list_files", dir=folder, show_hidden="1").get("data") or []:
+            if not isinstance(f, dict) or not f.get("file"):
+                continue
+            name, path = str(f["file"]), f"{folder}/{f['file']}"
+            if str(f.get("type")) == "dir":
+                if path.count("/") < 5 and name not in ("node_modules", ".git", "cache"):
+                    queue.append(path)
+                continue
+            seen += 1
+            if not name.lower().endswith(SCAN_TYPES):
+                continue
+            try:
+                size = int(f.get("size") or 0)
+            except (TypeError, ValueError):
+                size = 0
+            if size > 300_000 or checked >= 150 or time.time() - began > 45:
+                skipped = True
+                continue
+            body = str((panel.uapi("Fileman", "get_file_content", dir=folder, file=name).get("data") or {}).get("content") or "")
+            checked += 1
+            for pattern, why in SIGNS:
+                if pattern.search(body):
+                    found.append({"file": path[len(WEB) + 1:], "why": why})
+                    break
+        if time.time() - began > 45:
+            skipped = skipped or bool(queue)
+            break
+    return {"checked": checked, "files": seen, "found": found[:40], "partial": skipped}

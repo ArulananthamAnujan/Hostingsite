@@ -707,7 +707,7 @@ def account_service(order_id: str, line_no: str, what: str):
         email = accounts.who(_bearer())
     except accounts.AccountError as e:
         return jsonify(error=str(e)), 401
-    if request.method != "GET" and _rate_limited("svc:" + email, limit=60, window=3600):
+    if request.method != "GET" and _rate_limited("svc:" + email, limit=300, window=3600):
         return jsonify(error="That is a lot of changes; try again in an hour."), 429
     syn = Synergy.from_env()
     try:
@@ -718,6 +718,39 @@ def account_service(order_id: str, line_no: str, what: str):
             return jsonify(hostpanel.view(email, order_id, line_no, syn)), 200
         if what == "ssl" and request.method == "POST":
             return jsonify(hostpanel.ssl_start(email, order_id, line_no, syn)), 200
+        if what == "files" and request.method == "GET":
+            if request.args.get("download"):
+                name, data = hostpanel.file_download(email, order_id, line_no, request.args.get("download"), syn)
+                return Response(data, mimetype="application/octet-stream",
+                                headers={"Content-Disposition": "attachment; filename=\"" + name.replace('"', "") + "\""})
+            if request.args.get("open"):
+                return jsonify(hostpanel.file_read(email, order_id, line_no, request.args.get("open"), syn)), 200
+            return jsonify(hostpanel.files_list(email, order_id, line_no, request.args.get("folder"), syn)), 200
+        if what == "files" and request.method == "POST":
+            if request.args.get("upload"):
+                return jsonify(hostpanel.file_upload(email, order_id, line_no, request.args.get("folder"),
+                                                     request.args.get("upload"), request.get_data(), syn)), 200
+            fb = request.get_json(silent=True) or {}
+            if fb.get("newfolder"):
+                hostpanel.folder_new(email, order_id, line_no, fb, syn)
+                return jsonify(ok=True), 200
+            return jsonify(hostpanel.file_write(email, order_id, line_no, fb, syn)), 200
+        if what == "files" and request.method == "DELETE":
+            hostpanel.file_bin(email, order_id, line_no, (request.get_json(silent=True) or {}).get("path"), syn)
+            return jsonify(ok=True), 200
+        if what == "cron":
+            cb = request.get_json(silent=True) or {}
+            if request.method == "POST":
+                hostpanel.cron_add(email, order_id, line_no, cb, syn)
+            elif request.method == "DELETE":
+                hostpanel.cron_remove(email, order_id, line_no, cb.get("id"), syn)
+            return jsonify(hostpanel.cron_list(email, order_id, line_no, syn)), 200
+        if what == "stats" and request.method == "GET":
+            return jsonify(hostpanel.stats(email, order_id, line_no, syn)), 200
+        if what == "speed" and request.method == "POST":
+            return jsonify(hostpanel.speed(email, order_id, line_no, syn)), 200
+        if what == "scan" and request.method == "POST":
+            return jsonify(hostpanel.security(email, order_id, line_no, syn)), 200
         if what == "mailbox":
             box = request.get_json(silent=True) or {}
             if request.method == "POST" and box.get("change"):

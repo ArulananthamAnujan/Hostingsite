@@ -108,6 +108,11 @@ def document(title: str, body: str, css: str) -> str:
             f"<style>\n{css.replace('</style', '<\\/style')}\n</style>\n</head>\n<body>\n{body}\n</body>\n</html>\n")
 
 
+def secrets_hex() -> str:
+    import secrets
+    return secrets.token_hex(12)
+
+
 class Panel:
     """A signed-in session on one hosting account's control panel, opened with
     the one-time link the supplier hands out. It can read and write files in
@@ -148,6 +153,49 @@ class Panel:
         except (urllib.error.URLError, OSError, ValueError) as exc:
             raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
         return reply if isinstance(reply, dict) else {}
+
+    def api2(self, user: str, module: str, function: str, **fields: str) -> list[dict[str, Any]]:
+        """The older call style, still the only way to reach a few tools
+        (scheduled tasks, moving a file to the bin, new folders)."""
+        q = {"cpanel_jsonapi_user": user, "cpanel_jsonapi_apiversion": "2",
+             "cpanel_jsonapi_module": module, "cpanel_jsonapi_func": function, **fields}
+        url = self._root.replace("/execute/", "/json-api/cpanel")
+        try:
+            with self._open(urllib.request.Request(url, data=urllib.parse.urlencode(q).encode()), timeout=60) as r:
+                reply = json.loads(r.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise SiteError("Your hosting did not answer. Try again in a moment.") from exc
+        result = (reply or {}).get("cpanelresult") or {}
+        if result.get("error"):
+            raise SiteError(str(result["error"])[:200])
+        data = result.get("data")
+        return [d for d in data if isinstance(d, dict)] if isinstance(data, list) else []
+
+    def upload(self, folder: str, name: str, body: bytes) -> dict[str, Any]:
+        edge = "----hostral" + secrets_hex()
+        parts = (f"--{edge}\r\nContent-Disposition: form-data; name=\"dir\"\r\n\r\n{folder}\r\n"
+                 f"--{edge}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\n1\r\n"
+                 f"--{edge}\r\nContent-Disposition: form-data; name=\"file-1\"; filename=\"{name}\"\r\n"
+                 "Content-Type: application/octet-stream\r\n\r\n").encode() + body + f"\r\n--{edge}--\r\n".encode()
+        req = urllib.request.Request(self._root + "Fileman/upload_files", data=parts,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={edge}"})
+        try:
+            with self._open(req, timeout=120) as r:
+                reply = json.loads(r.read().decode("utf-8", "replace"))
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise SiteError("Your hosting did not take that file. Try again in a moment.") from exc
+        return reply if isinstance(reply, dict) else {}
+
+    def fetch(self, full_path: str, limit: int) -> bytes:
+        url = self._root.replace("/execute/", "/download") + "?skipencode=1&file=" + urllib.parse.quote(full_path)
+        try:
+            with self._open(url, timeout=120) as r:
+                data = r.read(limit + 1)
+        except (urllib.error.URLError, OSError) as exc:
+            raise SiteError("Your hosting did not send that file. Try again in a moment.") from exc
+        if len(data) > limit:
+            raise SiteError("That file is too large to download here. Use the File manager tool for it.")
+        return data
 
     def read(self, name: str) -> str | None:
         reply = self._do("get_file_content", dir="public_html", file=name)
