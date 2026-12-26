@@ -3,7 +3,7 @@
   tools_live.py <order> <line> look            only reads
   tools_live.py <order> <line> change <what>   makes something small, checks it, takes it away again
 
-<what>: db  ftp  redirect  forward  sub  php  files  backup  wordpress  https  weekly
+<what>: db  ftp  redirect  forward  sub  php  files  backup  restore  bin  wordpress  https  weekly  tidy
 Nothing the owner made is touched: every name made here starts with "hstest".
 """
 import json
@@ -162,6 +162,22 @@ elif what == "tidy":
     T.php_save(*at, {"standard": True}, syn)
     print("   add-ons on:", sum(1 for x in T._php_known(T._php_raw(*at, syn, True), "8.3").values() if x == "enabled"))
     print("   website folder:", [f["name"] for f in hostpanel.files_list(*at, "public_html", syn)["files"]])
+elif what == "bin":
+    # Put something in the bin and take it out again. Then ask the hosting to
+    # clear only things binned more than a year ago, which is nothing: it shows
+    # that the call is allowed here without removing anything.
+    names = lambda: sorted(f["name"] for f in T.bin_list(*at, {}, syn)["files"])      # noqa: E731
+    before = names()
+    print("   in the bin:", before)
+    hostpanel.file_write(*at, {"folder": "public_html/test-copy", "name": "hstest-back.txt", "content": "keep me"}, syn)
+    hostpanel.file_bin(*at, "public_html/test-copy/hstest-back.txt", syn)
+    print("   binned:", sorted(set(names()) - set(before)))
+    show("put back", lambda: T.bin_restore(*at, {"name": "hstest-back.txt"}, syn), 80)
+    print("   it says:", hostpanel.file_read(*at, "public_html/test-copy/hstest-back.txt", syn)["content"])
+    hostpanel.file_bin(*at, "public_html/test-copy/hstest-back.txt", syn)
+    now, panel = names(), hostpanel._open(*at, syn)[0]
+    show("clear what is over a year old", lambda: {k: v for k, v in panel.uapi("Fileman", "empty_trash", older_than=365).items() if k in ("status", "errors", "messages")})
+    print("   nothing else went:", names() == now)
 elif what == "wordpress":
     show("install", lambda: T.wp_install(*at, {"title": "Hostral test", "user": "hstester", "password": PW, "folder": "hstest-wp"}, syn))
     if (wait() or {}).get("state") == "done":
