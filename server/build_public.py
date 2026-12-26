@@ -18,7 +18,7 @@ robots.txt and sitemap.xml.
 The dashboard lives in vendor/dash.js and vendor/dash.css. They are checked for
 the same names, and the page asks for them by a version made from their
 contents, so a customer never runs yesterday's dashboard from their browser's
-memory.
+memory. Pictures and libraries get a version the same way.
 """
 import datetime
 import hashlib
@@ -71,6 +71,14 @@ def stamp(page: str, home: str) -> str:
         if found:
             raise SystemExit(f"{name} names a supplier or its software: {sorted(set(found))}")
         page = page.replace(f'"{name}"', f'"{name}?v={hashlib.sha256(body.encode()).hexdigest()[:10]}"')
+    # Pictures and libraries too, so nobody sees last month's picture. The fonts
+    # keep their plain names, because fonts.css asks for them by those.
+    for name in sorted(set(re.findall(r'"/?(vendor/(?!fonts/|photos/)[A-Za-z0-9_./-]+\.[a-z0-9]+)"', page))):
+        path = os.path.join(home, name)
+        if not os.path.exists(path):
+            raise SystemExit(f"the page asks for {name}, which is not here")
+        with open(path, "rb") as f:
+            page = page.replace(f'{name}"', f'{name}?v={hashlib.sha256(f.read()).hexdigest()[:10]}"')
     return page
 
 

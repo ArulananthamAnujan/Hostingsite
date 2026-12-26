@@ -26,6 +26,9 @@ LIST=/var/lib/hostral/webmail
 install -d -o hostral -g hostral -m 755 "$LIST"
 rm -rf "$DIR/hostral_home" && cp -r "$(dirname "$0")/webmail/hostral_home" "$DIR/hostral_home" && chmod -R a+rX "$DIR/hostral_home"
 
+# Browsers keep Hostral's look for a month under this name, so it changes when the look does.
+LOOK="$(cat "$(dirname "$0")"/../vendor/webmail.css "$(dirname "$0")"/../vendor/webmail.js | sha256sum | cut -c1-10)"
+
 # The logo the sign-in page and the header show.
 install -m 644 "$(dirname "$0")/drive-logo.svg" /var/www/hostral/vendor/hostral-mail-logo.svg
 
@@ -134,7 +137,7 @@ server {
         # Hostral's look, wording, and the mailbox layout (ribbon, tabs, search in the bar).
         proxy_set_header Accept-Encoding "";
         sub_filter_once off;
-        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=9"><script src="https://hostral.com.au/vendor/webmail.js?v=9" defer></script></head>';
+        sub_filter '</head>' '<link rel="stylesheet" href="https://hostral.com.au/vendor/webmail.css?v=$LOOK"><script src="https://hostral.com.au/vendor/webmail.js?v=$LOOK" defer></script></head>';
         sub_filter '>Username<' '>Email address<';
         sub_filter '>Login<' '>Sign in<';
     }
