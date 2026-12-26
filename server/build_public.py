@@ -26,6 +26,7 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
 
 SUPPLIERS = r"Synergy Wholesale|Synergy|Backblaze B2|Backblaze|Wasabi|Nextcloud"
@@ -102,7 +103,7 @@ def dress(page: str, name: str, title: str, about: str, site: str) -> str:
             f'<meta property="og:image" content="{site}/brand/share.jpg">', '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
             '<meta name="twitter:card" content="summary_large_image">']
     if not name:
-        tags.append('<script type="application/ld+json">' + json.dumps({**COMPANY, "url": site + "/", "logo": f"{site}/brand/logomark.svg"}) + "</script>")
+        tags.append('<script type="application/ld+json">' + json.dumps({**COMPANY, "url": site + "/", "logo": f"{site}/brand/icon-192.png"}) + "</script>")
     out, a = re.subn(r"<title>.*?</title>", lambda _: f"<title>{t}</title>", page, count=1, flags=re.S)
     out, b = re.subn(r'<meta name="description" content="[^"]*">', lambda _: "\n".join(tags), out, count=1)
     if (a, b) != (1, 1):
@@ -111,7 +112,7 @@ def dress(page: str, name: str, title: str, about: str, site: str) -> str:
 
 
 LOST = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Page not found | Hostral</title><link rel="icon" type="image/svg+xml" href="/brand/favicon.svg"><link rel="stylesheet" href="/vendor/fonts.css">
+<title>Page not found | Hostral</title><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" sizes="any"><link rel="stylesheet" href="/vendor/fonts.css">
 <style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;background:#0B0D12;color:#A9AFBC;font:17px/1.6 Figtree,"Segoe UI",Arial,sans-serif}
 h1{margin:26px 0 10px;font:500 clamp(34px,6vw,54px)/1.05 "Bricolage Grotesque","Segoe UI",Arial,sans-serif;letter-spacing:-.045em;color:#F3F1EC}p{margin:0 0 28px;max-width:44ch}
 a{color:#0B0D12;background:#F3F1EC;text-decoration:none;font-weight:600;border-radius:999px;padding:13px 24px;font-size:15.5px}a.o{background:none;color:#fff;border:1px solid rgba(255,255,255,.24);margin-left:10px}i{width:46px;height:46px;border-radius:13px;background:linear-gradient(140deg,#2F6BFF,#12D9A0);display:flex;align-items:center;justify-content:center}</style></head>
@@ -135,6 +136,9 @@ if __name__ == "__main__":
     for name, body in files.items():
         with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
             f.write(body)
+    icon = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "brand", "favicon.ico")
+    if os.path.exists(icon):                                 # asked for at the top of the site by browsers and by Google
+        shutil.copy(icon, os.path.join(folder, "favicon.ico"))
     with open(sys.argv[2], "w", encoding="utf-8") as f:
         f.write(dress(page, "", *names[""], site))
     print(f"public site written to {sys.argv[2]}, with {len(files)} files beside it")

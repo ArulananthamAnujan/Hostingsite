@@ -34,6 +34,14 @@
     return null;
   }
   var root = document.documentElement, inside = window.self !== window.top;
+  /* what the browser tab says: "Inbox | Hostral Mail", with the number of unread in front as before */
+  function tabName() {
+    var t = document.title, m = /^(\(\d+\)\s+)?Hostral Mail :: (.*)$/.exec(t);
+    if (m) document.title = (m[1] || '') + (/^Welcome/.test(m[2]) ? 'Sign in' : m[2]) + ' | Hostral Mail';
+  }
+  if (!inside && document.querySelector('title')) {
+    tabName(); new MutationObserver(tabName).observe(document.querySelector('title'), { childList: true });
+  }
   var writing = rc.env.task === 'mail' && rc.env.action === 'compose';
   if (writing) { write(); if (inside) return; }
   if (inside) {
