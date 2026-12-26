@@ -20,6 +20,8 @@ the server behind the site charges the card and builds what they bought.
 | Path | What it is |
 | --- | --- |
 | `index.html` | The shopfront, sign-in, checkout and website builder. |
+| `server/build_public.py` | Makes the public copy: takes supplier names and costs out, and writes one file for each page (`hosting.html`, `domains.html` and so on), `404.html`, `robots.txt` and `sitemap.xml`. |
+| `server/nginx-pages.conf` | The web server's rules for the page addresses. `release.sh` puts them in place. |
 | `vendor/dash.js`, `vendor/dash.css` | The customer's dashboard. Fetched the first time someone opens their account. |
 | `server/` | The service behind it. Prices the order, charges it, builds it, and answers the dashboard. |
 | `server/hosttools.py` | Every page of a website's own dashboard: files, WordPress, databases, backups, domains, email, visitors, security, PHP. |
@@ -41,10 +43,21 @@ field is the first one an attacker edits.
 
 ## Running the site
 
-`index.html` is self-contained — open it, or upload it to any cPanel account.
-Out of the box it records orders for provisioning by hand, which is a fine way
-to run the first few weeks. To connect the server, paste its address into
-**Admin → Infrastructure → Order server**.
+The public pages are built from `index.html` and never edited by hand. Each has
+a plain address: `/hosting`, `/domains`, `/email`, `/storage`, `/servers`,
+`/support`, `/terms`, `/refunds`, `/privacy`. Their titles and descriptions are
+in one list, `HEADS`, in `index.html`; the build copies them into each page's own
+file, so Google and shared links show the right words. The account, the sign-in
+and the checkout live behind a hash on the home address (`/#/account`). Older
+addresses such as `/#/hosting` still work and turn into the new ones.
+
+To look at the site on your own computer, build it and serve the folder:
+
+```bash
+mkdir -p /tmp/site && cp -r vendor brand /tmp/site/
+python3 server/build_public.py index.html /tmp/site/index.html https://api.hostral.com.au
+cd /tmp/site && python3 -m http.server 8000
+```
 
 ## Running the server
 
@@ -67,8 +80,12 @@ To try the whole pipeline with no accounts and no money:
 
 ```bash
 cd server
-SYNERGY_DRY_RUN=1 STRIPE_DRY_RUN=1 DRIVE_DRY_RUN=1 python3 test_orders.py  # 72 checks
-SYNERGY_DRY_RUN=1 python3 test_provision.py                                # 19 checks
+SYNERGY_DRY_RUN=1 STRIPE_DRY_RUN=1 DRIVE_DRY_RUN=1 python3 test_orders.py  # 155 checks
+SYNERGY_DRY_RUN=1 python3 test_provision.py
+HOSTRAL_NO_WATCHERS=1 python3 test_tools.py      # 207: a website's own dashboard
+HOSTRAL_NO_WATCHERS=1 python3 test_names.py      # 53: domains after the sale
+python3 test_accounts.py                         # 46
+python3 test_mailpw.py                           # 26
 ```
 
 ## Drive
@@ -182,7 +199,9 @@ Every tool goes through the hosting account's own control panel, opened with the
 link. The session is kept for 25 minutes and renewed by itself. Files are kept to `public_html`; removing moves
 to the bin. The first look at a website is answered from the last copy written down, and refreshed behind it.
 `server/pretend.py` stands in for a hosting account in the tests and in practice mode.
-`server/checks/tools_live.py <order> <line> look` times every tool on a real account and changes nothing.
+`server/checks/tools_live.py <order> <line> look` times every tool on a real account and changes nothing. With
+`change <what>` it makes something small named `hstest`, checks it and takes it away again; `server/checks/mail_live.py`
+does the same for an email address, from making it to reading it in Hostral Mail.
 
 ### Mailboxes
 
@@ -216,9 +235,6 @@ writer. The Gemini path has never been run.
 ### Never run for real yet
 
 Orders for a domain, a transfer, a bought mailbox or a paid certificate through the shop; changing plan;
-cancelling; name servers, contact details and transfer codes on a real name. All of these are covered by the
+cancelling; saving name servers and contact details, and handing out a transfer code, on a real name (reading them is
+proven on hostral.com.au: `server/checks/names_live.py`). All of these are covered by the
 tests against a stand-in, and the first real one of each should be watched.
-
-### Known and harmless
-
-Each restart logs `Control server error: Read-only file system '/opt/hostral/.gunicorn'`. Nothing depends on it.

@@ -3,6 +3,7 @@ hstest and taken away again; sign-in links are never printed."""
 import json
 import os
 import re
+import socket
 import sys
 import time
 
@@ -33,7 +34,7 @@ if "mail" in todo:
 if "box" in todo:
     pw = "Hs-" + os.urandom(9).hex()
     show("make", panel.uapi("Email", "add_pop", email="hstest1", domain=domain, password=pw, quota="0"), 300)
-    r = panel.uapi("Session", "create_webmail_session_for_mail_user", login="hstest1", domain=domain, remote_address="201.18.193.90")
+    r = panel.uapi("Session", "create_webmail_session_for_mail_user", login="hstest1", domain=domain, remote_address=socket.gethostbyname("api.hostral.com.au"))
     show("session", {k: (v if k in ("status", "errors") else (sorted(v) if isinstance(v, dict) else v)) for k, v in r.items() if k in ("status", "errors", "data", "messages")})
     d = r.get("data") or {}
     host = d.get("hostname") or panel._host.split(":")[0]
