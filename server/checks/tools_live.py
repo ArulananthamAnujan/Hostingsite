@@ -165,13 +165,14 @@ elif what == "tidy":
 elif what == "upload":
     # Sizes a customer would send: a photo, a plugin, and one near the limit.
     import hashlib
-    for mb in (3, 20, 55):
+    for mb in [int(x) for x in sys.argv[5:]] or (3, 20, 55):
         data = os.urandom(1024) * (1024 * mb)
         name = f"hstest-{mb}mb.dat"
         if show(f"upload {mb} MB", lambda: hostpanel.file_upload(*at, "public_html/test-copy", name, data, syn)):
             began = time.time()
             try:
-                back = hostpanel.file_download(*at, "public_html/test-copy/" + name, syn)[1]
+                code = T.ticket(*at, {"path": "public_html/test-copy/" + name}, syn)["ticket"]      # the way the Download button does it
+                back = b"".join(T.redeem(code, syn)[2])
                 print(f"   downloaded in {time.time() - began:.1f}s, the same: {hashlib.sha256(back).digest() == hashlib.sha256(data).digest()}")
             except manage.ManageError as exc:
                 print("   download refused:", exc)
