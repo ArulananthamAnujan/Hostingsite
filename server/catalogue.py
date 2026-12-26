@@ -101,10 +101,10 @@ ITEMS: dict[str, Item] = {i.id: i for i in [
     Item("mail-m",   "Mailbox 10 GB",             9.00,  3.75, "monthly"),
     Item("mail-l",   "Mailbox 50 GB",            16.00,  7.50, "monthly"),
     Item("ssl-dv",   "Single domain SSL",        49.00, 18.00, "annual"),
-    Item("ssl-md",   "Multi domain SSL",        179.00, 94.00, "annual"),
+    Item("ssl-md",   "Multi-domain SSL",        179.00, 94.00, "annual"),
     Item("ssl-ev",   "Extended validation SSL", 299.00, 157.50, "annual"),
-    Item("vps-self", "Self-managed VPS",        119.00, 65.00, "monthly"),
-    Item("vps-full", "Fully managed VPS",       349.00, 240.00, "monthly"),
+    Item("vps-self", "Self-managed server",     119.00, 65.00, "monthly"),
+    Item("vps-full", "Fully managed server",    349.00, 240.00, "monthly"),
 ]}
 
 
