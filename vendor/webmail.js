@@ -170,7 +170,7 @@
     var foot = el('p', { id: 'hm-foot' });
     var a = el('span'), b = el('span');
     a.appendChild(document.createTextNode('No mailbox yet? '));
-    a.appendChild(el('a', { href: 'https://hostral.com.au/#/email' }, 'See email plans'));
+    a.appendChild(el('a', { href: 'https://hostral.com.au/email' }, 'See email plans'));
     b.appendChild(document.createTextNode('Stuck? '));
     b.appendChild(el('a', { href: 'mailto:support@hostral.com.au' }, 'support@hostral.com.au'));
     foot.appendChild(a);

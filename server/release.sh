@@ -38,7 +38,7 @@ answers() {   # does the service answer, and does it know the new pages?
 put_back() {
   [ -d "$KEEP/app" ] || { echo "there is no previous version to put back"; exit 1; }
   cp -f "$KEEP"/app/*.py "$APP"/
-  cp -f "$KEEP/index.html" "$WEB/index.html"
+  cp -f "$KEEP"/web/* "$WEB"/ 2>/dev/null || cp -f "$KEEP/index.html" "$WEB/index.html"
   [ -f "$KEEP/hostral.service" ] && cp -f "$KEEP/hostral.service" "$UNIT"
   chown -R hostral:hostral "$APP"/*.py
   systemctl daemon-reload; systemctl restart hostral
@@ -50,7 +50,7 @@ if [ "${1:-}" = back ]; then put_back; exit 0; fi
 say "Keeping a copy of what is live now"
 rm -rf "$KEEP.new" && mkdir -p "$KEEP.new/app"
 cp -f "$APP"/*.py "$KEEP.new/app/"
-cp -f "$WEB/index.html" "$KEEP.new/index.html"
+mkdir -p "$KEEP.new/web" && find "$WEB" -maxdepth 1 -type f -exec cp -f {} "$KEEP.new/web/" \;
 cp -f "$UNIT" "$KEEP.new/hostral.service"
 rm -rf "$KEEP" && mv "$KEEP.new" "$KEEP" && chmod 700 "$KEEP"
 if [ -f "$DATA/provision.db" ]; then
@@ -66,7 +66,8 @@ fine "kept in $KEEP"
 say "Checking the new code before it goes in"
 "$APP/venv/bin/python" -m compileall -q "$SRC/server"/*.py && fine "it compiles"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-python3 "$SRC/server/build_public.py" "$SRC/index.html" "$TMP/index.html" "$API" >/dev/null && fine "the public page builds"
+mkdir -p "$TMP/web"
+python3 "$SRC/server/build_public.py" "$SRC/index.html" "$TMP/web/index.html" "$API" "$SITE" >/dev/null && fine "the public pages build ($(ls "$TMP/web" | grep -c 'html$'))"
 
 say "Web server settings"
 mkdir -p "$TMP/sites"
@@ -80,8 +81,9 @@ map $arg_v $hostral_keep {
     default "public, max-age=2592000, immutable";
 }
 KEEPEOF
-python3 - "$NGX/sites-enabled" <<'PY'
-import pathlib, sys
+mkdir -p "$NGX/snippets" && cp -f "$SRC/server/nginx-safe.conf" "$NGX/snippets/hostral-safe.conf"
+python3 - "$NGX/sites-enabled" "$SRC/server" "${SITE#*://}" <<'PY'
+import pathlib, re, sys
 folder = pathlib.Path(sys.argv[1])
 api, site = (folder / "synapvex").resolve(), (folder / "hostral-site").resolve()
 if api.exists():
@@ -92,7 +94,20 @@ if api.exists():
         print("    ok  uploads up to 60 MB")
 if site.exists():
     s = site.read_text()
-    block = "    location /vendor/ {\n        add_header Cache-Control $hostral_keep;\n    }\n\n"
+    # The rules for plain addresses such as /hosting live in the repository,
+    # between two marks, so the next release can change them again.
+    pages = (pathlib.Path(sys.argv[2]) / "nginx-pages.conf").read_text().replace("HOSTRAL_SITE", sys.argv[3]).rstrip("\n")
+    was = s
+    if "# pages: begin" in s:
+        s = re.sub(r"[ \t]*# pages: begin.*?# pages: end", lambda _: pages, s, count=1, flags=re.S)
+    else:
+        s = re.sub(r"([ \t]*#[^\n]*\n)*[ \t]*location / \{[^}]*\}", lambda _: pages, s, count=1)
+    if "hostral-safe.conf" not in s.split("# pages: end")[-1]:
+        s = re.sub(r"(    location /(?:vendor|brand)/ \{[^}]*?)(\n    \})", r"\1\n        include snippets/hostral-safe.conf;\2", s)
+    if s != was:
+        site.write_text(s)
+        print("    ok  every page has its own address")
+    block = "    location /vendor/ {\n        add_header Cache-Control $hostral_keep;\n        include snippets/hostral-safe.conf;\n    }\n\n"
     if "location /vendor/" not in s:
         for mark in ("    # The page changes when you redeploy", "    location /brand/"):
             if mark in s:
@@ -122,7 +137,7 @@ install -d -o hostral -g hostral -m 755 "$DATA/webmail"
 chown hostral:hostral "$DATA"/provision.db* 2>/dev/null || true
 cp -rf "$SRC/vendor/." "$WEB/vendor/"
 [ -d "$SRC/brand" ] && cp -rf "$SRC/brand" "$WEB/"
-install -m 644 "$TMP/index.html" "$WEB/index.html"
+install -m 644 "$TMP"/web/* "$WEB"/
 chown -R www-data:www-data "$WEB"
 systemctl restart hostral
 if answers; then fine "the service answers"
@@ -145,5 +160,12 @@ page="$(curl -fsS --max-time 15 "$SITE/" || true)"
 file="$(printf '%s' "$page" | grep -o 'vendor/dash.js?v=[a-z0-9]*' | head -1)"
 if [ -n "$file" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SITE/$file")" = 200 ]; then fine "the site serves $file"; else bad "the site does not serve the new dashboard"; fi
 curl -sI --max-time 15 "$SITE/" | grep -i '^content-security-policy' | grep -qi 'frame-src\|child-src\|default-src' && bad "the site forbids frames, so the picture of a customer's website stays empty" || fine "pictures of customers' websites may show"
+lost=""
+for n in hosting domains email storage servers support terms refunds privacy; do
+  page="$(curl -fsS --max-time 15 "$SITE/$n" 2>/dev/null || true)"
+  case "$page" in *"<link rel=\"canonical\" href=\"$SITE/$n\">"*) ;; *) lost="$lost /$n";; esac
+done
+[ -z "$lost" ] && fine "every page opens at its own address" || bad "these pages do not open:$lost"
+[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$SITE/no-such-page")" = 404 ] && fine "a wrong address says so" || bad "a wrong address does not say so"
 [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$API/health")" = 200 ] && fine "the service answers at $API" || bad "$API does not answer"
 printf '\nLive: %s\nTo go back: bash server/release.sh back\n' "$(git -C "$SRC" log --oneline -1 2>/dev/null || true)"

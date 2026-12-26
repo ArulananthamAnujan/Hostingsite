@@ -214,15 +214,16 @@ nginx -t && systemctl reload nginx
 if [ -n "$SITE" ]; then
   say "Publishing the website at $SITE"
   mkdir -p /var/www/hostral
-  # The site is one self-contained file plus its brand folder. Copy from the
+  # The site is a set of pages plus its vendor and brand folders. Copy from the
   # repo if it sits beside this script, else leave a placeholder so nginx has
   # something to serve and the certificate can still be issued.
   if [ -f "$SRC/../index.html" ]; then
     # The public copy has supplier names and wholesale costs taken out and
     # the order server's address put in. Never serve the working file as is.
-    python3 "$SRC/build_public.py" "$SRC/../index.html" /var/www/hostral/index.html "https://$HOST" \
+    python3 "$SRC/build_public.py" "$SRC/../index.html" /var/www/hostral/index.html "https://$HOST" "https://$SITE" \
       || die "could not build the public site"
     [ -d "$SRC/../brand" ] && cp -rf "$SRC/../brand" /var/www/hostral/
+    [ -d "$SRC/../vendor" ] && cp -rf "$SRC/../vendor" /var/www/hostral/
     say "Copied the site from the repository"
   elif [ ! -f /var/www/hostral/index.html ]; then
     printf '<!DOCTYPE html><title>Hostral</title><p>Upload index.html to /var/www/hostral/\n' \
@@ -237,6 +238,8 @@ map $arg_v $hostral_keep {
     default "public, max-age=2592000, immutable";
 }
 KEEPEOF
+  mkdir -p /etc/nginx/snippets
+  cp -f "$SRC/nginx-safe.conf" /etc/nginx/snippets/hostral-safe.conf
   cat > /etc/nginx/sites-available/hostral-site <<SITEEOF
 server {
     listen 80;
@@ -244,21 +247,20 @@ server {
     root /var/www/hostral;
     index index.html;
 
-    # One page, so everything that is not a real file falls back to it.
-    location / {
-        try_files \$uri \$uri/ /index.html;
-    }
+$(sed "s/HOSTRAL_SITE/$SITE/g" "$SRC/nginx-pages.conf")
 
     # Files asked for by version (dash.js?v=...) never change under that name;
     # the rest of this folder may, so browsers check back within the hour.
     location /vendor/ {
         add_header Cache-Control \$hostral_keep;
+        include snippets/hostral-safe.conf;
     }
 
     # The page changes when you redeploy; the brand files almost never do.
     location /brand/ {
         expires 30d;
         add_header Cache-Control "public, immutable";
+        include snippets/hostral-safe.conf;
     }
 
     gzip on;

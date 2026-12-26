@@ -6,11 +6,15 @@
 <!-- Filled in by server/install.sh when the site is deployed. Empty inside Claude. -->
 <meta name="hostral-api" content="">
 <title>Hostral | Australian web hosting</title>
+<meta name="description" content="">
+<script>/* the right page first, not the home page for a moment */
+if (location.pathname.length>1 || location.hash.indexOf("#/")===0 || /[?&](verify|reset)=/.test(location.search)) document.documentElement.className="wait";</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='16' y1='14' x2='48' y2='50' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%2312D9A0'/%3E%3Cstop offset='1' stop-color='%232F6BFF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%23070D1F'/%3E%3Cg fill='url(%23g)'%3E%3Crect x='15' y='14' width='8' height='36' rx='4'/%3E%3Crect x='41' y='14' width='8' height='36' rx='4'/%3E%3Crect x='15' y='38' width='34' height='8' rx='4'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preload" href="vendor/fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="vendor/fonts/bricolage-grotesque-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/fonts.css">
 <style>
+.wait body{opacity:0;animation:waited 0s 2.5s forwards}@keyframes waited{to{opacity:1}}
 :root{
   --navy:#070D1F; --navy-2:#0E1730; --navy-3:#162043;
   --blue:#2F6BFF; --blue-2:#5B8CFF; --blue-dk:#1E4FD8;
@@ -62,8 +66,8 @@ button{font:inherit;cursor:pointer}
 .logo .dot{width:30px;height:30px;border-radius:9px;background:linear-gradient(140deg,var(--blue),var(--mint));display:flex;align-items:center;justify-content:center;flex:none}
 .logo .dot svg{width:17px;height:17px}
 .nav{display:flex;gap:4px;margin-left:6px}
-.nav button{background:none;border:0;color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;transition:.15s}
-.nav button:hover{color:#fff;background:rgba(255,255,255,.08)}
+.nav a{color:rgba(255,255,255,.72);padding:8px 13px;border-radius:9px;font-size:14.5px;font-weight:500;transition:.15s}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
 .authbar{display:flex;align-items:center;gap:8px}
 .authbar .who{color:rgba(255,255,255,.6);font-size:13px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .authbar button{background:none;border:1px solid rgba(255,255,255,.22);color:#fff;padding:8px 14px;border-radius:9px;font-size:14px;font-weight:600;transition:.15s}
@@ -306,8 +310,8 @@ footer .fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:34px}
 footer h4{color:#fff;font-size:13.5px;margin-bottom:14px}
 footer ul{list-style:none;padding:0;margin:0}
 footer li{margin-bottom:9px}
-footer li button{background:none;border:0;padding:0;color:#95A5C4;font-size:14.5px}
-footer li button:hover{color:#fff}
+footer li a,footer li button{background:none;border:0;padding:0;color:#95A5C4;font-size:14.5px}
+footer li a:hover,footer li button:hover{color:#fff}
 footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12.8px;color:#6F80A0}
 .todo{border:1px dashed rgba(255,255,255,.26);padding:2px 9px;border-radius:999px;color:var(--amber)}
 .empty{padding:44px 20px;text-align:center;color:var(--muted)}
@@ -321,7 +325,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
   .kpis{grid-template-columns:repeat(2,1fr)}
   .nav{display:none}
   .nav.on{display:flex;position:absolute;top:68px;left:0;right:0;background:var(--navy-2);flex-direction:column;padding:10px;gap:2px;border-bottom:1px solid rgba(255,255,255,.1)}
-  .nav.on button{text-align:left;padding:12px 15px}
+  .nav.on a{text-align:left;padding:12px 15px}
   .burger{display:block}
   .hdr .wrap{position:relative}
   footer .fg{grid-template-columns:1fr 1fr}
@@ -390,7 +394,7 @@ body[data-page] #view-site > section.svc-on .shead{display:none}
 @media (max-width:520px){.svc-facts{grid-template-columns:1fr}}
 .svc-ask{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:18px;padding:30px 32px}
 .svc-ask h2{font-size:24px;margin-bottom:6px}.svc-ask p{margin:0;color:var(--muted);max-width:52ch}
-.public .nav button.on{color:#fff;font-weight:700}
+.public .nav a.on{color:#fff;font-weight:700}
 @media (max-width:900px){.svc-head{padding:44px 0 36px}.svc-how{grid-template-columns:1fr}.svc-sec{padding:44px 0}.svc-ask{padding:24px 20px}}
 /* live chat */
 .chatw{position:fixed;right:20px;bottom:20px;z-index:64}
@@ -588,7 +592,7 @@ body:not(.public) #sec-more{display:none}
 .btn{border-radius:999px}
 .hdr{background:rgba(247,245,242,.86);border-bottom:1px solid var(--line)}
 .hdr .logo{color:var(--text)}
-.nav button{color:var(--muted)}.nav button:hover{color:var(--text);background:rgba(20,23,31,.05)}.nav button.on{color:var(--text)}
+.nav a{color:var(--muted)}.nav a:hover{color:var(--text);background:rgba(20,23,31,.05)}.nav a.on{color:var(--text)}
 .authbar .who{color:var(--muted)}
 .authbar button{border-color:var(--line);color:var(--text);border-radius:999px;background:#fff}
 .authbar button:hover{background:#fff;border-color:#CFC9BD}
@@ -638,7 +642,7 @@ body:not(.public) #sec-more{display:none}
 .svc-fact:nth-child(even){background:#fff;transform:translateY(22px)}
 .svc-fact span:last-child{color:var(--muted)}
 .svc-get li{background:var(--bg)}
-.public .hdr .nav button.on{color:var(--text);background:rgba(20,23,31,.07);font-weight:600}
+.public .hdr .nav a.on{color:var(--text);background:rgba(20,23,31,.07);font-weight:600}
 .burger{background:#fff;border-color:var(--line);color:var(--text)}
 #sec-domains [class*="card"] h3,#sec-domains [class*="card"] h4,#sec-domains [class*="card"] b{color:var(--text)}
 @media (max-width:1000px){.float.f2{right:auto;left:0}}
@@ -656,8 +660,8 @@ body:not(.public) #sec-more{display:none}
 .hdr{background:rgba(11,13,18,.94);border-bottom:1px solid var(--hair)}
 body.public{background:var(--bg)}
 .hdr .logo{color:#fff}
-.nav button{color:rgba(255,255,255,.66)}.nav button:hover{color:#fff;background:rgba(255,255,255,.07)}
-.public .hdr .nav button.on{color:#fff;background:rgba(255,255,255,.1)}
+.nav a{color:rgba(255,255,255,.66)}.nav a:hover{color:#fff;background:rgba(255,255,255,.07)}
+.public .hdr .nav a.on{color:#fff;background:rgba(255,255,255,.1)}
 .authbar .who{color:rgba(255,255,255,.6)}
 .authbar button{background:transparent;border-color:var(--hair);color:#fff}.authbar button:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3)}
 .authbar button.solid{background:var(--paperw);color:var(--ink);border-color:var(--paperw)}.authbar button.solid:hover{background:#fff}
@@ -813,19 +817,19 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
 
 <header class="hdr">
   <div class="wrap">
-    <a class="logo" href="#" onclick="go('site','top');return false">
+    <a class="logo" href="/" data-go="top">
       <span class="dot"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="currentColor"><rect x="16" y="15" width="7" height="34" rx="3.5"/><rect x="41" y="15" width="7" height="34" rx="3.5"/><rect x="16" y="38" width="32" height="7" rx="3.5"/></g></svg></span>
       <span class="lb">Hostral</span>
     </a>
     <button class="burger" id="burger" aria-label="Menu" aria-controls="nav" aria-expanded="false" onclick="navToggle()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <nav class="nav" id="nav">
-      <button onclick="go('site','plans')">Hosting</button>
-      <button onclick="go('site','domains')">Domains</button>
-      <button onclick="go('site','email')">Email</button>
-      <button onclick="go('site','storage')">Storage</button>
-      <button onclick="go('site','vps')">Servers</button>
-      <button onclick="go('site','faq')">Support</button>
-      <button class="nav-up" onclick="navToggle(false);openAccount('up')">Create account</button>
+      <a href="/hosting" data-go="plans">Hosting</a>
+      <a href="/domains" data-go="domains">Domains</a>
+      <a href="/email" data-go="email">Email</a>
+      <a href="/storage" data-go="storage">Storage</a>
+      <a href="/servers" data-go="vps">Servers</a>
+      <a href="/support" data-go="faq">Support</a>
+      <a href="/#/signup" class="nav-up" data-go="signup">Create account</a>
     </nav>
     <div class="sp"></div>
     <div id="authbar" class="authbar" style="display:none"></div>
@@ -986,9 +990,9 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
     <div class="wrap">
       <div class="shead"><h2>More from Hostral</h2><p>Add these to your hosting, or buy them on their own.</p></div>
       <div class="more3">
-        <a href="#/email"><b>Business email</b><span>A mailbox at your own domain from $4 a month, with or without hosting.</span><i>See mailbox sizes</i></a>
-        <a href="#/storage"><b>Hostral Drive</b><span>Shared file storage for your team from $9 a month, with a login for each person.</span><i>See Drive plans</i></a>
-        <a href="#/servers"><b>Virtual servers</b><span>A server of your own for software that will not run on ordinary hosting.</span><i>See servers</i></a>
+        <a href="/email" data-go="email"><b>Business email</b><span>A mailbox at your own domain from $4 a month, with or without hosting.</span><i>See mailbox sizes</i></a>
+        <a href="/storage" data-go="storage"><b>Hostral Drive</b><span>Shared file storage for your team from $9 a month, with a login for each person.</span><i>See Drive plans</i></a>
+        <a href="/servers" data-go="vps"><b>Virtual servers</b><span>A server of your own for software that will not run on ordinary hosting.</span><i>See servers</i></a>
       </div>
     </div>
   </section>
@@ -1083,19 +1087,19 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
         <p style="margin:12px 0 0"><a href="mailto:support@hostral.com.au" style="color:#fff;font-weight:600">support@hostral.com.au</a></p>
       </div>
       <div><h4>Products</h4><ul>
-        <li><button onclick="go('site','plans')">Managed hosting</button></li>
-        <li><button onclick="go('site','domains')">Domain names</button></li>
-        <li><button onclick="toSsl()">SSL certificates</button></li>
-        <li><button onclick="go('site','email')">Business email</button></li>
-        <li><button onclick="go('site','storage')">Hostral Drive</button></li>
-        <li><button onclick="go('site','vps')">Virtual servers</button></li></ul></div>
+        <li><a href="/hosting" data-go="plans">Managed hosting</a></li>
+        <li><a href="/domains" data-go="domains">Domain names</a></li>
+        <li><a href="/domains#ssl" data-go="ssl">SSL certificates</a></li>
+        <li><a href="/email" data-go="email">Business email</a></li>
+        <li><a href="/storage" data-go="storage">Hostral Drive</a></li>
+        <li><a href="/servers" data-go="vps">Virtual servers</a></li></ul></div>
       <div><h4>Customers</h4><ul>
-        <li><button onclick="PUBLIC?openAccount():go('client')">My account</button></li>
-        <li><button onclick="window.open('https://webmail.hostral.com.au','_blank','noopener')">Read your email</button></li>
-        <li><button onclick="window.open('https://drive.hostral.com.au','_blank','noopener')">Open Drive</button></li>
-        <li><button onclick="go('site','faq')">Support</button></li>
+        <li><a href="/#/account" data-go="account">My account</a></li>
+        <li><a href="https://webmail.hostral.com.au" target="_blank" rel="noopener">Read your email</a></li>
+        <li><a href="https://drive.hostral.com.au" target="_blank" rel="noopener">Open Drive</a></li>
+        <li><a href="/support" data-go="faq">Support</a></li>
         <li><button onclick="openDrawer('contact')">Contact us</button></li></ul></div>
-      <div><h4>Legal</h4><ul><li><button onclick="location.hash='#/terms'">Terms of service</button></li><li><button onclick="location.hash='#/refunds'">Refund policy</button></li><li><button onclick="location.hash='#/privacy'">Privacy policy</button></li></ul></div>
+      <div><h4>Legal</h4><ul><li><a href="/terms" data-go="terms">Terms of service</a></li><li><a href="/refunds" data-go="refunds">Refund policy</a></li><li><a href="/privacy" data-go="privacy">Privacy policy</a></li></ul></div>
     </div>
     <div class="fb">
       <span><span class="abn-wait">ABN <span class="todo">add before launch</span> · </span>Prices include GST</span>
@@ -1385,14 +1389,20 @@ function goLocal(m){ MODE="local"; clearTimeout(bootTimer); loadLocal(); if (m) 
 var view="site";
 function navToggle(on){ var n=$("nav"); on=n.classList.toggle("on",on); $("burger").setAttribute("aria-expanded",String(on)); }
 document.addEventListener("click",function(e){ if ($("nav").classList.contains("on") && !e.target.closest(".hdr")) navToggle(false); });
+/* Pages for visitors have plain addresses (/hosting). The account and the
+   checkout live behind a hash on the home address (/#/account). */
+function visit(to){ if (location.pathname+location.hash!==to) history.pushState(null,"",to); route(); if (to==="/") window.scrollTo(0,0); }
+document.addEventListener("click",function(e){
+  var a=e.target.closest && e.target.closest("a[data-go]"); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault(); navToggle(false); var k=a.getAttribute("data-go");
+  if (k==="signup") openAccount("up"); else if (k==="account"){ if (PUBLIC) openAccount(); else go("client"); }
+  else if (k==="ssl") toSsl(); else if (typeof LEGAL!=="undefined" && LEGAL[k]) visit("/"+k); else go("site",k);
+});
 function go(v,a){
   if (PUBLIC && BACKEND && v==="site"){
     /* On the live site each service is a page of its own. */
     navToggle(false);
-    var pg=PAGEOF[a];
-    if (pg){ if (location.hash==="#/"+pg) route(); else location.hash="#/"+pg; return; }
-    if (location.hash){ history.pushState(null,"",location.pathname); }
-    route(); window.scrollTo(0,0); return;
+    visit(PAGEOF[a]?"/"+PAGEOF[a]:"/"); return;
   }
   view=v;
   $("view-site").classList.toggle("hide", v!=="site");
@@ -1461,7 +1471,7 @@ function orderCatalogue(id){
     itemId:p.id, cycle: annual ? "annual" : "monthly", wholesale:num(p.cost)}]});
 }
 function tldRow(){ if ($("tldrow").children.length) return; $("tldrow").innerHTML = TLDS.map(function(t){ return "<span><b>"+t.tld+"</b> "+money(t.price)+"</span>"; }).join(""); }
-function toSsl(){ if (location.hash!=="#/domains") location.hash="#/domains"; setTimeout(function(){ $("ssl").scrollIntoView({behavior:"smooth",block:"center"}); },260); }
+function toSsl(){ go("site","domains"); setTimeout(function(){ $("ssl").scrollIntoView({behavior:"smooth",block:"start"}); },80); }
 function quotes(){ if ($("quotes").children.length) return;
   $("quotes").innerHTML = QUOTES.map(function(q){
     return "<div class=\"quote\"><div class=\"stars\">★★★★★</div><p>“"+esc(q[0])+"”</p><div class=\"who\"><div class=\"av\">"+esc(q[1].slice(0,1))+"</div><div><div style=\"font-weight:600;font-size:14px\">"+esc(q[1])+"</div><div class=\"xs muted\">"+esc(q[2])+"</div></div></div></div>";
@@ -1597,7 +1607,7 @@ function searchDomain(inId,outId){ inId=inId||"dq"; outId=outId||"dres";
 var cart=null;
 function openDrawer(kind,payload){
   cart={kind:kind,payload:payload||{}};
-  if (kind==="order" && PUBLIC && BACKEND){ try{ sessionStorage.setItem("hostral_cart",JSON.stringify(cart.payload)); }catch(e){} if (location.hash==="#/checkout") route(); else location.hash="#/checkout"; return; }
+  if (kind==="order" && PUBLIC && BACKEND){ try{ sessionStorage.setItem("hostral_cart",JSON.stringify(cart.payload)); }catch(e){} visit("/#/checkout"); return; }
   $("drw").classList.toggle("mid",kind==="contact"); $("drw").classList.add("on"); $("scrim").classList.add("on"); $("drw").setAttribute("aria-hidden","false");
   drawer();
   if (kind==="order" && typeof ACCT!=="undefined" && ACCT.token && ACCT.email && $("o_email") && !$("o_email").value) $("o_email").value=ACCT.email;
@@ -1806,17 +1816,19 @@ function authBar(){
 }
 function abShut(){ var m=$("ab_m"); if (m){ m.hidden=true; $("ab_b").setAttribute("aria-expanded","false"); } }
 function abToggle(e){ e.stopPropagation(); var m=$("ab_m"); m.hidden=!m.hidden; $("ab_b").setAttribute("aria-expanded",String(!m.hidden)); }
-function abGo(p){ abShut(); var h="#/account"+p; if (location.hash===h) route(); else location.hash=h; }
+function abGo(p){ abShut(); visit("/#/account"+p); }
 document.addEventListener("click",function(e){ var m=$("ab_m"); if (m && !m.hidden && !e.target.closest(".ab")) abShut(); });
 document.addEventListener("keydown",function(e){ if (e.key==="Escape") abShut(); });
-function openAccount(mode){ var h = ACCT.token ? "#/account" : (mode==="up" ? "#/signup" : "#/signin"); if (location.hash===h) route(); else location.hash=h; }
+function openAccount(mode){ visit(ACCT.token ? "/#/account" : mode==="up" ? "/#/signup" : "/#/signin"); }
 function acctApi(path,method,bodyObj){
   var h={"Content-Type":"application/json"}; if (ACCT.token) h.Authorization="Bearer "+ACCT.token;
   return fetch(BACKEND+path,{method:method||"GET",headers:h,body:bodyObj?JSON.stringify(bodyObj):undefined})
     .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,status:r.status,j:j}; }); });
 }
-function appShow(html){ var a=$("app"); a.innerHTML=html; a.hidden=false; document.body.classList.add("inapp"); a.scrollTop=0; }
-function appHide(){ var a=$("app"); if (!a) return; a.hidden=true; a.innerHTML=""; document.body.classList.remove("inapp"); }
+/* the page underneath is out of reach of the keyboard and of screen readers while one of these is open */
+function under(off){ [].forEach.call(document.querySelectorAll("body > header, body > main, body > footer"),function(e){ e.inert=off; }); }
+function appShow(html){ var a=$("app"); a.innerHTML=html; a.hidden=false; document.body.classList.add("inapp"); a.scrollTop=0; under(true); }
+function appHide(){ var a=$("app"); if (!a) return; a.hidden=true; a.innerHTML=""; document.body.classList.remove("inapp"); under(false); }
 function leaveApp(section){ APP.back=""; history.replaceState(null,"",location.pathname); appHide(); go("site",section||"top"); }
 function msg(id,t,bad){ var e=$(id||"amsg"); if (e) e.innerHTML = t ? "<p class=\"note "+(bad?"bad":"good")+"\">"+esc(t)+"</p>" : ""; }
 function acctMsg(t,bad){ msg("amsg",t,bad); }
@@ -1825,11 +1837,20 @@ function acctBusy(on,label){ busy("abtn",on,label); }
 function pwField(id,label,auto){ return "<div class=\"f\"><label for=\""+id+"\">"+label+"</label><input id=\""+id+"\" type=\"password\" autocomplete=\""+auto+"\"></div>"; }
 function onEnter(ids,fn){ ids.forEach(function(id){ var e=$(id); if (e) e.addEventListener("keydown",function(ev){ if (ev.key==="Enter") fn(); }); }); }
 
-function route(){
-  var h=location.hash||"";
-  if (h.indexOf("#/")!==0){ bdClose(); if ($("app") && !$("app").hidden) appHide(); homePage(); document.title="Hostral | Australian web hosting"; Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.remove("on"); }); return; }
+function pageKey(){ var p=location.pathname.replace(/^\/+|\/+$/g,"").replace(/\.html$/,""); return SVC[p]||LEGAL[p]?p:""; }
+function routed(){ document.documentElement.classList.remove("wait"); }
+/* a change of address is announced twice by the browser; it is acted on once */
+function moved(){ if (moved.u===location.href && Date.now()-moved.t<300) return; route(); moved.t=Date.now(); }
+function route(){ try{ routeNow(); } finally { routed(); } }
+function routeNow(){
+  var h=location.hash||"", app=h.indexOf("#/")===0, p=app?h.slice(2).split("/"):[pageKey()];
+  if (app && PUBLIC){
+    if (SVC[p[0]]||LEGAL[p[0]]){ history.replaceState(null,"","/"+p[0]); app=false; }                 /* the addresses pages had before */
+    else if (location.pathname!=="/") history.replaceState(null,"","/"+location.search+h);
+  }
+  moved.u=location.href; moved.t=Date.now();
+  if (!app && !p[0]){ bdClose(); if ($("app") && !$("app").hidden) appHide(); homePage(); document.title=HEADS[""][0]; [].forEach.call(document.querySelectorAll("#nav a"),function(b){ b.classList.remove("on"); }); return; }
   if (!BACKEND) return;
-  var p=h.slice(2).split("/");
   if (p[0]!=="account" || p[1]!=="builder") bdClose();
   if (p[0]==="account" && p[1]==="builder"){ if (!ACCT.token){ location.replace("#/signin"); return; } builderPage(p[2],p[3]); }
   else if (p[0]==="account"){ if (!ACCT.token){ location.replace("#/signin"); return; } dashOpen(p.slice(1)); }
@@ -1848,7 +1869,7 @@ function accountStart(){
   chatMount();
   fetch(BACKEND+"/config").then(function(r){ return r.json(); }).then(function(c){ CFG.servers=!!c.servers; }).catch(function(){});
   $("app").addEventListener("click",appClick);
-  window.addEventListener("hashchange",route); window.addEventListener("popstate",route);
+  window.addEventListener("hashchange",moved); window.addEventListener("popstate",moved);
   var q=new URLSearchParams(location.search), v=q.get("verify"), r=q.get("reset");
   if (v){ history.replaceState(null,"",location.pathname+"#/link");
     authPage("Confirming your email","","<p class=\"sm muted\">One moment\u2026</p>","");
@@ -1858,10 +1879,12 @@ function accountStart(){
     }).catch(function(){ history.replaceState(null,"",location.pathname+"#/signin"); acctIn(); acctMsg("Could not reach us. Try the link again.",true); });
   } else if (r){ history.replaceState(null,"",location.pathname+"#/link"); acctReset(r); }
   else route();
+  routed();
 }
 
 /* ------------------------------------------------------------ sign-in pages */
 function authPage(title,sub,body,foot){
+  document.title=title+" | Hostral";
   appShow("<div class=\"au\"><aside class=\"au-side\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a>"
     + "<div class=\"au-pitch\"><h2>One sign-in for everything you run with us.</h2><ul>"
     + "<li>Your website: files, email, domains, backups and visitors</li><li>Your Drive team: add your people, remove the ones who leave</li><li>Invoices, card details and plan changes</li></ul></div>"
@@ -2064,16 +2087,21 @@ function servicePage(k){
     + "<section class=\"svc-sec\"><div class=\"wrap\"><div class=\"cta\"><h2>"+(k==="support"?"Already a customer?":"Not sure which to pick?")+"</h2><p>"+(k==="support"?"Sign in to see your services, change a plan, edit DNS records or send us a message with your details attached.":"Tell us what you run today and we will suggest the right fit. A person replies by email, or you can use the chat for an answer straight away.")+"</p>"+(k==="support"?"<button class=\"btn btn-m\" onclick=\"openAccount()\">Go to my account</button>":"<button class=\"btn btn-m\" onclick=\"openDrawer('contact')\">Ask us a question</button>")+"</div></div></section>";
   if (k==="domains") more.innerHTML="<section class=\"svc-sec\"><div class=\"wrap\"><div class=\"svc-ask\"><div><h2>Already own a domain?</h2><p>Move it to Hostral and manage it alongside everything else. A year is added to its registration, and your website and email keep working during the move.</p></div><div class=\"trbox\"><input id=\"tr_name\" type=\"text\" placeholder=\"yourbusiness.com.au\" aria-label=\"Domain to transfer\" onkeydown=\"if(event.key==='Enter')orderTransfer()\"><button class=\"btn btn-p\" onclick=\"orderTransfer()\">Transfer it</button><div id=\"tr_n\" role=\"status\"></div></div></div></div></section>"+more.innerHTML;
   sec.parentNode.insertBefore(more,sec.nextSibling);
-  Array.prototype.forEach.call(document.querySelectorAll("#nav button"),function(b){ b.classList.toggle("on",(b.getAttribute("onclick")||"").indexOf("'"+S.sec+"'")>0); });
-  document.title=S.t+" | Hostral"; window.scrollTo(0,0);
+  [].forEach.call(document.querySelectorAll("#nav a"),function(b){ b.classList.toggle("on",b.getAttribute("data-go")===S.sec); });
+  document.title=HEADS[k][0]; window.scrollTo(0,0);
+  if (location.hash==="#ssl") setTimeout(function(){ $("ssl").scrollIntoView(); },60);
 }
+
+/* What each page is called. The build reads this list too, and writes the same
+   titles and descriptions into each page's own file for search engines. */
+var HEADS={"": ["Hostral | Australian web hosting, domains and email", "Web hosting, .au domains, business email and team file storage for Australian small business. Ready within minutes, with a person to ask day or night."], "hosting": ["Web hosting in Sydney from $14.95 a month | Hostral", "Australian web hosting with free SSL, weekly backups, a website builder, WordPress in one click and unlimited mailboxes. Ready within minutes of paying."], "domains": ["Register a .com.au, .au or .com domain name | Hostral", "Search and register .com.au, .au, .net.au, .org.au, .com and .net names from $24.95 a year, in your own name. Or move a domain you already have."], "email": ["Business email at your own domain from $4 a month | Hostral", "A mailbox at your own domain with spam and virus filtering, kept on Australian servers. Use it in Outlook, Apple Mail, on your phone or in any browser."], "storage": ["Hostral Drive: shared file storage for your team | Hostral", "One shared place for your business files from $9 a month. Pay for the space, not the people, and give everyone in your team their own login."], "servers": ["Virtual servers in Sydney from $119 a month | Hostral", "A server of your own in Sydney. Run it yourself with root access, or have our team run it with a control panel, backups, a firewall and monitoring."], "support": ["Support, day and night | Hostral", "Chat with a person at any hour, send a message from your account, or read the answers to the questions people ask us most."], "terms": ["Terms of service | Hostral", "The terms that apply to everything you buy from Hostral."], "refunds": ["Refund policy | Hostral", "What is refunded in the first 30 days, what is not, and how to ask."], "privacy": ["Privacy policy | Hostral", "What personal information Hostral collects, why, and who it is shared with."]};
 
 /* ------------------------------------------------------------ legal pages */
 var LEGAL={terms:["Terms of service","<p><b>Who we are.</b> Hostral provides web hosting, domain names, mailboxes, SSL certificates, virtual servers and Hostral Drive file storage to Australian businesses. These terms apply to everything you buy from us at hostral.com.au.</p><p><b>Your account.</b> You need an account to manage your services. Keep your password private. You are responsible for what is done through your account and through any logins you give your staff.</p><p><b>What we provide.</b> The services described on the plan you order. Some services are supplied to us by other companies and we provide them to you under the Hostral name.</p><p><b>Prices and billing.</b> Prices are in Australian dollars and include GST. Monthly services are charged every month and yearly services every year, in advance, to the card you pay with. Payments are handled by Stripe. Your services renew automatically until you cancel.</p><p><b>Price changes.</b> If a price is going to change, we will email you at least 30 days before your next renewal. You can cancel before the new price applies.</p><p><b>Cancelling.</b> You can cancel at any time from your account. A cancelled service runs until the end of the period you have paid for and is not renewed.</p><p><b>If a payment fails.</b> We will email you and the card is tried again. If the account stays unpaid, the affected services are suspended. Suspension switches a service off; it does not delete it. A suspended service is switched back on when the account is paid.</p><p><b>After a service ends.</b> We keep your data for 30 days after a service is cancelled or ends, so you can ask for a copy. After that it may be permanently deleted.</p><p><b>Domain names.</b> A domain is registered in your name for the period you pay for. Registration is subject to the rules of the registry, including auDA's rules for .au names, which require a valid Australian connection such as an ABN. If the details you give are wrong, the registry may refuse or cancel the registration. If you do not renew a domain, it expires and may be registered by someone else.</p><p><b>Your content and your backups.</b> Your websites, emails and files remain yours. We make a copy of each website and its databases every week and keep the two latest. They are there to help you undo a mistake, and they are kept in the storage of the same hosting plan. You are responsible for keeping your own copies of anything you cannot afford to lose.</p><p><b>Acceptable use.</b> You must not use our services to break the law, send spam, distribute malware, attack or probe other systems, infringe someone else's rights, or use resources in a way that harms other customers. We may suspend a service that is doing any of these, and where we reasonably can we will tell you first.</p><p><b>Availability.</b> We work to keep services running and to fix problems quickly. Services may be interrupted for maintenance or by faults outside our control.</p><p><b>Your rights under Australian Consumer Law.</b> Our services come with guarantees that cannot be excluded under the Australian Consumer Law. Nothing in these terms removes or limits those rights.</p><p><b>Our liability.</b> To the extent the law allows, we are not liable for indirect or consequential loss, such as lost profit or lost data. Where the law allows our liability to be limited, it is limited to supplying the service again or paying the cost of having it supplied again.</p><p><b>Changes to these terms.</b> If we change these terms in a way that affects you, we will email you at least 30 days before the change applies.</p><p><b>Governing law.</b> These terms are governed by the law of Victoria, Australia.</p><p><b>Contact.</b> Use support@hostral.com.au, or Support in your account.</p>"],refunds:["Refund policy","<p><b>30-day money-back.</b> If you are not happy with a new hosting plan, mailbox or Hostral Drive plan, tell us within 30 days of first buying it and we will refund what you paid for that service.</p><p><b>What the 30-day refund does not cover.</b></p><ul><li>Domain names, once registered. The registry does not refund us, so we cannot refund you.</li><li>SSL certificates, once issued.</li><li>Renewals. The 30 days applies to your first purchase of a service, not to later renewals.</li><li>Services suspended or ended for breaking the acceptable use rules.</li></ul><p><b>How to ask.</b> Send a message from Support in your account, or use support@hostral.com.au, with your order number. Refunds go back to the card you paid with, usually within 5 to 10 business days.</p><p><b>Cancelling without a refund.</b> You can cancel at any time. The service runs to the end of the period you have paid for and is not charged again.</p><p><b>Your rights under Australian Consumer Law.</b> This policy is in addition to your rights under the Australian Consumer Law. If a service has a major failure, you are entitled to cancel it and to a refund for the unused part. If the failure is not major, you are entitled to have it fixed within a reasonable time.</p>"],privacy:["Privacy policy","<p><b>What this covers.</b> This policy explains what personal information Hostral collects and what we do with it.</p><p><b>What we collect.</b></p><ul><li>Your name, business name, email address, phone number and address, when you order or contact us.</li><li>Your ABN and registrant details, when you register a domain.</li><li>Your account sign-in details. Your password is stored only as a scrambled hash that we cannot read.</li><li>Records of your orders, services and messages to us.</li><li>The email addresses of people you add to your Hostral Drive team.</li></ul><p>We do not see or store your card number. Card details are entered on Stripe's payment page and held by Stripe.</p><p><b>Why we collect it.</b> To set up and run your services, take payment, send receipts and service emails, register domains, answer your questions and meet our legal obligations.</p><p><b>Who we share it with.</b> Only the companies needed to deliver your services:</p><ul><li>Our hosting, email and domain supplier, to run your hosting and mailboxes and register domains (Australia).</li><li>Domain registries, including auDA. Some registrant details appear in the public WHOIS record.</li><li>Stripe, to take payments (United States and other countries).</li><li>Our file storage provider, which stores Hostral Drive files (United States).</li><li>Our server provider, which runs our account system, Hostral Mail and the Hostral Drive website (India).</li></ul><p>We do not sell your information and we do not share it for advertising.</p><p><b>The files and emails you store.</b> The content of your websites, mailboxes and Drive belongs to you. We do not look at it except where needed to fix a problem you have asked us to fix, or where the law requires it.</p><p><b>Security.</b> Connections to our site are encrypted. Access to customer systems is limited to the people who need it. If a data breach is likely to cause you serious harm, we will tell you and the Office of the Australian Information Commissioner.</p><p><b>How long we keep it.</b> Account and billing records are kept for as long as you are a customer and for the period tax law requires afterwards. Service data is kept for 30 days after a service ends.</p><p><b>Emails from us.</b> We send emails about your services, such as receipts and renewal notices. We will only send marketing emails if you have agreed, and every one will have an unsubscribe link.</p><p><b>Seeing or correcting your information.</b> You can see and change your details in your account, or ask us for a copy of what we hold about you.</p><p><b>Complaints.</b> Tell us first through support@hostral.com.au and we will respond within 30 days. If you are not satisfied, you can complain to the Office of the Australian Information Commissioner at oaic.gov.au.</p><p><b>Changes.</b> We will update this page when our practices change and email you about significant changes.</p>"]};
 function legalPage(k){
-  var L=LEGAL[k];
+  var L=LEGAL[k]; document.title=HEADS[k][0];
   appShow("<div class=\"ck\"><header class=\"ck-top\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><button class=\"link lg-back\" data-act=\"home\">Back to hostral.com.au</button></header>"
-    + "<article class=\"lg\"><nav class=\"lg-nav\">"+Object.keys(LEGAL).map(function(x){ return "<a href=\"#/"+x+"\""+(x===k?" class=\"on\"":"")+">"+LEGAL[x][0]+"</a>"; }).join("")+"</nav>"
+    + "<article class=\"lg\"><nav class=\"lg-nav\">"+Object.keys(LEGAL).map(function(x){ return "<a href=\"/"+x+"\" data-go=\""+x+"\""+(x===k?" class=\"on\"":"")+">"+LEGAL[x][0]+"</a>"; }).join("")+"</nav>"
     + "<h1>"+L[0]+"</h1><p class=\"muted\">Last updated 26 December 2026</p>"+L[1]+"</article></div>");
 }
 
@@ -2095,6 +2123,7 @@ function refundNote(lines){
 function shopOf(l){ return !l||l.type==="hosting"?"plans":l.type==="domain"||l.type==="transfer"||/^ssl-/.test(l.itemId||"")?"domains":/^mail-/.test(l.itemId||"")?"email":/^vps-/.test(l.itemId||"")?"vps":"storage"; }
 function step(n,title,body){ return "<section class=\"pn ck-step\"><h3><span class=\"ck-n\">"+n+"</span>"+title+"</h3>"+body+"</section>"; }
 function checkoutPage(){
+  document.title="Checkout | Hostral";
   var lines=cart.payload.lines||[], t=0; lines.forEach(function(l){ t+=num(l.amount); });
   var needsAbn=lines.some(function(l){ return l.type==="domain" && l.au; });
   var hasHost=lines.some(function(l){ return l.type==="hosting"; }), hasMail=lines.some(function(l){ return l.type==="item" && /^mail-/.test(l.itemId||""); });
@@ -2139,7 +2168,7 @@ function checkoutPage(){
     + "<p class=\"xs muted ck-gst\">Prices include GST. Cancel any time from your account.</p></div>"
     + "<div class=\"ck-pay\"><div id=\"oerr\" role=\"alert\"></div><button class=\"btn btn-p full\" id=\"pb\" data-act=\"pay\">Continue to payment</button>"
     + "<ul class=\"ck-trust\"><li>You pay on Stripe's secure page. Your card never touches this site.</li><li>Nothing is charged until you confirm there.</li><li>"+refundNote(lines)+"</li></ul>"
-    + "<p class=\"xs muted\" style=\"margin:0 0 12px\">By continuing you agree to our <a href=\"#/terms\" target=\"_blank\">terms</a>, <a href=\"#/refunds\" target=\"_blank\">refund policy</a> and <a href=\"#/privacy\" target=\"_blank\">privacy policy</a>.</p>"
+    + "<p class=\"xs muted\" style=\"margin:0 0 12px\">By continuing you agree to our <a href=\"/terms\" target=\"_blank\">terms</a>, <a href=\"/refunds\" target=\"_blank\">refund policy</a> and <a href=\"/privacy\" target=\"_blank\">privacy policy</a>.</p>"
     + "<button class=\"link\" data-act=\"shop\" data-s=\""+shopOf(lines[0])+"\">Change what is in this order</button></div></aside>";
   appShow("<div class=\"ck\"><header class=\"ck-top\"><a class=\"logo\" href=\"#\" data-act=\"home\">"+LOGO+"</a><span class=\"ck-safe\">Secure checkout</span></header>"
     + "<div class=\"ck-body\"><div class=\"ck-left\"><h1>Checkout</h1>"+left+"</div>"+sumry+"</div></div>");
