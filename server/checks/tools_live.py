@@ -3,7 +3,7 @@
   tools_live.py <order> <line> look            only reads
   tools_live.py <order> <line> change <what>   makes something small, checks it, takes it away again
 
-<what>: db  ftp  redirect  forward  sub  php  files  backup  restore  bin  wordpress  https  weekly  tidy
+<what>: db  ftp  redirect  forward  sub  php  files  backup  restore  bin  upload  wordpress  https  weekly  tidy
 Nothing the owner made is touched: every name made here starts with "hstest".
 """
 import json
@@ -162,6 +162,21 @@ elif what == "tidy":
     T.php_save(*at, {"standard": True}, syn)
     print("   add-ons on:", sum(1 for x in T._php_known(T._php_raw(*at, syn, True), "8.3").values() if x == "enabled"))
     print("   website folder:", [f["name"] for f in hostpanel.files_list(*at, "public_html", syn)["files"]])
+elif what == "upload":
+    # Sizes a customer would send: a photo, a plugin, and one near the limit.
+    import hashlib
+    for mb in (3, 20, 55):
+        data = os.urandom(1024) * (1024 * mb)
+        name = f"hstest-{mb}mb.dat"
+        if show(f"upload {mb} MB", lambda: hostpanel.file_upload(*at, "public_html/test-copy", name, data, syn)):
+            began = time.time()
+            try:
+                back = hostpanel.file_download(*at, "public_html/test-copy/" + name, syn)[1]
+                print(f"   downloaded in {time.time() - began:.1f}s, the same: {hashlib.sha256(back).digest() == hashlib.sha256(data).digest()}")
+            except manage.ManageError as exc:
+                print("   download refused:", exc)
+            hostpanel.file_bin(*at, "public_html/test-copy/" + name, syn)
+    print("   left:", [f["name"] for f in hostpanel.files_list(*at, "public_html/test-copy", syn)["files"] if f["name"].startswith("hstest")])
 elif what == "bin":
     # Put something in the bin and take it out again. Then ask the hosting to
     # clear only things binned more than a year ago, which is nothing: it shows
