@@ -13,6 +13,7 @@ import socket
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -46,8 +47,11 @@ class Person:
         if ajax:
             req.add_header("X-Requested-With", "XMLHttpRequest")
             req.add_header("X-Roundcube-Request", self.token)
-        with self.open(req, timeout=60) as r:
-            text = r.read().decode("utf-8", "replace")
+        try:
+            with self.open(req, timeout=60) as r:
+                text = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:              # a refused sign-in answers with 401 and the form again
+            text = exc.read().decode("utf-8", "replace")
         found = re.search(r'"request_token":"([^"]+)"', text)
         self.token = found[1] if found else self.token
         return text
@@ -82,13 +86,12 @@ try:
     p = Person()
     named, inside, page = p.sign_in(who, secret)
     say("Hostral Mail opens it", named and inside, "" if inside else re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page))[-200:])
-    boxes = re.findall(r'"(INBOX[^"]*)":\{"name":"([^"]*)"', page) or re.findall(r'"mailboxes":\{(.{0,300})', page)
-    print("      folders:", boxes[:9])
+    print("      folders:", re.findall(r'"(INBOX[^"]*)":\{"id":"[^"]*","name":"([^"]*)"[^}]*?"class":"([^"]*)"', page))
     began = time.time()
     p.get("?_task=mail&_action=list&_refresh=1&_remote=1&_mbox=INBOX", ajax=True)
     say("the list refreshes", True)
     page = p.get("?_task=mail&_action=compose&_to=" + urllib.parse.quote(who))
-    ident, sender = re.search(r'name="_id" value="([^"]+)"', page), re.search(r'<option value="(\d+)"', page)
+    ident, sender = re.search(r'name="_id" value="([^"]+)"', page), re.search(r'name="_from".*?<option value="(\d+)"', page, re.S)
     say("a new message opens", bool(ident and sender))
     page = p.get("?_task=mail&_unlock=0&_framed=1&_lang=en", {"_token": p.token, "_task": "mail", "_action": "send", "_id": ident[1], "_attachments": "", "_from": sender[1], "_to": who, "_cc": "", "_bcc": "",
                  "_replyto": "", "_followupto": "", "_subject": "hstest one", "_is_html": "0", "_message": "A line sent by the check.", "_store_target": "", "_draft_saveid": "", "_draft": "", "_framed": "1", "editorSelector": "plain"})
