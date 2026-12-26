@@ -126,6 +126,8 @@ ENVEOF
 fi
 
 say "Writing the service"
+QUIET=""      # newer versions try to write a control file where the service may not, and log an error each time they start
+"$APP/venv/bin/gunicorn" --help 2>/dev/null | grep -q -- "--no-control-socket" && QUIET="--no-control-socket "
 cat > /etc/systemd/system/hostral.service <<UNITEOF
 [Unit]
 Description=Hostral provisioning
@@ -135,7 +137,7 @@ After=network-online.target
 User=$USER
 EnvironmentFile=$ENVFILE
 WorkingDirectory=$APP
-ExecStart=$APP/venv/bin/gunicorn -w 1 --threads 24 --timeout 120 -b 127.0.0.1:8080 --access-logfile - app:app
+ExecStart=$APP/venv/bin/gunicorn -w 1 --threads 24 --timeout 120 -b 127.0.0.1:8080 $QUIET--access-logfile - app:app
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

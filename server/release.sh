@@ -113,6 +113,9 @@ say "Putting the new version in"
 if grep -q -- "-w 2 --timeout 120" "$UNIT"; then
   sed -i 's/-w 2 --timeout 120/-w 1 --threads 24 --timeout 120/' "$UNIT"; systemctl daemon-reload; fine "one worker, 24 at a time"
 fi
+if ! grep -q -- "--no-control-socket" "$UNIT" && "$APP/venv/bin/gunicorn" --help 2>/dev/null | grep -q -- "--no-control-socket"; then
+  sed -i 's/ --access-logfile - app:app/ --no-control-socket --access-logfile - app:app/' "$UNIT"; systemctl daemon-reload; fine "no more false error at each start"
+fi
 cp -f "$SRC/server"/*.py "$APP"/
 chown hostral:hostral "$APP"/*.py
 install -d -o hostral -g hostral -m 755 "$DATA/webmail"
