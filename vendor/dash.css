@@ -190,7 +190,7 @@
 .prog.wait i{background:#E09A1A}.prog.bad i{background:var(--bad)}
 
 /* -------------------------------------------------------- website cards */
-.wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px}
+.wg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:18px}
 .wc{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .wc .bw{border:0;border-radius:0;box-shadow:none;border-bottom:1px solid var(--line)}
 .wc .bw-bar{display:none}

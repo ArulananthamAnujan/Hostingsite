@@ -193,7 +193,7 @@ section{padding:84px 0}
 .drow .dn{font-size:16.5px;font-weight:600;flex:1;min-width:170px;overflow-wrap:anywhere}
 .drow .dp{min-width:124px;text-align:right;font-size:14px;color:var(--muted);line-height:1.35}.drow .dp b{font-size:16px;font-weight:600;color:var(--text)}.drow .dp small{display:block;font-size:12.5px}
 /* ---------- storage ---------- */
-.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.sgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .scard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;transition:.18s}
 .scard:hover{transform:translateY(-3px);box-shadow:var(--sh-lg)}
 .scard h3{margin:0 0 8px;font-size:20px}
@@ -333,7 +333,7 @@ footer .fb{margin-top:40px;padding-top:22px;border-top:1px solid rgba(255,255,25
 @media (max-width:680px){
   section{padding:58px 0}
   .hero{padding:62px 0 78px}
-  .pgrid,.fgrid,.qgrid,.sgrid,.kpis,.stripe .row{grid-template-columns:1fr}
+  .pgrid,.fgrid,.qgrid,.sgrid,.sgrid.two,.kpis,.stripe .row{grid-template-columns:1fr}
   .stripe .row{gap:20px}
   .f2{grid-template-columns:1fr;gap:0}
   .hdr .wrap{gap:10px}
@@ -1039,7 +1039,7 @@ button.lk{background:none;border:0;padding:0;color:var(--blue);font:inherit;font
         <h2>When a site outgrows ordinary hosting</h2>
         <p>A server of your own in Sydney. Run it yourself, or have our team run it.</p>
       </div>
-      <div class="sgrid" id="vpsgrid" style="grid-template-columns:repeat(2,1fr)"></div>
+      <div class="sgrid two" id="vpsgrid"></div>
     </div>
   </section>
 
@@ -1166,8 +1166,8 @@ var SSL = [
 
 /* Virtual servers, for customers who have outgrown shared hosting */
 var VPS = [
-  {id:"vps-self", name:"Self-managed server", cost:65,  price:119, specs:"100 GB storage, 4 GB memory, 4 CPU cores", desc:"Root access to a server of your own. You install and run what you need."},
-  {id:"vps-full", name:"Fully managed server",  cost:240, price:349, specs:"100 GB storage, 4 GB memory, 4 CPU cores", desc:"Set up by our team with a control panel, backups, a hardware firewall and server monitoring included."}
+  {id:"vps-self", name:"Self-managed server", cost:65,  price:119, specs:"100\u00a0GB storage, 4\u00a0GB memory, 4\u00a0CPU\u00a0cores", desc:"Root access to a server of your own. You install and run what you need."},
+  {id:"vps-full", name:"Fully managed server",  cost:240, price:349, specs:"100\u00a0GB storage, 4\u00a0GB memory, 4\u00a0CPU\u00a0cores", desc:"Set up by our team with a control panel, backups, a hardware firewall and server monitoring included."}
 ];
 var TAKEN = ["acme","test","hosting","cloud","data","melbourne","google","shop"];
 var RATECARD = [{upTo:100,rate:.09,label:"up to 100 GB"},{upTo:500,rate:.04,label:"100 – 500 GB"},{upTo:1000,rate:.029,label:"500 GB – 1 TB"},{upTo:1e9,rate:.019,label:"over 1 TB"}];
@@ -1454,7 +1454,7 @@ function simpleCards(id, list, unit){
       + (p.specs ? "<p class=\"spec\">"+esc(p.specs)+"</p>" : "")
       + "<p>"+esc(p.desc)+"</p>"
       + "<div class=\"pp\">"+moneyX(p.price)+"<span> "+unit+"</span></div>"
-      + "<button class=\"btn btn-o full\" aria-label=\"Choose "+esc(p.name)+"\" onclick=\"orderCatalogue('"+esc(p.id)+"')\">Choose "+esc(size||(SSL.indexOf(p)>-1?"this certificate":"this server"))+"</button></div>";
+      + "<button class=\"btn btn-o full\" aria-label=\"Choose "+esc(p.name)+"\" onclick=\"orderCatalogue('"+esc(p.id)+"')\">Choose"+(size?" "+esc(size):"")+"</button></div>";
   }).join("");
 }
 
@@ -1529,7 +1529,7 @@ function planCards(){
     var f = [
       [true, (p.sites===1?"1 website":p.sites+" websites")],
       [true, p.disk+" GB storage"],
-      [true, p.ram+" GB memory, "+p.cpu+" CPU core"+(p.cpu===1?"":"s")],
+      [true, p.ram+" GB memory, "+p.cpu+"\u00a0CPU\u00a0core"+(p.cpu===1?"":"s")],
       [true, "Unlimited mailboxes at your domain"],
       [true, "Free SSL, renewed automatically"],
       [true, "Weekly backups you can restore yourself"],
