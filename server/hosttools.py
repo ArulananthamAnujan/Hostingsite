@@ -1146,7 +1146,7 @@ def domain_add(email: str, order_id: Any, line_no: Any, b: dict[str, Any], syner
             except ManageError as exc:
                 log.info("part of a domain not pointed: %s", exc)
     else:
-        if not _NAME.fullmatch(name) or name.endswith(TEMP.lstrip(".")) or name == "hostral.com.au":
+        if not _NAME.fullmatch(name) or name == "hostral.com.au" or name.endswith(".hostral.com.au"):
             raise ManageError("Enter the domain name, such as yourbusiness.com.au.")
         if kind == "site":
             plan, now = PLANS.get(str(line.get("plan_id") or "")), _domains(panel)
