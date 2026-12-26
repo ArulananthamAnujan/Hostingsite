@@ -1704,7 +1704,7 @@ def visitors(email: str, order_id: Any, line_no: Any, b: dict[str, Any], synergy
 
 
 _ERR_WHEN = re.compile(r"(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)")
-_ERR_NOISE = re.compile(r"\[(404|403|500)\.shtml\]|/(404|403|500)\.shtml", re.I)
+_ERR_NOISE = re.compile(r"\[(404|403|500)\.shtml\]|/(404|403|500)\.shtml|restart marker|lsphp_restart", re.I)      # the web server talking to itself
 
 
 def _error_row(entry: str, date: int, domain: str) -> tuple[str, str] | None:
